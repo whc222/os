@@ -4,10 +4,10 @@ ENTRY( _entry )
 SECTIONS
 {
   /*
-   * ensure that entry.S / _entry is at 0x80000000,
-   * where qemu's -kernel jumps.
+   * 修改内核加载地址为0x80200000，为OpenSBI留出空间
+   * OpenSBI会加载到0x80000000，内核加载到0x80200000
    */
-  . = 0x80000000;
+  . = 0x80200000;
 
   .text : {
     *(.text .text.*)

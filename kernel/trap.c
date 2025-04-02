@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sbi.h"
 
 struct spinlock tickslock;
 uint ticks;
@@ -20,6 +21,8 @@ void
 trapinit(void)
 {
   initlock(&tickslock, "time");
+  // 设置初始的时钟中断
+  SBI_SET_TIMER(r_time() + 1000000);
 }
 
 // set up to take exceptions and traps while in the kernel.
@@ -170,10 +173,9 @@ clockintr()
     release(&tickslock);
   }
 
-  // ask for the next timer interrupt. this also clears
-  // the interrupt request. 1000000 is about a tenth
-  // of a second.
-  w_stimecmp(r_time() + 1000000);
+  // 使用SBI调用设置下一次时钟中断
+  // 1000000是约0.1秒
+  SBI_SET_TIMER(r_time() + 1000000);
 }
 
 // check if it's an external interrupt or software interrupt,
