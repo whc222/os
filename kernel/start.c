@@ -15,48 +15,46 @@ __attribute__ ((aligned (16))) char stack0[4096 * NCPU];
 void
 start(unsigned long hartid)
 {
-  // 通过OpenSBI的控制台功能输出，不需要其他初始化
-  for(int i = 0; i < 3; i++) {
-    SBI_PUTCHAR('H');
-    SBI_PUTCHAR('e');
-    SBI_PUTCHAR('l');
-    SBI_PUTCHAR('l');
-    SBI_PUTCHAR('o');
-    SBI_PUTCHAR(' ');
-    SBI_PUTCHAR('O');
-    SBI_PUTCHAR('p');
-    SBI_PUTCHAR('e');
-    SBI_PUTCHAR('n');
-    SBI_PUTCHAR('S');
-    SBI_PUTCHAR('B');
-    SBI_PUTCHAR('I');
-    SBI_PUTCHAR(' ');
-    SBI_PUTCHAR('h');
-    SBI_PUTCHAR('a');
-    SBI_PUTCHAR('r');
-    SBI_PUTCHAR('t');
-    SBI_PUTCHAR('i');
-    SBI_PUTCHAR('d');
-    SBI_PUTCHAR('=');
-    // 输出hartid十进制值
-    if (hartid == 0) {
-      SBI_PUTCHAR('0');
-    } else {
-      // 简单实现十进制输出
-      char digits[20];
-      int idx = 0;
-      unsigned long val = hartid;
-      while (val > 0) {
-        digits[idx++] = '0' + (val % 10);
-        val /= 10;
-      }
-      while (idx > 0) {
-        SBI_PUTCHAR(digits[--idx]);
-      }
+  // 通过OpenSBI的控制台功能输出，每个hart只输出一次
+  SBI_PUTCHAR('H');
+  SBI_PUTCHAR('e');
+  SBI_PUTCHAR('l');
+  SBI_PUTCHAR('l');
+  SBI_PUTCHAR('o');
+  SBI_PUTCHAR(' ');
+  SBI_PUTCHAR('O');
+  SBI_PUTCHAR('p');
+  SBI_PUTCHAR('e');
+  SBI_PUTCHAR('n');
+  SBI_PUTCHAR('S');
+  SBI_PUTCHAR('B');
+  SBI_PUTCHAR('I');
+  SBI_PUTCHAR(' ');
+  SBI_PUTCHAR('h');
+  SBI_PUTCHAR('a');
+  SBI_PUTCHAR('r');
+  SBI_PUTCHAR('t');
+  SBI_PUTCHAR('i');
+  SBI_PUTCHAR('d');
+  SBI_PUTCHAR('=');
+  // 输出hartid十进制值
+  if (hartid == 0) {
+    SBI_PUTCHAR('0');
+  } else {
+    // 简单实现十进制输出
+    char digits[20];
+    int idx = 0;
+    unsigned long val = hartid;
+    while (val > 0) {
+      digits[idx++] = '0' + (val % 10);
+      val /= 10;
     }
-    SBI_PUTCHAR('\r');
-    SBI_PUTCHAR('\n');
+    while (idx > 0) {
+      SBI_PUTCHAR(digits[--idx]);
+    }
   }
+  SBI_PUTCHAR('\r');
+  SBI_PUTCHAR('\n');
 
   // Supervisor: disable paging for now.
   w_satp(0);

@@ -6,12 +6,18 @@
 #include "sbi.h"
 
 volatile static int started = 0;
+volatile static int boot_hart = -1; // 用于存储引导核心的HART ID
 
 // start() jumps here in supervisor mode on all CPUs.
 void
 main()
 {
-  if(cpuid() == 0){
+  int hartid = cpuid();
+  
+  // 第一个进入main函数的hart将成为引导核心
+  // 使用原子操作设置boot_hart
+  if(__sync_bool_compare_and_swap(&boot_hart, -1, hartid)) {
+    // 这是引导核心
     consoleinit();
     printfinit();
     printf("\n");
@@ -32,10 +38,12 @@ main()
     userinit();      // first user process
     __sync_synchronize();
 
-    // 启动其他CPU核心
-    for (int i = 1; i < NCPU; i++) {
-      // 使用SBI调用启动其他核心，起始地址是0x80200000
-      SBI_HART_START(i, 0x80200000, 0);
+    // 启动其他CPU核心，跳过引导核心自身
+    for (int i = 0; i < NCPU; i++) {
+      if (i != hartid) {
+        // 使用SBI调用启动其他核心，起始地址是0x80200000
+        SBI_HART_START(i, 0x80200000, 0);
+      }
     }
 
     __sync_synchronize();
@@ -45,7 +53,7 @@ main()
     while(started == 0)
       ;
     __sync_synchronize();
-    printf("hart %d starting\n", cpuid());
+    printf("hart %d starting\n", hartid);
     kvminithart();    // turn on paging
     trapinithart();   // install kernel trap vector
     plicinithart();   // ask PLIC for device interrupts
