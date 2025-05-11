@@ -1,13 +1,13 @@
 // init: The initial user-level program
 
-#include "kernel/types.h"
-#include "kernel/stat.h"
-#include "kernel/spinlock.h"
-#include "kernel/sleeplock.h"
-#include "kernel/fs.h"
-#include "kernel/file.h"
+#include <types.h>
+#include <stat.h>
+#include <lock/spinlock.h>
+#include <lock/sleeplock.h>
+#include <fs/fs.h>
+#include <fs/file.h>
 #include "user/user.h"
-#include "kernel/fcntl.h"
+#include <fcntl.h>
 
 char *argv[] = { "sh", 0 };
 
