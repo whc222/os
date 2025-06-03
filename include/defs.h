@@ -132,6 +132,9 @@ char*           safestrcpy(char*, const char*, int);
 int             strlen(const char*);
 int             strncmp(const char*, const char*, uint);
 char*           strncpy(char*, const char*, int);
+void*           memcpy(void*, const void*, uint);
+int             strcmp(const char *, const char *);
+char*           strcpy(char *, const char *);
 
 // syscall.c
 void            argint(int, int*);
@@ -190,3 +193,11 @@ void            virtio_disk_intr(void);
 
 // start.c
 void            start(unsigned long hartid);
+
+// qsort.c
+void            qsort(void *, size_t, size_t, int (*)(const void *, const void *));
+
+// khead_lwext4.c
+void *          kalloc_lwext4(size_t);
+void            kfree_lwext4(void *);
+void *          kcalloc_lwext4(size_t, size_t);

@@ -40,7 +40,7 @@
 extern "C" {
 #endif
 
-#include "ext4/ext4_config.h"
+#include <ext4_config.h>
 
 #if !CONFIG_HAVE_OWN_ERRNO
 #include <errno.h>
@@ -69,11 +69,11 @@ extern "C" {
 #endif
 
 #ifndef ENODATA
-#ifdef ENOATTR
-#define ENODATA ENOATTR
-#else
-#define ENODATA 61
-#endif
+ #ifdef ENOATTR
+ #define ENODATA ENOATTR
+ #else
+ #define ENODATA 61
+ #endif
 #endif
 
 #ifndef ENOTSUP

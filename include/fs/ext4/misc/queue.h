@@ -30,8 +30,8 @@
  * $FreeBSD$
  */
 
-#ifndef __QUEUE_H_
-#define	__QUEUE_H_
+#ifndef _SYS_QUEUE_H_
+#define	_SYS_QUEUE_H_
 
 #ifdef __cplusplus
 extern "C" {

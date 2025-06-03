@@ -42,11 +42,9 @@ extern "C" {
 #endif
 
 #if !CONFIG_USE_DEFAULT_CFG
-#include "ext4/ext4_config.h"
+
 #endif
 
-/*****************************************************************************/
-#include "lib/locks.h"
 /*****************************************************************************/
 
 #define F_SET_EXT2 2
@@ -81,93 +79,95 @@ extern "C" {
 
 #define CONFIG_DIR_INDEX_ENABLE (CONFIG_SUPPORTED_FCOM & EXT4_FCOM_DIR_INDEX)
 #define CONFIG_EXTENT_ENABLE (CONFIG_SUPPORTED_FINCOM & EXT4_FINCOM_EXTENTS)
-#define CONFIG_META_CSUM_ENABLE                                                \
-  (CONFIG_SUPPORTED_FRO_COM & EXT4_FRO_COM_METADATA_CSUM)
+#define CONFIG_META_CSUM_ENABLE (CONFIG_SUPPORTED_FRO_COM & EXT4_FRO_COM_METADATA_CSUM)
 
 /*****************************************************************************/
 
-/** @brief  Enable/disable journaling*/
+/**@brief  Enable/disable journaling*/
 #ifndef CONFIG_JOURNALING_ENABLE
 #define CONFIG_JOURNALING_ENABLE 1
 #endif
 
-/** @brief  Enable/disable xattr*/
+/**@brief  Enable/disable xattr*/
 #ifndef CONFIG_XATTR_ENABLE
 #define CONFIG_XATTR_ENABLE 1
 #endif
 
-/** @brief  Enable/disable extents*/
+/**@brief  Enable/disable extents*/
 #ifndef CONFIG_EXTENTS_ENABLE
 #define CONFIG_EXTENTS_ENABLE 1
 #endif
 
-/** @brief   Include error codes from ext4_errno or standard library.*/
+/**@brief   Include error codes from ext4_errno or standard library.*/
 #ifndef CONFIG_HAVE_OWN_ERRNO
-#define CONFIG_HAVE_OWN_ERRNO 1
+#define CONFIG_HAVE_OWN_ERRNO 0
 #endif
 
-/** @brief   Debug printf enable (stdout)*/
+/**@brief   Debug printf enable (stdout)*/
 #ifndef CONFIG_DEBUG_PRINTF
 #define CONFIG_DEBUG_PRINTF 1
 #endif
 
-/** @brief   Assert printf enable (stdout)*/
+/**@brief   Assert printf enable (stdout)*/
 #ifndef CONFIG_DEBUG_ASSERT
 #define CONFIG_DEBUG_ASSERT 1
 #endif
 
-/** @brief   Include assert codes from ext4_debug or standard library.*/
+/**@brief   Include assert codes from ext4_debug or standard library.*/
 #ifndef CONFIG_HAVE_OWN_ASSERT
 #define CONFIG_HAVE_OWN_ASSERT 1
 #endif
 
-/** @brief   Statistics of block device*/
+/**@brief   Statistics of block device*/
 #ifndef CONFIG_BLOCK_DEV_ENABLE_STATS
 #define CONFIG_BLOCK_DEV_ENABLE_STATS 1
 #endif
 
-/** @brief   Cache size of block device.*/
+/**@brief   Cache size of block device.*/
 #ifndef CONFIG_BLOCK_DEV_CACHE_SIZE
 #define CONFIG_BLOCK_DEV_CACHE_SIZE 8
 #endif
 
-/** @brief   Maximum block device name*/
+
+/**@brief   Maximum block device name*/
 #ifndef CONFIG_EXT4_MAX_BLOCKDEV_NAME
 #define CONFIG_EXT4_MAX_BLOCKDEV_NAME 32
 #endif
 
-/** @brief   Maximum block device count*/
+
+/**@brief   Maximum block device count*/
 #ifndef CONFIG_EXT4_BLOCKDEVS_COUNT
-#define CONFIG_EXT4_BLOCKDEVS_COUNT 4
+#define CONFIG_EXT4_BLOCKDEVS_COUNT 2
 #endif
 
-/** @brief   Maximum mountpoint name*/
+/**@brief   Maximum mountpoint name*/
 #ifndef CONFIG_EXT4_MAX_MP_NAME
 #define CONFIG_EXT4_MAX_MP_NAME 32
 #endif
 
-/** @brief   Maximum mountpoint count*/
+/**@brief   Maximum mountpoint count*/
 #ifndef CONFIG_EXT4_MOUNTPOINTS_COUNT
 #define CONFIG_EXT4_MOUNTPOINTS_COUNT 2
 #endif
 
-/** @brief   Include open flags from ext4_errno or standard library.*/
+/**@brief   Include open flags from ext4_errno or standard library.*/
 #ifndef CONFIG_HAVE_OWN_OFLAGS
 #define CONFIG_HAVE_OWN_OFLAGS 1
 #endif
 
-/** @brief Maximum single truncate size. Transactions must be limited to reduce
+/**@brief Maximum single truncate size. Transactions must be limited to reduce
  *        number of allocetions for single transaction*/
 #ifndef CONFIG_MAX_TRUNCATE_SIZE
 #define CONFIG_MAX_TRUNCATE_SIZE (16ul * 1024ul * 1024ul)
 #endif
 
-/** @brief Unaligned access switch on/off*/
+
+/**@brief Unaligned access switch on/off*/
 #ifndef CONFIG_UNALIGNED_ACCESS
 #define CONFIG_UNALIGNED_ACCESS 0
 #endif
 
-/** @brief Switches use of malloc/free functions family
+/**@brief Switches use of malloc/free functions family
  *        from standard library to user provided*/
 #ifndef CONFIG_USE_USER_MALLOC
 #define CONFIG_USE_USER_MALLOC 1
