@@ -5,9 +5,8 @@
 #include "defs.h"
 #include "param.h"
 #include "memlayout.h"
-#include <lock/spinlock.h>
+#include <lock/lock.h>
 #include <proc/proc.h>
-#include <lock/sleeplock.h>
 
 void
 initsleeplock(struct sleeplock *lk, char *name)

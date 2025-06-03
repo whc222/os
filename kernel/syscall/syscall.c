@@ -2,7 +2,7 @@
 #include "param.h"
 #include "memlayout.h"
 #include "riscv.h"
-#include <lock/spinlock.h>
+#include <lock/lock.h>
 #include <proc/proc.h>
 #include <syscall/syscall.h>
 #include "defs.h"

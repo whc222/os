@@ -2,10 +2,9 @@
 #include "riscv.h"
 #include "defs.h"
 #include "param.h"
-#include <lock/spinlock.h>
+#include <lock/lock.h>
 #include <proc/proc.h>
 #include <fs/fs.h>
-#include <lock/sleeplock.h>
 #include <fs/file.h>
 
 #define PIPESIZE 512

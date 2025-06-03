@@ -2,8 +2,7 @@
 
 #include <types.h>
 #include <stat.h>
-#include <lock/spinlock.h>
-#include <lock/sleeplock.h>
+#include <lock/lock.h>
 #include <fs/fs.h>
 #include <fs/file.h>
 #include "user/user.h"

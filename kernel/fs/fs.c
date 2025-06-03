@@ -14,9 +14,8 @@
 #include "defs.h"
 #include "param.h"
 #include "stat.h"
-#include <lock/spinlock.h>
+#include <lock/lock.h>
 #include <proc/proc.h>
-#include <lock/sleeplock.h>
 #include <fs/fs.h>
 #include <fs/buf.h>
 #include <fs/file.h>

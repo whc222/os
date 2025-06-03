@@ -7,8 +7,7 @@
 #include "defs.h"
 #include "param.h"
 #include <fs/fs.h>
-#include <lock/spinlock.h>
-#include <lock/sleeplock.h>
+#include <lock/lock.h>
 #include <fs/file.h>
 #include "stat.h"
 #include <proc/proc.h>

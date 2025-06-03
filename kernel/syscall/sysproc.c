@@ -3,7 +3,7 @@
 #include "defs.h"
 #include "param.h"
 #include "memlayout.h"
-#include <lock/spinlock.h>
+#include <lock/lock.h>
 #include <proc/proc.h>
 
 uint64
