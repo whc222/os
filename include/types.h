@@ -1,3 +1,6 @@
+#ifndef _TYPES_H
+#define _TYPES_H
+
 typedef unsigned int   uint;
 typedef unsigned short ushort;
 typedef unsigned char  uchar;
@@ -10,3 +13,5 @@ typedef unsigned long uint64;
 typedef uint64 pde_t;
 
 typedef uint64 size_t;
+
+#endif

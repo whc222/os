@@ -1,3 +1,6 @@
+#ifndef _DEFS_H
+#define _DEFS_H
+
 struct buf;
 struct context;
 struct file;
@@ -77,7 +80,7 @@ int             piperead(struct pipe*, uint64, int);
 int             pipewrite(struct pipe*, uint64, int);
 
 // printf.c
-int            printf(char*, ...) __attribute__ ((format (printf, 1, 2)));
+int             printf(char*, ...) __attribute__ ((format (printf, 1, 2)));
 void            panic(char*) __attribute__((noreturn));
 void            printfinit(void);
 
@@ -198,6 +201,17 @@ void            start(unsigned long hartid);
 void            qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 
 // khead_lwext4.c
-void *          kalloc_lwext4(size_t);
+void            kheap_lwext4_init(void);
+void *          kalloc_lwext4(uint);
 void            kfree_lwext4(void *);
-void *          kcalloc_lwext4(size_t, size_t);
+void *          kcalloc_lwext4(uint, uint);
+void            kheap_lwext4_stats(void);
+void            test_kheap_lwext4(void);
+
+// ext4_xv6_locks.c
+void            kheap_lwext4_locks_init(void);
+
+// test_lwext4.c
+void            test_lwext4_mount_and_stats(void);
+
+#endif
