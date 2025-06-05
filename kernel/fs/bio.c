@@ -94,10 +94,23 @@ bread(uint dev, uint blockno)
   struct buf *b;
 
   b = bget(dev, blockno);
-  if(!b->valid) {
-    virtio_disk_rw(b, 0);
-    b->valid = 1;
-  }
+  // if(!b->valid) {
+  //   virtio_disk_rw(b, 0);
+  //   b->valid = 1;
+  // }
+
+  printf("bread: bget returned b=%p for dev=%d, blk=%d. Current b->valid=%d\n", b, dev, blockno, b->valid);
+if(!b->valid) {
+  printf("bread: block not valid, calling virtio_disk_rw for b=%p (dev=%d, blk=%d)\n", b, b->dev, b->blockno);
+  virtio_disk_rw(b, 0); // 0 for read
+  printf("bread: virtio_disk_rw returned for b=%p. Setting b->valid=1. Current b->disk=%d\n", b, b->disk);
+  // 在这里打印 b->data 的内容，看是否是全0
+  printf("bread: Data in b->data[0..15] after virtio_disk_rw (before valid=1):");
+  for(int k=0; k<16; ++k) printf(" %x", b->data[k] & 0xFF);
+  printf("\n");
+  b->valid = 1;
+}
+
   return b;
 }
 

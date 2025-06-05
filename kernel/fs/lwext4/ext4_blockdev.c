@@ -281,6 +281,8 @@ int ext4_block_set(struct ext4_blockdev *bdev, struct ext4_block *b)
 int ext4_blocks_get_direct(struct ext4_blockdev *bdev, void *buf, uint64_t lba,
 			   uint32_t cnt)
 {
+	printf("ext4_blocks_get_direct: req_lba=%lu, req_cnt=%u, bdev->lg_bsize=%u, bdev->part_offset=%lu, bdif->ph_bsize=%u\n",
+       lba, cnt, bdev->lg_bsize, bdev->part_offset, bdev->bdif->ph_bsize);
 	uint64_t pba;
 	uint32_t pb_cnt;
 
@@ -379,6 +381,8 @@ int ext4_block_writebytes(struct ext4_blockdev *bdev, uint64_t off,
 int ext4_block_readbytes(struct ext4_blockdev *bdev, uint64_t off, void *buf,
 			 uint32_t len)
 {
+	printf("ext4_block_readbytes: Entered. offset=%lu, len=%u, bdev->part_size=%lu\n",
+           (unsigned long)off, len, (unsigned long)bdev->part_size);
 	uint64_t block_idx;
 	uint32_t blen;
 	uint32_t unalg;

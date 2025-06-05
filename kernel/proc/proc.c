@@ -532,7 +532,8 @@ forkret(void)
     // File system initialization must be run in the context of a
     // regular process (e.g., because it calls sleep), and thus cannot
     // be run from main().
-    fsinit(ROOTDEV);
+    // fsinit(ROOTDEV);
+    sys_mount_ext4fs();
 
     first = 0;
     // ensure other cores see first=0.
@@ -548,7 +549,7 @@ void
 sleep(void *chan, struct spinlock *lk)
 {
   struct proc *p = myproc();
-  if(p == 0) panic("sleep: no process");
+  
   // Must acquire p->lock in order to
   // change p->state and then call sched.
   // Once we hold p->lock, we can be

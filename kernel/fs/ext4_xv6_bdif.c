@@ -80,7 +80,7 @@ static int xv6_bdif_open(struct ext4_blockdev *bdev) {
     
     // 确定物理块总数 (整个磁盘以 BSIZE 为单位的块数)
     // 对于 4GB 镜像和 BSIZE=1024: 4 * 1024 * 1024 * 1024 / 1024 = 4 * 1024 * 1024
-    uint64 disk_img_bytes = (uint64)4 * 1024 * 1024 * 1024; // 对应 4GB fs.img
+    uint64 disk_img_bytes = (uint64)20 * 1024 * 1024; // 对应 4GB fs.img
     bdif->ph_bcnt = disk_img_bytes / bdif->ph_bsize;
 
     // bdev->part_offset 已经在全局实例中设为 0
@@ -123,6 +123,8 @@ static int xv6_bdif_close(struct ext4_blockdev *bdev) {
 }
 
 static int xv6_bdif_bread(struct ext4_blockdev *bdev, void *buf, uint64 phy_blk_id, uint32 phy_blk_cnt) {
+    printf("xv6_bdif_bread: TRYING TO READ dev %ld, phy_blk_id=%lu, phy_blk_cnt=%u, target_buf=%p\n",
+           (uintptr_t)bdev->bdif->p_user, (unsigned long)phy_blk_id, phy_blk_cnt, buf);
     if (!bdev || !bdev->bdif || !buf) return EINVAL;
     
     uint xv6_device_id = (uintptr_t)(bdev->bdif->p_user);
@@ -149,6 +151,9 @@ static int xv6_bdif_bread(struct ext4_blockdev *bdev, void *buf, uint64 phy_blk_
             return EIO; 
         }
         memmove(current_dest_buf, bp->data, bdev->bdif->ph_bsize);
+        printf("  xv6_bdif_bread: Copied to lwext4_buf %p, data[0..15]:", current_dest_buf);
+for(int k=0; k<16; ++k) printf(" %x", ((char*)current_dest_buf)[k] & 0xFF);
+printf("\n");
         brelse(bp);
         current_dest_buf += bdev->bdif->ph_bsize;
     }

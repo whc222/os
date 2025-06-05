@@ -211,7 +211,7 @@ void            test_kheap_lwext4(void);
 // ext4_xv6_locks.c
 void            kheap_lwext4_locks_init(void);
 
-// test_lwext4.c
-void            test_lwext4_mount_and_stats(void);
+// sysext4.c
+uint64          sys_mount_ext4fs(void);
 
 #endif

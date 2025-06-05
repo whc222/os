@@ -40,6 +40,7 @@ readsb(int dev, struct superblock *sb)
 void
 fsinit(int dev) {
   readsb(dev, &sb);
+  printf("==================sb magic : %x ==================\n", sb.magic);
   if(sb.magic != FSMAGIC)
     panic("invalid file system");
   initlog(dev, &sb);

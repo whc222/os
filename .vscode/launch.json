@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": true,
-      "cwd": "//wsl.localhost/Ubuntu/home/minilie/2025OS/testsuits-for-oskernel/new/xv6-riscv/kernel",
-      "program": "//wsl.localhost/Ubuntu/home/minilie/2025OS/testsuits-for-oskernel/new/xv6-riscv/kernel/build/Debug/outDebug",
+      "cwd": "//wsl.localhost/Ubuntu/home/minilie/2025OS/testsuits-for-oskernel/new/xv6-riscv/include/fs",
+      "program": "//wsl.localhost/Ubuntu/home/minilie/2025OS/testsuits-for-oskernel/new/xv6-riscv/include/fs/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [
