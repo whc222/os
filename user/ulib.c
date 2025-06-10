@@ -1,13 +1,13 @@
-#include <types.h>
-#include <stat.h>
-#include <fcntl.h>
+#include "types.h"
+#include "fs/stat.h"
+#include "fs/fcntl.h"
 #include "user/user.h"
 
 //
 // wrapper so that it's OK if main() does not call exit().
 //
 void
-start()
+_main()
 {
   extern int main();
   main();
@@ -82,14 +82,16 @@ gets(char *buf, int max)
 }
 
 int
-stat(const char *n, struct stat *st)
+stat(const char *n, struct kstat *st)
 {
   int fd;
   int r;
 
-  fd = open(n, O_RDONLY);
-  if(fd < 0)
+  fd = openat(AT_FDCWD, n, O_RDONLY, 0600);
+  if(fd < 0) {
     return -1;
+  }
+    
   r = fstat(fd, st);
   close(fd);
   return r;

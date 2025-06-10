@@ -1,3 +1,8 @@
+#pragma once
+
+#include "fs/vfs/file.h"
+#include "time.h"
+
 // Saved registers for kernel context switches.
 struct context {
   uint64 ra;
@@ -102,6 +107,6 @@ struct proc {
   struct trapframe *trapframe; // data page for trampoline.S
   struct context context;      // swtch() here to run process
   struct file *ofile[NOFILE];  // Open files
-  struct inode *cwd;           // Current directory
+  struct file_vnode cwd;           // Current directory 因为暂时用file结构来代表目录，所以这里这样实现
   char name[16];               // Process name (debugging)
 };

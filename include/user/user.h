@@ -1,44 +1,75 @@
+
 struct stat;
+struct kstat;
+
+struct linux_dirent64 {
+    uint64 d_ino;	// 索引结点号
+    int64 d_off;	// 到下一个dirent的偏移
+    unsigned short d_reclen;	// 当前dirent的长度
+    unsigned char d_type;	// 文linux_dirent64件类型
+    char d_name[];	//文件名
+};
 
 // system calls
 int fork(void);
 int exit(int) __attribute__((noreturn));
 int wait(int*);
-int pipe(int*);
+int pipe2(int*);
 int write(int, const void*, int);
 int read(int, void*, int);
 int close(int);
 int kill(int);
-int exec(const char*, char**);
-int open(const char*, int);
+int execve(const char*, char**, char **);
+int exec(const char *, char**);
+int openat(int, const char*, int, int);
+int unlinkat(int, const char*, int);
+int fstat(int fd, struct kstat*);
+int linkat(int, const char*, int, const char*, int);
+int mkdirat(int, const char*, int);
 int mknod(const char*, short, short);
-int unlink(const char*);
-int fstat(int fd, struct stat*);
-int link(const char*, const char*);
-int mkdir(const char*);
 int chdir(const char*);
 int dup(int);
 int getpid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
-int mount_ext4fs(void);
+
 
 // ulib.c
-int stat(const char*, struct stat*);
+int stat(const char*, struct kstat*);
 char* strcpy(char*, const char*);
 void *memmove(void*, const void*, int);
 char* strchr(const char*, char c);
 int strcmp(const char*, const char*);
-void fprintf(int, const char*, ...) __attribute__ ((format (printf, 2, 3)));
-void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
+void fprintf(int, const char*, ...);
+void printf(const char*, ...);
 char* gets(char*, int max);
 uint strlen(const char*);
 void* memset(void*, int, uint);
+void* malloc(uint);
+void free(void*);
 int atoi(const char*);
 int memcmp(const void *, const void *, uint);
 void *memcpy(void *, const void *, uint);
 
-// umalloc.c
-void* malloc(uint);
-void free(void*);
+//add
+int clone(void (*fn)(void *), void *arg, void *stack, int stack_size, int flags);
+int getcwd(char*, int);
+int dup3(int, int, int);
+int getdents64(int, struct linux_dirent64*, int);
+int umount2(const char*, int);
+int mount(const char*, const char*, const char*, uint64, const void *);
+
+#define O_RDONLY  0x000
+#define O_WRONLY  0x001
+#define O_RDWR    0x002
+#define O_CREATE  0x200
+#define O_TRUNC   0x400
+#define O_DIRECTORY 0x004
+#define O_CLOEXEC 0x008
+
+#define AT_FDCWD -100
+#define DIRSIZ 260
+
+
+

@@ -8,10 +8,10 @@
 //      asm volatile("");
 
 #include <types.h>
-#include <stat.h>
+#include <fs/stat.h>
 #include "user/user.h"
-#include <fs/fs.h>
-#include <fcntl.h>
+#include <fs/vfs/fs.h>
+#include <fs/fcntl.h>
 
 int
 main(int argc, char *argv[])

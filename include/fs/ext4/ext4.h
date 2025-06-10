@@ -1,34 +1,5 @@
-/*
- * Copyright (c) 2013 Grzegorz Kostka (kostka.grzegorz@gmail.com)
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in the
- *   documentation and/or other materials provided with the distribution.
- * - The name of the author may not be used to endorse or promote products
- *   derived from this software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
- * IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
- * OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
- * IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
- * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
 
-/** @addtogroup lwext4
- * @{
- */
+
 /**
  * @file  ext4.h
  * @brief Ext4 high level operations (files, directories, mount points...).
@@ -38,31 +9,51 @@
 #ifndef EXT4_H_
 #define EXT4_H_
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
-#include <stdint.h>
-#include <stddef.h>
+#include <types.h>
 
-#include <ext4_config.h>
-#include <ext4_types.h>
-#include <ext4_errno.h>
-#include <ext4_oflags.h>
-#include <ext4_debug.h>
+#include <fs/ext4/ext4_debug.h>
+#include <fs/ext4/ext4_types.h>
+#include <fs/ext4/ext4_fs.h>
+#include <fs/ext4/ext4_journal.h>
 
-#include <ext4_blockdev.h>
+#include <fs/ext4/ext4_blockdev.h>
+
+/**@brief   Mount point descriptor.*/
+struct ext4_mountpoint {
+
+    /**@brief   Mount done flag.*/
+    bool mounted;
+
+    /**@brief   Mount point name (@ref ext4_mount)*/
+    char name[CONFIG_EXT4_MAX_MP_NAME + 1];
+
+    /**@brief   OS dependent lock/unlock functions.*/
+    const struct ext4_lock *os_locks;
+
+    /**@brief   Ext4 filesystem internals.*/
+    struct ext4_fs fs;
+
+    /**@brief   JBD fs.*/
+    struct jbd_fs jbd_fs;
+
+    /**@brief   Journal.*/
+    struct jbd_journal jbd_journal;
+
+    /**@brief   Block cache.*/
+    struct ext4_bcache bc;
+};
 
 /********************************OS LOCK INFERFACE***************************/
 
 /**@brief   OS dependent lock interface.*/
 struct ext4_lock {
 
-	/**@brief   Lock access to mount point.*/
-	void (*lock)(void);
+    /**@brief   Lock access to mount point.*/
+    void (*lock)(void);
 
-	/**@brief   Unlock access to mount point.*/
-	void (*unlock)(void);
+    /**@brief   Unlock access to mount point.*/
+    void (*unlock)(void);
 };
 
 /********************************FILE DESCRIPTOR*****************************/
@@ -70,41 +61,41 @@ struct ext4_lock {
 /**@brief   File descriptor. */
 typedef struct ext4_file {
 
-	/**@brief   Mount point handle.*/
-	struct ext4_mountpoint *mp;
+    /**@brief   Mount point handle.*/
+    struct ext4_mountpoint *mp;
 
-	/**@brief   File inode id.*/
-	uint32_t inode;
+    /**@brief   File inode id.*/
+    uint32_t inode;
 
-	/**@brief   Open flags.*/
-	uint32_t flags;
+    /**@brief   Open flags.*/
+    uint32_t flags;
 
-	/**@brief   File size.*/
-	uint64_t fsize;
+    /**@brief   File size.*/
+    uint64_t fsize;
 
-	/**@brief   Actual file position.*/
-	uint64_t fpos;
+    /**@brief   Actual file position.*/
+    uint64_t fpos;
 } ext4_file;
 
 /*****************************DIRECTORY DESCRIPTOR***************************/
 
 /**@brief   Directory entry descriptor. */
 typedef struct ext4_direntry {
-	uint32_t inode;
-	uint16_t entry_length;
-	uint8_t name_length;
-	uint8_t inode_type;
-	uint8_t name[255];
+    uint32_t inode;
+    uint16_t entry_length;
+    uint8_t name_length;
+    uint8_t inode_type;
+    uint8_t name[255];
 } ext4_direntry;
 
 /**@brief   Directory descriptor. */
 typedef struct ext4_dir {
-	/**@brief   File descriptor.*/
-	ext4_file f;
-	/**@brief   Current directory entry.*/
-	ext4_direntry de;
-	/**@brief   Next entry offset.*/
-	uint64_t next_off;
+    /**@brief   File descriptor.*/
+    ext4_file f;
+    /**@brief   Current directory entry.*/
+    ext4_direntry de;
+    /**@brief   Next entry offset.*/
+    uint64_t next_off;
 } ext4_dir;
 
 /********************************MOUNT OPERATIONS****************************/
@@ -115,8 +106,7 @@ typedef struct ext4_dir {
  * @param   dev_name Block device name.
  *
  * @return  Standard error code.*/
-int ext4_device_register(struct ext4_blockdev *bd,
-			 const char *dev_name);
+int ext4_device_register(struct ext4_blockdev *bd, const char *dev_name);
 
 /**@brief   Un-register block device.
  *
@@ -130,6 +120,8 @@ int ext4_device_unregister(const char *dev_name);
  * @return  Standard error code.*/
 int ext4_device_unregister_all(void);
 
+void ext4_init_mountpoints(void);
+
 /**@brief   Mount a block device with EXT4 partition to the mount point.
  *
  * @param   dev_name Block device name (@ref ext4_device_register).
@@ -140,9 +132,7 @@ int ext4_device_unregister_all(void);
  * @param   read_only mount as read-only mode.
  *
  * @return Standard error code */
-int ext4_mount(const char *dev_name,
-	       const char *mount_point,
-	       bool read_only);
+int ext4_mount(const char *dev_name, const char *mount_point, bool read_only);
 
 /**@brief   Umount operation.
  *
@@ -184,17 +174,17 @@ int ext4_recover(const char *mount_point);
 
 /**@brief   Some of the filesystem stats. */
 struct ext4_mount_stats {
-	uint32_t inodes_count;
-	uint32_t free_inodes_count;
-	uint64_t blocks_count;
-	uint64_t free_blocks_count;
+    uint32_t inodes_count;
+    uint32_t free_inodes_count;
+    uint64_t blocks_count;
+    uint64_t free_blocks_count;
 
-	uint32_t block_size;
-	uint32_t block_group_count;
-	uint32_t blocks_per_group;
-	uint32_t inodes_per_group;
+    uint32_t block_size;
+    uint32_t block_group_count;
+    uint32_t blocks_per_group;
+    uint32_t inodes_per_group;
 
-	char volume_name[16];
+    char volume_name[16];
 };
 
 /**@brief   Get file mount point stats.
@@ -203,8 +193,7 @@ struct ext4_mount_stats {
  * @param   stats Filesystem stats.
  *
  * @return Standard error code. */
-int ext4_mount_point_stats(const char *mount_point,
-			   struct ext4_mount_stats *stats);
+int ext4_mount_point_stats(const char *mount_point, struct ext4_mount_stats *stats);
 
 /**@brief   Setup OS lock routines.
  *
@@ -212,8 +201,7 @@ int ext4_mount_point_stats(const char *mount_point,
  * @param   locks  Lock and unlock functions
  *
  * @return Standard error code. */
-int ext4_mount_setup_locks(const char *mount_point,
-			   const struct ext4_lock *locks);
+int ext4_mount_setup_locks(const char *mount_point, const struct ext4_lock *locks);
 
 /**@brief   Acquire the filesystem superblock pointer of a mp.
  *
@@ -392,8 +380,7 @@ uint64_t ext4_fsize(ext4_file *file);
  * @param inode   Inode internals.
  *
  * @return  Standard error code.*/
-int ext4_raw_inode_fill(const char *path, uint32_t *ret_ino,
-			struct ext4_inode *inode);
+int ext4_raw_inode_fill(const char *path, uint32_t *ret_ino, struct ext4_inode *inode);
 
 /**@brief Check if inode exists.
  *
@@ -452,7 +439,7 @@ int ext4_owner_get(const char *path, uint32_t *uid, uint32_t *gid);
  * @param atime Access timestamp.
  *
  * @return  Standard error code.*/
-int ext4_atime_set(const char *path, uint32_t atime);
+int ext4_atime_set(const char *path, uint64_t atime);
 
 /**@brief Set file/directory/link modify time.
  *
@@ -460,7 +447,7 @@ int ext4_atime_set(const char *path, uint32_t atime);
  * @param mtime Modify timestamp.
  *
  * @return  Standard error code.*/
-int ext4_mtime_set(const char *path, uint32_t mtime);
+int ext4_mtime_set(const char *path, uint64_t mtime);
 
 /**@brief Set file/directory/link change time.
  *
@@ -468,7 +455,7 @@ int ext4_mtime_set(const char *path, uint32_t mtime);
  * @param ctime Change timestamp.
  *
  * @return  Standard error code.*/
-int ext4_ctime_set(const char *path, uint32_t ctime);
+int ext4_ctime_set(const char *path, uint64_t ctime);
 
 /**@brief Get file/directory/link access time.
  *
@@ -476,7 +463,7 @@ int ext4_ctime_set(const char *path, uint32_t ctime);
  * @param atime Access timestamp.
  *
  * @return  Standard error code.*/
-int ext4_atime_get(const char *path, uint32_t *atime);
+int ext4_atime_get(const char *path, uint64_t *atime);
 
 /**@brief Get file/directory/link modify time.
  *
@@ -484,7 +471,7 @@ int ext4_atime_get(const char *path, uint32_t *atime);
  * @param mtime Modify timestamp.
  *
  * @return  Standard error code.*/
-int ext4_mtime_get(const char *path, uint32_t *mtime);
+int ext4_mtime_get(const char *path, uint64_t *mtime);
 
 /**@brief Get file/directory/link change time.
  *
@@ -492,7 +479,7 @@ int ext4_mtime_get(const char *path, uint32_t *mtime);
  * @param ctime Change timestamp.
  *
  * @return  standard error code*/
-int ext4_ctime_get(const char *path, uint32_t *ctime);
+int ext4_ctime_get(const char *path, uint64_t *ctime);
 
 /**@brief Create symbolic link.
  *
@@ -530,8 +517,7 @@ int ext4_readlink(const char *path, char *buf, size_t bufsize, size_t *rcnt);
  * @param data_size Size of data to add.
  *
  * @return  Standard error code.*/
-int ext4_setxattr(const char *path, const char *name, size_t name_len,
-		  const void *data, size_t data_size);
+int ext4_setxattr(const char *path, const char *name, size_t name_len, const void *data, size_t data_size);
 
 /**@brief Get extended attribute.
  *
@@ -542,8 +528,7 @@ int ext4_setxattr(const char *path, const char *name, size_t name_len,
  * @param buf_size Size of data to get.
  *
  * @return  Standard error code.*/
-int ext4_getxattr(const char *path, const char *name, size_t name_len,
-		  void *buf, size_t buf_size, size_t *data_size);
+int ext4_getxattr(const char *path, const char *name, size_t name_len, void *buf, size_t buf_size, size_t *data_size);
 
 /**@brief List extended attributes.
  *
@@ -616,10 +601,6 @@ const ext4_direntry *ext4_dir_entry_next(ext4_dir *dir);
  * @param   dir Directory handle.*/
 void ext4_dir_entry_rewind(ext4_dir *dir);
 
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* EXT4_H_ */
 

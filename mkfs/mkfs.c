@@ -2,13 +2,13 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
-#include <fcntl.h>
+#include <fs/fcntl.h>
 #include <assert.h>
 
 #define stat xv6_stat  // avoid clash with host struct stat
 #include "types.h"
-#include "fs/fs.h"
-#include "stat.h"
+#include "fs/vfs/fs.h"
+#include "fs/stat.h"
 #include "param.h"
 
 #ifndef static_assert

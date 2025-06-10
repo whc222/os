@@ -7,7 +7,7 @@
 #include "memlayout.h"
 #include <lock/lock.h>
 #include "proc/proc.h" // For myproc() if needed, and argstr/argint
-#include <fs/fs.h>
+#include <fs/vfs/fs.h>
 #include <fs/buf.h>
 // lwext4 includes - 确保路径正确
 #include <ext4_config.h>

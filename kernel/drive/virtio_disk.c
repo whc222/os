@@ -11,9 +11,9 @@
 #include "param.h"
 #include "memlayout.h"
 #include <lock/lock.h>
-#include <fs/fs.h>
+#include <fs/vfs/fs.h>
 #include <fs/buf.h>
-#include <fs/virtio.h>
+#include "dev/virtio.h"
 
 // the address of virtio mmio register r.
 #define R(r) ((volatile uint32 *)(VIRTIO0 + (r)))
@@ -279,14 +279,6 @@ virtio_disk_rw(struct buf *b, int write)
 
   *R(VIRTIO_MMIO_QUEUE_NOTIFY) = 0; // value is queue number
 
-  printf("virtio_disk_rw: For b=%p (dev=%d, blk=%d), BEFORE sleep, b->disk=%d, b->valid=%d\n",
-       b, b->dev, b->blockno, b->disk, b->valid);
-while(b->disk == 1) {
-  sleep(b, &disk.vdisk_lock);
-}
-printf("virtio_disk_rw: For b=%p (dev=%d, blk=%d), AFTER sleep, b->disk=%d, b->valid=%d\n",
-       b, b->dev, b->blockno, b->disk, b->valid);
-
   // Wait for virtio_disk_intr() to say request has finished.
   while(b->disk == 1) {
     sleep(b, &disk.vdisk_lock);
@@ -325,10 +317,6 @@ virtio_disk_intr()
 
     struct buf *b = disk.info[id].b;
     b->disk = 0;   // disk is done with buf
-
-    printf("virtio_disk_intr: For b=%p (dev=%d, blk=%d), after b->disk=0, b->valid=%d. Waking up...\n",
-       b, b->dev, b->blockno, b->valid); // b->valid 可能在这里还没被 bread 设置
-
     wakeup(b);
 
     disk.used_idx += 1;

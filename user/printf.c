@@ -1,5 +1,5 @@
 #include <types.h>
-#include <stat.h>
+#include <fs/stat.h>
 #include "user/user.h"
 
 #include <stdarg.h>

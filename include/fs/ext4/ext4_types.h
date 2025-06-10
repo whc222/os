@@ -831,10 +831,10 @@ struct jbd_sb {
 #define ext4_free(ptr)          kfree_lwext4(ptr)
 
 #else
-
-#define ext4_malloc  malloc
-#define ext4_calloc  calloc
-#define ext4_free    free
+#include "kalloc.h"
+#define ext4_malloc  kmalloc
+#define ext4_calloc  kcalloc
+#define ext4_free    kfree
 
 #endif
 

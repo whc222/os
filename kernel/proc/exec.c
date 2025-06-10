@@ -2,46 +2,65 @@
 #include "param.h"
 #include "memlayout.h"
 #include "riscv.h"
-#include <lock/lock.h>
-#include <proc/proc.h>
+#include "lock/lock.h" // 假设锁的定义在这里
+#include "proc/proc.h"
 #include "defs.h"
-#include "elf.h"
+#include "lib/elf.h"
+#include "fs/vfs/inode.h"
+#include "fs/vfs/ops.h"
+
+#define ADD_AUXV(id, val) \
+  do{                     \
+    aux[index++] = id;    \
+    aux[index++] = val;   \
+  }                       \
+  while(0);               \
 
 static int loadseg(pde_t *, uint64, struct inode *, uint, uint);
 
 int flags2perm(int flags)
 {
+#ifdef RISCV
     int perm = 0;
     if(flags & 0x1)
       perm = PTE_X;
     if(flags & 0x2)
       perm |= PTE_W;
     return perm;
+#elif defined(LOONGARCH)
+    int perm = PTE_P|PTE_PLV|PTE_MAT|PTE_D;
+    if((flags & 0x1) == 0) {
+      perm |= PTE_NX;
+    }
+    if(flags & 0x2) {
+      perm |= PTE_W;
+    }
+    return perm;
+#endif
 }
 
 int
-exec(char *path, char **argv)
+execve(char *path, char **argv, char **envp)
 {
   char *s, *last;
   int i, off;
-  uint64 argc, sz = 0, sp, ustack[MAXARG], stackbase;
+  uint64 envc, argc, sz = 0, sp, ustack[MAXARG], estack[MAXENV], stackbase;
   struct elfhdr elf;
   struct inode *ip;
   struct proghdr ph;
   pagetable_t pagetable = 0, oldpagetable;
   struct proc *p = myproc();
 
-  begin_op();
-
-  if((ip = namei(path)) == 0){
-    end_op();
-    return -1;
+  if ((ip = namei(path)) == 0) {
+    return 0;
   }
-  ilock(ip);
+  ip->i_op->lock(ip);
+
 
   // Check ELF header
-  if(readi(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf))
+  if(ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf))
     goto bad;
+
 
   if(elf.magic != ELF_MAGIC)
     goto bad;
@@ -51,7 +70,7 @@ exec(char *path, char **argv)
 
   // Load program into memory.
   for(i=0, off=elf.phoff; i<elf.phnum; i++, off+=sizeof(ph)){
-    if(readi(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph))
+    if(ip->i_op->read(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph))
       goto bad;
     if(ph.type != ELF_PROG_LOAD)
       continue;
@@ -59,33 +78,54 @@ exec(char *path, char **argv)
       goto bad;
     if(ph.vaddr + ph.memsz < ph.vaddr)
       goto bad;
-    if(ph.vaddr % PGSIZE != 0)
-      goto bad;
     uint64 sz1;
     if((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, flags2perm(ph.flags))) == 0)
       goto bad;
     sz = sz1;
-    if(loadseg(pagetable, ph.vaddr, ip, ph.off, ph.filesz) < 0)
+
+    uint margin_size = 0;
+    if((ph.vaddr % PGSIZE) != 0){
+      margin_size = ph.vaddr % PGSIZE;
+    }
+
+    if(loadseg(pagetable, PGROUNDDOWN(ph.vaddr), ip, PGROUNDDOWN(ph.off), ph.filesz + margin_size) < 0)
       goto bad;
   }
-  iunlockput(ip);
-  end_op();
+  ip->i_op->unlock(ip);
   ip = 0;
 
   p = myproc();
   uint64 oldsz = p->sz;
 
-  // Allocate some pages at the next page boundary.
+  // Allocate 32 pages at the next page boundary.
   // Make the first inaccessible as a stack guard.
-  // Use the rest as the user stack.
+  // Use the second as the user stack.
+  int stack_pgnum = 32;
   sz = PGROUNDUP(sz);
   uint64 sz1;
-  if((sz1 = uvmalloc(pagetable, sz, sz + (USERSTACK+1)*PGSIZE, PTE_W)) == 0)
+  if((sz1 = uvmalloc(pagetable, sz, sz + stack_pgnum * PGSIZE, PTE_W)) == 0)
     goto bad;
   sz = sz1;
-  uvmclear(pagetable, sz-(USERSTACK+1)*PGSIZE);
+  uvmclear(pagetable, sz - (stack_pgnum - 1) * PGSIZE);
   sp = sz;
-  stackbase = sp - USERSTACK*PGSIZE;
+  stackbase = sp - (stack_pgnum - 1) * PGSIZE;
+  sp -= sizeof(uint64);
+
+  for (envc = 0;envp[envc];envc++) {
+    if (envc >= MAXENV) {
+      goto bad;
+    }
+    sp -= strlen(envp[envc]) + 1;
+    sp -= sp % 16;
+    if (sp < stackbase) {
+      goto bad;
+    }
+    if (copyout(pagetable, sp, envp[envc], strlen(envp[envc]) + 1) < 0) {
+      goto bad;
+    }
+    estack[envc] = sp;
+  }
+  estack[envc] = 0;
 
   // Push argument strings, prepare rest of stack in ustack.
   for(argc = 0; argv[argc]; argc++) {
@@ -100,6 +140,40 @@ exec(char *path, char **argv)
     ustack[argc] = sp;
   }
   ustack[argc] = 0;
+  uint64 aux[MAX_AT * 2];
+  int index = 0;
+  ADD_AUXV(AT_HWCAP, 0);
+  ADD_AUXV(AT_PAGESZ, PGSIZE);
+  ADD_AUXV(AT_PHDR, elf.phoff);
+  ADD_AUXV(AT_PHENT, elf.phentsize);
+  ADD_AUXV(AT_PHNUM, elf.phnum);
+  ADD_AUXV(AT_BASE, 0); //Remain for dynamic linking
+  ADD_AUXV(AT_ENTRY, elf.entry);
+  ADD_AUXV(AT_UID, 0);
+  ADD_AUXV(AT_EUID, 0);
+  ADD_AUXV(AT_GID, 0);
+  ADD_AUXV(AT_EGID, 0);
+  ADD_AUXV(AT_SECURE, 0);
+  ADD_AUXV(AT_RANDOM, sp);
+  ADD_AUXV(AT_NULL, 0);
+
+  sp -= sizeof(aux);
+  if(copyout(pagetable, sp, (char*)aux, sizeof(aux)) < 0) {
+    goto bad;
+  }
+
+
+  if (envp[0]) {
+    sp -= (envc + 1) * sizeof(uint64);
+    sp -= sp % 16;
+    if (sp < stackbase) {
+      goto bad;
+    }
+    if(copyout(pagetable, sp, (char*)estack, (envc + 1) * sizeof(uint64)) < 0)
+      goto bad;
+  }
+
+  p->trapframe->a2 = sp;
 
   // push the array of argv[] pointers.
   sp -= (argc+1) * sizeof(uint64);
@@ -114,6 +188,10 @@ exec(char *path, char **argv)
   // value, which goes in a0.
   p->trapframe->a1 = sp;
 
+  sp -= sizeof(uint64);
+  if(copyout(pagetable, sp, (char*)&argc, sizeof(uint64)) < 0)
+    goto bad;
+
   // Save program name for debugging.
   for(last=s=path; *s; s++)
     if(*s == '/')
@@ -124,19 +202,19 @@ exec(char *path, char **argv)
   oldpagetable = p->pagetable;
   p->pagetable = pagetable;
   p->sz = sz;
+#ifdef RISCV
   p->trapframe->epc = elf.entry;  // initial program counter = main
+#elif defined(LOONGARCH)
+  p->trapframe->era = elf.entry;
+#endif
   p->trapframe->sp = sp; // initial stack pointer
   proc_freepagetable(oldpagetable, oldsz);
-
   return argc; // this ends up in a0, the first argument to main(argc, argv)
 
  bad:
+  printf("execve: Failed\n");
   if(pagetable)
     proc_freepagetable(pagetable, sz);
-  if(ip){
-    iunlockput(ip);
-    end_op();
-  }
   return -1;
 }
 
@@ -158,7 +236,7 @@ loadseg(pagetable_t pagetable, uint64 va, struct inode *ip, uint offset, uint sz
       n = sz - i;
     else
       n = PGSIZE;
-    if(readi(ip, 0, (uint64)pa, offset+i, n) != n)
+    if(ip->i_op->read(ip, 0, (uint64)pa, offset+i, n) != n)
       return -1;
   }
   

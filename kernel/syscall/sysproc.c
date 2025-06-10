@@ -55,8 +55,6 @@ sys_sleep(void)
   uint ticks0;
 
   argint(0, &n);
-  if(n < 0)
-    n = 0;
   acquire(&tickslock);
   ticks0 = ticks;
   while(ticks - ticks0 < n){
@@ -90,4 +88,44 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+
+int
+sys_clone(void)
+{
+    void (*child_func)(void *);
+    void *arg;
+    void *stack;
+    int stack_size;
+    int flags;
+
+    // 从用户空间获取参数
+    argstr(0, (void*)&child_func, sizeof(void*));
+    argstr(1, (void*)&arg, sizeof(void*));
+    argstr(2, (void*)&stack, sizeof(void*));
+    argint(3, &stack_size);
+    argint(4, &flags);
+
+    // 创建一个新的进程
+    int pid = fork();
+
+    if (pid == 0) {
+        // 子进程
+        // 设置栈指针
+        // asm volatile("addi sp, %0" : : "r"(stack + stack_size));
+
+        // 调用子函数
+        child_func(arg);
+
+        // 子函数返回后退出
+        exit(0);
+    } else if (pid > 0) {
+        // 父进程返回子进程的pid
+        return pid;
+    } else {
+        // fork失败
+        return -1;
+    }
+    return 0;
 }

@@ -2,7 +2,7 @@
 // must be reparented at exit.
 
 #include <types.h>
-#include <stat.h>
+#include <fs/stat.h>
 #include "user/user.h"
 
 int

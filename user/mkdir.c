@@ -1,6 +1,7 @@
 #include <types.h>
-#include <stat.h>
+#include <fs/stat.h>
 #include "user/user.h"
+#include <fs/fcntl.h>
 
 int
 main(int argc, char *argv[])
@@ -13,7 +14,7 @@ main(int argc, char *argv[])
   }
 
   for(i = 1; i < argc; i++){
-    if(mkdir(argv[i]) < 0){
+    if(mkdirat(AT_FDCWD, argv[i], 0666) < 0){
       fprintf(2, "mkdir: %s failed to create\n", argv[i]);
       break;
     }

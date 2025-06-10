@@ -1,7 +1,7 @@
-#include <types.h>
-#include <stat.h>
-#include <fcntl.h>
+#include "types.h"
+#include "fs/stat.h"
 #include "user/user.h"
+#include <fs/fcntl.h>
 
 char buf[512];
 
@@ -44,7 +44,7 @@ main(int argc, char *argv[])
   }
 
   for(i = 1; i < argc; i++){
-    if((fd = open(argv[i], O_RDONLY)) < 0){
+    if((fd = openat(AT_FDCWD, argv[i], 0, 0600)) < 0){
       printf("wc: cannot open %s\n", argv[i]);
       exit(1);
     }

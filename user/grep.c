@@ -1,8 +1,8 @@
 // Simple grep.  Only supports ^ . * $ operators.
 
 #include <types.h>
-#include <stat.h>
-#include <fcntl.h>
+#include <fs/stat.h>
+#include <fs/fcntl.h>
 #include "user/user.h"
 
 char buf[1024];
@@ -52,7 +52,7 @@ main(int argc, char *argv[])
   }
 
   for(i = 2; i < argc; i++){
-    if((fd = open(argv[i], O_RDONLY)) < 0){
+    if((fd = openat(AT_FDCWD, argv[i], 0, 0600)) < 0){
       printf("grep: cannot open %s\n", argv[i]);
       exit(1);
     }
@@ -104,4 +104,3 @@ int matchstar(int c, char *re, char *text)
   }while(*text!='\0' && (*text++==c || c=='.'));
   return 0;
 }
-

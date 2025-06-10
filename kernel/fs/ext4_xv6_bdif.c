@@ -3,7 +3,7 @@
 #include "defs.h"     // For printf, panic, kalloc_lwext4, kfree_lwext4, memmove, strncpy
 #include "param.h"    // For BSIZE
 #include <lock/lock.h> // For struct spinlock, initlock, acquire, release
-#include <fs/fs.h>      // For BSIZE (redundant if param.h has it)
+#include <fs/vfs/fs.h>      // For BSIZE (redundant if param.h has it)
 #include <fs/buf.h>     // For struct buf, bread, bwrite, brelse
 
 // lwext4 includes - 确保这些路径在你的项目中是正确的

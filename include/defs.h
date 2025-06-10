@@ -128,16 +128,20 @@ int             holdingsleep(struct sleeplock*);
 void            initsleeplock(struct sleeplock*, char*);
 
 // string.c
-int             memcmp(const void*, const void*, uint);
-void*           memmove(void*, const void*, uint);
-void*           memset(void*, int, uint);
-char*           safestrcpy(char*, const char*, int);
-int             strlen(const char*);
-int             strncmp(const char*, const char*, uint);
-char*           strncpy(char*, const char*, int);
-void*           memcpy(void*, const void*, uint);
+int             memcmp(const void *, const void *, uint);
+void *          memmove(void *, const void *, uint);
+void *          memset(void *, int, uint);
+int             memcpy(void *, const void *, uint);
+char *          strcpy(char *, const char *);
+int             strlen(const char *);
+size_t          strnlen(const char *s, size_t count);
+int             strncmp(const char *, const char *, uint);
 int             strcmp(const char *, const char *);
-char*           strcpy(char *, const char *);
+char *          strncpy(char *, const char *, int);
+char *          strchr(const char *, int);
+int             str_split(const char *, char, char *, char *);
+char *          strcat(char *dest, const char *src);
+char *          safestrcpy(char *dest, const char *src, int n);
 
 // syscall.c
 void            argint(int, int*);
@@ -164,8 +168,8 @@ int             uartgetc(void);
 // vm.c
 void            kvminit(void);
 void            kvminithart(void);
-void            kvmmap(pagetable_t, uint64, uint64, uint64, int);
-int             mappages(pagetable_t, uint64, uint64, uint64, int);
+void            kvmmap(pagetable_t, uint64, uint64, uint64, uint64);
+int             mappages(pagetable_t, uint64, uint64, uint64, uint64);
 pagetable_t     uvmcreate(void);
 void            uvmfirst(pagetable_t, uchar *, uint);
 uint64          uvmalloc(pagetable_t, uint64, uint64, int);
@@ -213,5 +217,20 @@ void            kheap_lwext4_locks_init(void);
 
 // sysext4.c
 uint64          sys_mount_ext4fs(void);
+
+// number of elements in fixed-size array
+#define NELEM(x) (sizeof(x)/sizeof((x)[0]))
+
+
+// add
+int wait4(int, int*, int);
+int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid);
+
+#define CLONE_VM     0x00000100  // 共享内存空间
+#define CLONE_FS     0x00000200  // 共享文件系统信息
+#define CLONE_FILES  0x00000400  // 共享文件描述符表
+#define CLONE_PARENT 0x00000800  // 共享父进程
+
+uint64 getppid();
 
 #endif

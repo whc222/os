@@ -2,9 +2,13 @@
 #include "param.h"
 #include "memlayout.h"
 #include "riscv.h"
-#include <lock/lock.h>
-#include <proc/proc.h>
+#include "lock/lock.h"
+#include "proc/proc.h"
+
+#include "fs/vfs/fs.h"
+
 #include "defs.h"
+#include "mem.h"
 
 struct cpu cpus[NCPU];
 
@@ -221,7 +225,7 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 uchar initcode[] = {
   0x17, 0x05, 0x00, 0x00, 0x13, 0x05, 0x45, 0x02,
   0x97, 0x05, 0x00, 0x00, 0x93, 0x85, 0x35, 0x02,
-  0x93, 0x08, 0x70, 0x00, 0x73, 0x00, 0x00, 0x00,
+  0x93, 0x08, 0x70, 0x03, 0x73, 0x00, 0x00, 0x00,
   0x93, 0x08, 0x20, 0x00, 0x73, 0x00, 0x00, 0x00,
   0xef, 0xf0, 0x9f, 0xff, 0x2f, 0x69, 0x6e, 0x69,
   0x74, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00,
@@ -243,11 +247,13 @@ userinit(void)
   p->sz = PGSIZE;
 
   // prepare for the very first "return" from kernel to user.
-  p->trapframe->epc = 0;      // user program counter
+  p->trapframe->epc = 0; //user program counter
   p->trapframe->sp = PGSIZE;  // user stack pointer
 
+
   safestrcpy(p->name, "initcode", sizeof(p->name));
-  p->cwd = namei("/");
+  p->cwd.fs = get_fs_by_type(EXT4);
+  strcpy(p->cwd.path, "/");
 
   p->state = RUNNABLE;
 
@@ -305,10 +311,12 @@ fork(void)
   // increment reference counts on open file descriptors.
   for(i = 0; i < NOFILE; i++)
     if(p->ofile[i])
-      np->ofile[i] = filedup(p->ofile[i]);
-  np->cwd = idup(p->cwd);
+      np->ofile[i] = get_fops()->dup(p->ofile[i]);
 
-  safestrcpy(np->name, p->name, sizeof(p->name));
+  np->cwd.fs = p->cwd.fs;
+  strcpy(np->cwd.path, p->cwd.path);
+
+  strcpy(np->name, p->name);
 
   pid = np->pid;
 
@@ -355,15 +363,12 @@ exit(int status)
   for(int fd = 0; fd < NOFILE; fd++){
     if(p->ofile[fd]){
       struct file *f = p->ofile[fd];
-      fileclose(f);
+      get_fops()->close(f);
       p->ofile[fd] = 0;
     }
   }
 
-  begin_op();
-  iput(p->cwd);
-  end_op();
-  p->cwd = 0;
+  memset(&(p->cwd), 0, sizeof(p->cwd));
 
   acquire(&wait_lock);
 
@@ -446,15 +451,12 @@ scheduler(void)
 {
   struct proc *p;
   struct cpu *c = mycpu();
-
+  
   c->proc = 0;
   for(;;){
-    // The most recent process to run may have had interrupts
-    // turned off; enable them to avoid a deadlock if all
-    // processes are waiting.
+    // Avoid deadlock by ensuring that devices can interrupt.
     intr_on();
 
-    int found = 0;
     for(p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if(p->state == RUNNABLE) {
@@ -468,14 +470,8 @@ scheduler(void)
         // Process is done running for now.
         // It should have changed its p->state before coming back.
         c->proc = 0;
-        found = 1;
       }
       release(&p->lock);
-    }
-    if(found == 0) {
-      // nothing to run; stop running on this core until an interrupt.
-      intr_on();
-      asm volatile("wfi");
     }
   }
 }
@@ -492,7 +488,6 @@ sched(void)
 {
   int intena;
   struct proc *p = myproc();
-
   if(!holding(&p->lock))
     panic("sched p->lock");
   if(mycpu()->noff != 1)
@@ -532,12 +527,8 @@ forkret(void)
     // File system initialization must be run in the context of a
     // regular process (e.g., because it calls sleep), and thus cannot
     // be run from main().
-    // fsinit(ROOTDEV);
-    sys_mount_ext4fs();
-
     first = 0;
-    // ensure other cores see first=0.
-    __sync_synchronize();
+    filesystem_init();
   }
 
   usertrapret();
@@ -556,7 +547,6 @@ sleep(void *chan, struct spinlock *lk)
   // guaranteed that we won't miss any wakeup
   // (wakeup locks p->lock),
   // so it's okay to release lk.
-
   acquire(&p->lock);  //DOC: sleeplock1
   release(lk);
 

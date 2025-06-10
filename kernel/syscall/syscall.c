@@ -2,9 +2,9 @@
 #include "param.h"
 #include "memlayout.h"
 #include "riscv.h"
-#include <lock/lock.h>
-#include <proc/proc.h>
-#include <syscall/syscall.h>
+#include "lock/lock.h"
+#include "proc/proc.h"
+#include "syscall/syscall.h"
 #include "defs.h"
 
 // Fetch the uint64 at addr from the current process.
@@ -83,10 +83,9 @@ argstr(int n, char *buf, int max)
 extern uint64 sys_fork(void);
 extern uint64 sys_exit(void);
 extern uint64 sys_wait(void);
-extern uint64 sys_pipe(void);
 extern uint64 sys_read(void);
 extern uint64 sys_kill(void);
-extern uint64 sys_exec(void);
+extern uint64 sys_execve(void);
 extern uint64 sys_fstat(void);
 extern uint64 sys_chdir(void);
 extern uint64 sys_dup(void);
@@ -94,14 +93,22 @@ extern uint64 sys_getpid(void);
 extern uint64 sys_sbrk(void);
 extern uint64 sys_sleep(void);
 extern uint64 sys_uptime(void);
-extern uint64 sys_open(void);
+extern uint64 sys_openat(void);
 extern uint64 sys_write(void);
-extern uint64 sys_mknod(void);
-extern uint64 sys_unlink(void);
-extern uint64 sys_link(void);
-extern uint64 sys_mkdir(void);
+extern uint64 sys_unlinkat(void);
+extern uint64 sys_linkat(void);
+extern uint64 sys_mkdirat(void);
 extern uint64 sys_close(void);
-extern uint64 sys_mount_ext4fs(void);
+//add
+extern uint64 sys_clone(void);
+extern uint64 sys_mknod(void);
+extern uint64 sys_exec(void);
+extern uint64 sys_pipe2(void);
+extern uint64 sys_getcwd(void);
+extern uint64 sys_dup3(void);
+extern uint64 sys_getdents64(void);
+extern uint64 sys_mount(void);
+extern uint64 sys_umount2(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -109,10 +116,10 @@ static uint64 (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
 [SYS_exit]    sys_exit,
 [SYS_wait]    sys_wait,
-[SYS_pipe]    sys_pipe,
+[SYS_pipe2]    sys_pipe2,
 [SYS_read]    sys_read,
 [SYS_kill]    sys_kill,
-[SYS_exec]    sys_exec,
+[SYS_execve]    sys_execve,
 [SYS_fstat]   sys_fstat,
 [SYS_chdir]   sys_chdir,
 [SYS_dup]     sys_dup,
@@ -120,14 +127,21 @@ static uint64 (*syscalls[])(void) = {
 [SYS_sbrk]    sys_sbrk,
 [SYS_sleep]   sys_sleep,
 [SYS_uptime]  sys_uptime,
-[SYS_open]    sys_open,
+[SYS_openat]    sys_openat,
 [SYS_write]   sys_write,
-[SYS_mknod]   sys_mknod,
-[SYS_unlink]  sys_unlink,
-[SYS_link]    sys_link,
-[SYS_mkdir]   sys_mkdir,
+[SYS_unlinkat]  sys_unlinkat,
+[SYS_linkat]    sys_linkat,
+[SYS_mkdirat]   sys_mkdirat,
 [SYS_close]   sys_close,
-[SYS_mount_ext4fs] sys_mount_ext4fs,
+//add
+[SYS_clone]   sys_clone,
+[SYS_mknod]   sys_mknod,
+[SYS_exec]    sys_exec,
+[SYS_getcwd]  sys_getcwd,
+[SYS_dup3]    sys_dup3,
+[SYS_getdents64] sys_getdents64,
+[SYS_umount2] sys_umount2,
+[SYS_mount]   sys_mount,
 };
 
 void

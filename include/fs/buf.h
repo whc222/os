@@ -10,3 +10,4 @@ struct buf {
   uchar data[BSIZE];
 };
 
+struct buf*     bget(uint dev, uint sectorno);

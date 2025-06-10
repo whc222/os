@@ -7,8 +7,8 @@
 #include "types.h"
 #include "param.h"
 #include <lock/lock.h>
-#include <fs/fs.h>
-#include <fs/file.h>
+#include <fs/vfs/fs.h>
+#include <fs/vfs/file.h>
 #include "memlayout.h"
 #include "riscv.h"
 #include "defs.h"

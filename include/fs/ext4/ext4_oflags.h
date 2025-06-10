@@ -89,7 +89,7 @@ extern "C" {
 
 #else
  #include <unistd.h>
- #include <fcntl.h>
+ #include <fs/fcntl.h>
 #endif
 
 #ifdef __cplusplus

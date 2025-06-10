@@ -1,9 +1,9 @@
 #include <param.h>
 #include <types.h>
-#include <stat.h>
+#include <fs/stat.h>
 #include "user/user.h"
-#include <fs/fs.h>
-#include <fcntl.h>
+#include <fs/vfs/fs.h>
+#include <fs/fcntl.h>
 #include <syscall/syscall.h>
 #include <memlayout.h>
 #include <riscv.h>

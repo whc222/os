@@ -3,6 +3,10 @@
 #include "memlayout.h"
 #include "riscv.h"
 #include "defs.h"
+#include "fs/vfs/file.h"
+#include "fs/vfs/fs.h"
+#include "fs/vfs/inode.h"
+#include "fs/vfs_ext4_ext.h"
 #include "lib/sbi.h"
 
 volatile static int started = 0;
@@ -31,16 +35,16 @@ main()
     trapinithart();  // install kernel trap vector
     plicinit();      // set up interrupt controller
     plicinithart();  // ask PLIC for device interrupts
+
+    init_fs_table(); //fs_table init
     binit();         // buffer cache
-    iinit();         // inode table
     fileinit();      // file table
-    virtio_disk_init(); // emulated hard disk
-    printf("Initializing lwext4 components...\n");
+    inodeinit(); //inode table
+
     kheap_lwext4_init();
-    // test_kheap_lwext4();
-    kheap_lwext4_locks_init();
-    // test_lwext4_mount_and_stats(); // 4. 运行挂载和统计测试
-    printf("lwext4 component initialization and tests finished.\n");
+    vfs_ext4_init(); //初始化lwext4
+    virtio_disk_init(); // emulated hard disk
+
     userinit();      // first user process
     __sync_synchronize();
 

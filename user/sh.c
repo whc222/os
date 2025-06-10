@@ -1,8 +1,8 @@
 // Shell.
 
-#include <types.h>
+#include "types.h"
 #include "user/user.h"
-#include <fcntl.h>
+#include "fs/fcntl.h"
 
 // Parsed command representation
 #define EXEC  1
@@ -76,14 +76,14 @@ runcmd(struct cmd *cmd)
     ecmd = (struct execcmd*)cmd;
     if(ecmd->argv[0] == 0)
       exit(1);
-    exec(ecmd->argv[0], ecmd->argv);
+    execve(ecmd->argv[0], ecmd->argv, 0);
     fprintf(2, "exec %s failed\n", ecmd->argv[0]);
     break;
 
   case REDIR:
     rcmd = (struct redircmd*)cmd;
     close(rcmd->fd);
-    if(open(rcmd->file, rcmd->mode) < 0){
+    if(openat(AT_FDCWD, rcmd->file, rcmd->mode, 0600) < 0){
       fprintf(2, "open %s failed\n", rcmd->file);
       exit(1);
     }
@@ -100,7 +100,7 @@ runcmd(struct cmd *cmd)
 
   case PIPE:
     pcmd = (struct pipecmd*)cmd;
-    if(pipe(p) < 0)
+    if(pipe2(p) < 0)
       panic("pipe");
     if(fork1() == 0){
       close(1);
@@ -149,7 +149,7 @@ main(void)
   int fd;
 
   // Ensure that three file descriptors are open.
-  while((fd = open("console", O_RDWR)) >= 0){
+  while((fd = openat(AT_FDCWD, "console", O_RDWR, 0600)) >= 0){
     if(fd >= 3){
       close(fd);
       break;

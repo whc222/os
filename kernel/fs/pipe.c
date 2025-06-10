@@ -2,10 +2,10 @@
 #include "riscv.h"
 #include "defs.h"
 #include "param.h"
-#include <lock/lock.h>
-#include <proc/proc.h>
-#include <fs/fs.h>
-#include <fs/file.h>
+#include "lock/lock.h"
+#include "proc/proc.h"
+#include "fs/fcntl.h"
+#include "fs/vfs/file.h"
 
 #define PIPESIZE 512
 
@@ -34,23 +34,25 @@ pipealloc(struct file **f0, struct file **f1)
   pi->nwrite = 0;
   pi->nread = 0;
   initlock(&pi->lock, "pipe");
-  (*f0)->type = FD_PIPE;
-  (*f0)->readable = 1;
-  (*f0)->writable = 0;
-  (*f0)->pipe = pi;
-  (*f1)->type = FD_PIPE;
-  (*f1)->readable = 0;
-  (*f1)->writable = 1;
-  (*f1)->pipe = pi;
+  (*f0)->f_type = FD_PIPE;
+  // (*f0)->readable = 1;
+  // (*f0)->writable = 0;
+  (*f0)->f_flags = O_RDONLY;
+  (*f0)->f_pipe = pi;
+  (*f1)->f_type = FD_PIPE;
+  // (*f1)->readable = 0;
+  // (*f1)->writable = 1;
+  (*f1)->f_flags = O_WRONLY;
+  (*f1)->f_pipe = pi;
   return 0;
 
  bad:
   if(pi)
     kfree((char*)pi);
   if(*f0)
-    fileclose(*f0);
+    get_fops()->close(*f0);
   if(*f1)
-    fileclose(*f1);
+    get_fops()->close(*f1);
   return -1;
 }
 
