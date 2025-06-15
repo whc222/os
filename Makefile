@@ -218,7 +218,7 @@ QEMUOPTS += -rtc base=utc
 %.o: %.S
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-qemu: $K/kernel fs.img
+qemu: $K/kernel test.img
 	$(QEMU) $(QEMUOPTS)
 
 .gdbinit: .gdbinit.tmpl-riscv

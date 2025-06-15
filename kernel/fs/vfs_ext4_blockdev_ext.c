@@ -56,7 +56,7 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         bd->bdif = iface;
         bd->part_offset = 0;
 #if defined(QEMU)
-        bd->part_size = 512 * 1024 * 1024;
+        bd->part_size = 4ULL * 1024 * 1024 * 1024;  // 4GB to match test.img size
 #endif
         ph_bbuf = &vbdev->ph_bbuf[0];
 

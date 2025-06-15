@@ -373,7 +373,7 @@ int vfs_ext_openat(struct file *f) {
         r = ext4_fopen2(file, f->f_path, f->f_flags);
         if (r != EOK) {
             free_ext4_file(file);
-            return -ENOMEM;
+            return -r;
         }
         f->f_extfile = file;
         f->f_pos = file->fpos;

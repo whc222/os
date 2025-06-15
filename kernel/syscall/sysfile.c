@@ -343,13 +343,15 @@ sys_chdir(void)
   // struct inode *ip;
   struct proc *p = myproc();
 
+  if(argstr(0, path, MAXPATH) < 0){
+    return -1;
+  }
+  
   filesystem_t *fs = get_fs_from_path(path);
   if (fs == NULL) {
     return -1;
   }
-  if(argstr(0, path, MAXPATH) < 0){
-    return -1;
-  }
+  
   char absolute_path[MAXPATH]={0};
   if (fs->type == EXT4) {
     get_absolute_path(path, p->cwd.path, absolute_path);

@@ -14,7 +14,7 @@ char *argv2[] = {"", 0};
 char basic_path_musl[] = "/musl/basic/";
 char basic_path_glibc[] = "/glibc/basic/";
 char *basic_name[] = {"brk", "chdir", "clone", "close", "dup", "dup2", "execve", "exit", "fork", "fstat", "getcwd", "getdents", "getpid",
-    "getppid", "gettimeofday", "mkdir_", "mmap", "mount", "munmap", "open", "openat", "pipe", "read", "sllep", "test_echo", "times",
+    "getppid", "gettimeofday", "mkdir_", "mmap", "mount", "munmap", "open", "openat", "pipe", "read", "sleep", "test_echo", "times",
     "umount", "uname", "unlink", "wait", "waitpid", "write", "yield",
 };
 
