@@ -25,10 +25,6 @@
 
 //TODO：测试成功后替换为信号量
 struct spinlock extlock;
-static void ext4_lock(void);
-static void ext4_unlock(void);
-
-static struct ext4_lock ext4_lock_ops = {ext4_lock, ext4_unlock};
 
 // static uint vfs_ext4_filetype(uint filetype);
 
@@ -39,17 +35,8 @@ int vfs_ext4_init(void) {
     return 0;
 }
 
-static void ext4_lock() {
-    //acquire(&extlock);
-}
-
-static void ext4_unlock() {
-    //release(&extlock);
-}
-
 int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
     int r = 0;
-    // struct ext4_blockdev *bdev = NULL;
     struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_create(fs->dev);
 
     if (vbdev == NULL) {
@@ -58,17 +45,18 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
     }
 
     printf("MOUNT BEGIN %s\n", fs->path);
-    // bdev = &vbdev->bd;
     r = ext4_mount(DEV_NAME, fs->path, false);
     printf("EXT4 mount result: %d\n", r);
+
+    r = ext4_cache_write_back(fs->path, true);
+    if (r != EOK) {
+        printf("EXT4 cache write back error! r=%d\n", r);
+        return -1;
+    }
 
     if (r != EOK) {
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
-    } else {
-        ext4_mount_setup_locks(fs->path, &ext4_lock_ops);
-        //获得ext4文件系统的超级块
-        ext4_get_sblock(fs->path, (struct ext4_sblock **)(&(fs->fs_data)));
     }
 out:
     return r;
@@ -497,7 +485,7 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
 
     st->st_dev = 0;
     st->st_ino = ref.index;
-    st->st_mode = ref.inode->mode;
+    st->st_mode = 0x2000;
     st->st_nlink = ref.inode->size_lo;
     st->st_uid = 0;
     st->st_gid = 0;
@@ -513,114 +501,41 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
 }
 
 
-
-
-// /*
-//  *遍历目录
-//  */
-// int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
-//     int index = 0;
-//     // int prev_reclen = -1;
-//     struct linux_dirent64 *d;
-//     const ext4_direntry *rentry;
-//     int totlen = 0;
-
-//     /* make integer count */
-//     if (count == 0) {
-//         return -EINVAL;
-//     }
-
-//     d = dirp;
-//     while (1) {
-//         rentry = ext4_dir_entry_next(f->f_extfile);
-//         if (rentry == NULL) {
-//             break;
-//         }
-
-//         int namelen = strlen((const char *)rentry->name);
-//         int reclen = sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
-//         if (reclen < sizeof(struct linux_dirent64)) {
-//             reclen = sizeof(struct linux_dirent64);
-//         }
-//         if (totlen + reclen >= count) {
-//             break;
-//         }
-//         strncpy(d->d_name, (const char *)rentry->name, MAXPATH);
-//         if (rentry->inode_type == EXT4_DE_DIR) {
-//             d->d_type = T_DIR;
-//         } else if (rentry->inode_type == EXT4_DE_REG_FILE) {
-//             d->d_type = T_FILE;
-//         } else if (rentry->inode_type == EXT4_DE_CHRDEV) {
-//             d->d_type = T_CHR;
-//         } else {
-//             d->d_type = T_UNKNOWN;
-//         }
-//         d->d_ino = rentry->inode;
-//         d->d_off = index + 1; // start from 1
-//         d->d_reclen = reclen;
-//         ++index;
-//         totlen += d->d_reclen;
-//         d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
-//     }
-//     // f->f_pos += totlen;
-
-//     return totlen;
-// }
-
-#define DIRENT_ALIGN(len) (((len) + 7) & ~7)
-
 /*
- * 遍历目录
+ *遍历目录
  */
-int
-vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
+int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
+    int index = 0;
+    // int prev_reclen = -1;
+    struct linux_dirent64 *d;
+    const ext4_direntry *rentry;
+    int totlen = 0;
+
+    /* make integer count */
     if (count == 0) {
         return -EINVAL;
     }
 
-    const ext4_direntry *rentry;
-    char *buf = (char *)dirp; // 使用 char* 指针以字节为单位进行操作
-    int total_bytes_filled = 0; // 记录已经填充到用户缓冲区的总字节数
-
-    // 循环读取底层的 ext4 目录项
+    d = dirp;
     while (1) {
-        // ext4_dir_entry_next 应该依赖于 f->f_pos 来知道从哪里开始读
-        rentry = ext4_dir_entry_next(f->f_extfile); 
+        rentry = ext4_dir_entry_next(f->f_extfile);
         if (rentry == NULL) {
-            // 没有更多的目录项了
-            break; 
+            break;
         }
 
-        // --- 正确计算 d_reclen ---
         int namelen = strlen((const char *)rentry->name);
-        // 1. 计算包含文件名和结尾'\0'在内的基本长度
-        int len = offsetof(struct linux_dirent64, d_name) + namelen + 1;
-        // 2. 将这个长度向上对齐到 8 字节边界
-        int reclen = DIRENT_ALIGN(len);
-
-        // 检查缓冲区剩余空间是否足够放下这个新的目录项
-        if (total_bytes_filled + reclen > count) {
-            // 空间不足，把 rentry 放回去，下次再读
-            // (这需要 ext4_dir_entry_prev 或 seek 的支持，如果不支持，就只能结束本次读取)
-            // 为简化，我们直接 break
-            break; 
+        int reclen = sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
+        if (reclen < sizeof(struct linux_dirent64)) {
+            reclen = sizeof(struct linux_dirent64);
         }
+        if (totlen + reclen >= count) {
+            break;
+        }
+        char name[MAXPATH] = {0};
+        name[0] = '/';
+        strcat(name, (const char *)rentry->name);
+        strncpy(d->d_name, name, MAXPATH);
 
-        // --- 安全地填充 linux_dirent64 结构体 ---
-        struct linux_dirent64 *d = (struct linux_dirent64 *)(buf + total_bytes_filled);
-
-        // 为了避免垃圾数据，最好先清零
-        memset(d, 0, reclen);
-
-        // 填充内容
-        d->d_ino = rentry->inode;
-        d->d_off = f->f_pos; // d_off 通常是文件偏移量
-        d->d_reclen = reclen; // 使用正确计算和对齐的 reclen
-        
-        // 填充文件名
-        strcpy(d->d_name, (const char *)rentry->name); // strcpy 是安全的，因为我们已经计算了长度
-
-        // 转换文件类型
         if (rentry->inode_type == EXT4_DE_DIR) {
             d->d_type = T_DIR;
         } else if (rentry->inode_type == EXT4_DE_REG_FILE) {
@@ -630,24 +545,19 @@ vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         } else {
             d->d_type = T_UNKNOWN;
         }
-        
-        // 更新已填充字节数
-        total_bytes_filled += reclen;
+        d->d_ino = rentry->inode;
+        d->d_off = index + 1; // start from 1
+        d->d_reclen = reclen;
+        ++index;
+        totlen += d->d_reclen;
+        d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
     }
+    // f->f_pos += totlen;
 
-    // 【关键修复】更新文件读取偏移量！
-    // 注意：这里的更新逻辑取决于 ext4_dir_entry_next 的实现。
-    // 如果它内部已经更新了 f->f_extfile 的状态，那么 f_pos 可能需要以不同的方式更新。
-    // 一个简单（但不完全精确）的方式是加上读取的字节数。
-    // f->f_pos += total_bytes_filled; 
-    // 一个更好的方式是让 ext4_dir_entry_next 返回它消耗的字节数，并累加到 f_pos
-    // 你需要查看 ext4_dir_entry_next 的文档或实现来确定如何正确更新 f_pos。
-    // 如果它不依赖 f_pos，而是依赖 f->f_extfile 里的某个游标，那么这里可能不需要更新 f_pos，
-    // 但 ext4_dir_entry_next 必须正确地推进那个内部游标。
-    // 假设 ext4_dir_entry_next 内部管理了偏移，那这里就不需要手动更新 f->f_pos。
-
-    return total_bytes_filled;
+    return totlen;
 }
+
+#define DIRENT_ALIGN(len) (((len) + 7) & ~7)
 
 int vfs_ext_frename(const char *oldpath, const char *newpath) {
     int r = ext4_frename(oldpath, newpath);

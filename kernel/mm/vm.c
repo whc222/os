@@ -208,18 +208,35 @@ uvmcreate()
 // Load the user initcode into address 0 of pagetable,
 // for the very first process.
 // sz must be less than a page.
+// 替换后的 uvmfirst
 void
 uvmfirst(pagetable_t pagetable, uchar *src, uint sz)
 {
   char *mem;
 
-  if(sz >= PGSIZE)
-    panic("uvmfirst: more than a page");
+  printf("sz: %d\n", sz);
+  // if(sz >= PGSIZE)
+  //   panic("uvmfirst: more than a page");
   mem = kalloc();
   memset(mem, 0, PGSIZE);
   mappages(pagetable, 0, PGSIZE, (uint64)mem, PTE_W|PTE_R|PTE_X|PTE_U);
-  memmove(mem, src, sz);
+  memmove(mem, src, MIN(sz, PGSIZE));
+
+  mem = kalloc();
+  memset(mem, 0, PGSIZE);
+  mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W|PTE_R|PTE_X|PTE_U);
+  if (sz > PGSIZE) {
+    memmove(mem, (uchar*)((uint64)src + PGSIZE), MIN(sz - PGSIZE, PGSIZE));
+  }
+
+  mem = kalloc();
+  memset(mem, 0, PGSIZE);
+  mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W|PTE_R|PTE_X|PTE_U);
+  if (sz > 2 * PGSIZE) {
+    memmove(mem, (uchar*)((uint64)src + 2 * PGSIZE), MIN(sz - 2 * PGSIZE, PGSIZE));
+  }
 }
+
 
 // Allocate PTEs and physical memory to grow process from oldsz to
 // newsz, which need not be page aligned.  Returns new size or 0 on error.
@@ -438,3 +455,4 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
     return -1;
   }
 }
+

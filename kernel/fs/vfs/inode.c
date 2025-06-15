@@ -41,7 +41,7 @@ struct inode *free_inode(struct inode *inode) {
     acquire(&itable.lock);
     inode->i_valid = 0;
     release(&itable.lock);
-    return NULL;
+    return inode;
 }
 
 

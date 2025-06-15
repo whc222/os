@@ -8,6 +8,7 @@ OBJS = \
   boot/entry.o \
   boot/start.o \
   boot/main.o \
+  boot/initcode.o \
   $(K_SRC:.c=.o) \
   $(K_ASM:.S=.o)
 
@@ -63,16 +64,35 @@ endif
 
 LDFLAGS = -z max-page-size=4096
 
-$K/kernel: $(OBJS) $K/kernel.ld $U/initcode
+ULIB_C_SOURCES = $U/ulib.c $U/printf.c $U/umalloc.c
+ULIB_S_SOURCES = $U/usys.S
+ULIB_O_FILES = $(patsubst %.c,%.o,$(ULIB_C_SOURCES)) $(patsubst %.S,%.o,$(ULIB_S_SOURCES))
+
+$K/kernel: $U/initcode $(OBJS) $K/kernel.ld
 	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
 	$(OBJDUMP) -S $K/kernel > $K/kernel.asm
 	$(OBJDUMP) -t $K/kernel | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $K/kernel.sym
 
-$U/initcode: $U/initcode.S
-	$(CC) $(CFLAGS) -march=rv64g -nostdinc -I. -Ikernel -c $U/initcode.S -o $U/initcode.o
-	$(LD) $(LDFLAGS) -N -e start -Ttext 0 -o $U/initcode.out $U/initcode.o
-	$(OBJCOPY) -S -O binary $U/initcode.out $U/initcode
-	$(OBJDUMP) -S $U/initcode.o > $U/initcode.asm
+$U/initcode.o: $U/initcode.S $(ULIB)
+	$(CC) $(CFLAGS) -march=rv64g -nostdinc -I. -Ikernel -c $< -o $@
+
+$U/initcode: $U/initcode.S $U/init.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES)
+	@echo "--- Building initcode and its dependencies ---"
+	# Step 1: Compile all necessary C source files
+	$(CC) $(CFLAGS) -c -o $U/initcode.o $U/initcode.S
+	$(CC) $(CFLAGS) -c -o $U/init.o $U/init.c
+	$(CC) $(CFLAGS) -c -o $U/ulib.o $U/ulib.c
+	$(CC) $(CFLAGS) -c -o $U/printf.o $U/printf.c
+	$(CC) $(CFLAGS) -c -o $U/umalloc.o $U/umalloc.c
+	# Step 2: Generate and compile usys.S
+	perl $U/usys.pl > $U/usys.S
+	$(CC) $(CFLAGS) -c -o $U/usys.o $U/usys.S
+	# Step 3: Link everything together
+	@echo "--- Linking initcode ---"
+	$(LD) $(LDFLAGS) -N -e start -Ttext 0 -o $U/initcode.out $U/initcode.o $U/init.o $(ULIB_O_FILES)
+	$(OBJCOPY) -S -O binary $U/initcode.out $@
+	$(OBJDUMP) -S $U/initcode.out > $U/initcode.asm
+	rm -f $U/initcode.out
 
 tags: $(OBJS) _init
 	etags *.S *.c
@@ -187,10 +207,11 @@ endif
 
 # IMPORTANT: The `-drive` option for QEMU must now point to the ext4 image.
 # The original Makefile had `my_test_ext4.img`, I'm changing it to `fs.img`.
-QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m 128M -smp $(CPUS) -nographic
+QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m 1G -smp $(CPUS) -nographic
 QEMUOPTS += -global virtio-mmio.force-legacy=false
-QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS += -drive file=test.img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+QEMUOPTS += -rtc base=utc
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<

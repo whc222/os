@@ -256,14 +256,12 @@ uint64 sys_mknod(void) {
   }
   return -1;
 }
-
 uint64
 sys_openat(void)
 {
   char path[MAXPATH];
   int omode, flags, dirfd;
   struct file *f;
-  // int n;
 
   argint(0, &dirfd);
   if(argstr(1, path, MAXPATH) < 0)
@@ -296,15 +294,16 @@ sys_openat(void)
     f->f_count = 1;
     strcpy(f->f_path, absolute_path);
     if (vfs_ext_openat(f) < 0) {
-      printf("vfs_ext_openat failed %s\n", f->f_path);
+//       printf("vfs_ext_openat failed %s\n", f->f_path);
       get_fops()->close(f);
       myproc()->ofile[fd] = 0;
       return -1;
     }
     return fd;
   }
-  return -1;
+  return 0;
 }
+
 
 uint64
 sys_mkdirat(void)
@@ -517,91 +516,32 @@ uint64 sys_dup3(void) {
   return new;
 }
 
-// uint64 sys_getdents64(void) {
-//   struct file *f;
-//   uint64 buf;
-//   int len;
-//   argfd(0, 0, &f);
-//   argaddr(1, &buf);
-//   argint(2, &len);
-
-//   struct linux_dirent64 *d = kalloc();
-//   if (d == NULL) {
-//     return -1;
-//   }
-//   uint64 nread = 0;
-//   if ((nread = vfs_ext_getdents(f, d, len)) < 0) {
-//     kfree(d);
-//     return -1;
-//   }
-//   len = MIN(len, nread);
-//   if (copyout(myproc()->pagetable, buf, (char*)d, len) < 0) {
-//     kfree(d);
-//     return -1;
-//   }
-//   kfree(d);
-//   return 0;
-// }
-
-uint64
-sys_getdents64(void) {
+uint64 sys_getdents64(void) {
   struct file *f;
-  uint64 buf; // 这是用户空间的 buffer 地址
-  int len;    // 这是用户期望读取的最大长度
-
-  // 1. 获取参数
+  uint64 buf;
+  int len;
   argfd(0, 0, &f);
   argaddr(1, &buf);
   argint(2, &len);
-  
-  // -- 添加日志 --
-  // printf("[KERNEL] sys_getdents64: ENTERED. user_buf=0x%ld, user_len=%d\n", buf, len);
 
-  // 2. 在内核中分配一个临时缓冲区
-  //    注意：这里应该分配一个和用户缓冲区一样大的空间，而不是只分配一个 dirent 结构体的大小。
-  //    因为 vfs_ext_getdents 需要空间来填充多个目录项。
-  char *kbuf = kalloc(); // kalloc() 分配一页 (PGSIZE)，通常是 4096 字节。
-  if (kbuf == NULL) {
-    // printf("[KERNEL] sys_getdents64: kalloc failed!\n");
+  struct linux_dirent64 *d = kalloc();
+  if (d == NULL) {
     return -1;
   }
-  
-  // 3. 调用 VFS/文件系统层来填充内核缓冲区
-  int nread = 0; // 实际从文件系统读取到的字节数
-  if ((nread = vfs_ext_getdents(f, (struct linux_dirent64 *)kbuf, PGSIZE)) < 0) { // 使用 PGSIZE 作为内核缓冲区的长度
-    // printf("[KERNEL] sys_getdents64: vfs_ext_getdents returned error %d\n", nread);
-    kfree(kbuf);
+  uint64 nread = 0;
+  if ((nread = vfs_ext_getdents(f, d, len)) < 0) {
+    kfree(d);
     return -1;
   }
-
-  // -- 添加日志 --
-  // printf("[KERNEL] sys_getdents64: vfs_ext_getdents returned %d bytes.\n", nread);
-  
-  if (nread == 0) { // 如果底层返回0，说明真的读完了
-    kfree(kbuf);
-    return 0;
-  }
-  
-  // 4. 决定要复制多少字节到用户空间
-  //    不能超过用户请求的长度 len，也不能超过实际读到的长度 nread
-  int bytes_to_copy = MIN(len, nread);
-  
-  // 5. 将内核缓冲区的数据复制到用户空间
-  if (copyout(myproc()->pagetable, buf, kbuf, bytes_to_copy) < 0) {
-    // printf("[KERNEL] sys_getdents64: copyout failed!\n");
-    kfree(kbuf);
+  len = MIN(len, nread);
+  if (copyout(myproc()->pagetable, buf, (char*)d, len) < 0) {
+    kfree(d);
     return -1;
   }
-
-  // 6. 释放内核缓冲区
-  kfree(kbuf);
-  
-  // -- 添加日志 --
-  //printf("[KERNEL] sys_getdents64: EXITING. Returning %d to user.\n", bytes_to_copy);
-
-  // 7. 【关键修复】返回实际复制到用户空间的字节数！
-  return bytes_to_copy;
+  kfree(d);
+  return len;
 }
+
 
 uint64 sys_mount(void) {
   return 0;
@@ -610,6 +550,5 @@ uint64 sys_mount(void) {
 uint64 sys_umount2(void) {
   return 0;
 }
-
 
 

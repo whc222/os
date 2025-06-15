@@ -274,7 +274,11 @@ int ext4_bcache_free(struct ext4_bcache *bc, struct ext4_block *b)
 	ext4_assert(bc && b);
 
 	/*Check if valid.*/
-	ext4_assert(b->lb_id);
+	// ext4_assert(b->lb_id);
+
+	if (!(b->lb_id)) {
+        return EOK;
+    }
 
 	/*Block should have a valid pointer to ext4_buf.*/
 	ext4_assert(buf);

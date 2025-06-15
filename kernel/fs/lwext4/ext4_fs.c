@@ -798,6 +798,10 @@ int ext4_fs_put_inode_ref(struct ext4_inode_ref *ref)
 		ext4_trans_set_block_dirty(ref->block.buf);
 	}
 
+	// if (ref->block.lb_id == 0) {
+    //     return EOK; // Success, nothing to do.
+    // }
+
 	/* Put back block, that contains i-node */
 	return ext4_block_set(ref->fs->bdev, &ref->block);
 }
