@@ -109,6 +109,7 @@ extern uint64 sys_dup3(void);
 extern uint64 sys_getdents64(void);
 extern uint64 sys_mount(void);
 extern uint64 sys_umount2(void);
+extern uint64 sys_shutdown(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -142,6 +143,7 @@ static uint64 (*syscalls[])(void) = {
 [SYS_getdents64] sys_getdents64,
 [SYS_umount2] sys_umount2,
 [SYS_mount]   sys_mount,
+[SYS_shutdown] sys_shutdown,
 };
 
 void

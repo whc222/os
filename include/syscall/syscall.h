@@ -41,3 +41,4 @@
 #define SYS_nanosleep           101
 #define SYS_getcwd              17
 #define SYS_getdents64          61
+#define SYS_shutdown            88

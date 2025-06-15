@@ -1,4 +1,3 @@
-
 struct stat;
 struct kstat;
 
@@ -34,7 +33,6 @@ char* sbrk(int);
 int sleep(int);
 int uptime(void);
 
-
 // ulib.c
 int stat(const char*, struct kstat*);
 char* strcpy(char*, const char*);
@@ -59,6 +57,7 @@ int dup3(int, int, int);
 int getdents64(int, struct linux_dirent64*, int);
 int umount2(const char*, int);
 int mount(const char*, const char*, const char*, uint64, const void *);
+int shutdown(void);
 
 #define O_RDONLY  0x000
 #define O_WRONLY  0x001

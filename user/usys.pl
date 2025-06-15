@@ -45,3 +45,4 @@ entry("dup3");
 entry("getdents64");
 entry("mount");
 entry("umount2");
+entry("shutdown");

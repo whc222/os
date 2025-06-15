@@ -59,6 +59,7 @@ struct sbiret {
 #define SBI_IPI_EID 0x735049
 #define SBI_RFENCE_EID 0x52464E43
 #define SBI_HSM_EID 0x48534D
+#define SBI_SRST_EID 0x53525354
 
 // Function IDs for each extension
 #define SBI_SET_TIMER_FID 0
@@ -70,6 +71,7 @@ struct sbiret {
 #define SBI_HSM_HART_STOP_FID 1
 #define SBI_HSM_HART_GET_STATUS_FID 2
 #define SBI_HSM_HART_SUSPEND_FID 3
+#define SBI_SRST_SYSTEM_RESET_FID 0
 
 // Hart状态定义
 #define STARTED 0
@@ -79,6 +81,15 @@ struct sbiret {
 #define SUSPENDED 4
 #define SUSPEND_PENDING 5
 #define RESUME_PENDING 6
+
+// System Reset类型定义
+#define SBI_SRST_RESET_TYPE_SHUTDOWN 0
+#define SBI_SRST_RESET_TYPE_COLD_REBOOT 1
+#define SBI_SRST_RESET_TYPE_WARM_REBOOT 2
+
+// System Reset原因定义
+#define SBI_SRST_RESET_REASON_NONE 0
+#define SBI_SRST_RESET_REASON_SYSTEM_FAILURE 1
 
 // 优先使用现代接口，如果失败则回退到传统接口
 #define SBI_SET_TIMER(stime_value)                                         \
@@ -102,5 +113,11 @@ struct sbiret {
 
 #define SBI_HART_GET_STATUS(hartid)                                          \
   SBI_ECALL(SBI_HSM_EID, SBI_HSM_HART_GET_STATUS_FID, hartid, 0, 0, 0, 0)
+
+#define SBI_SYSTEM_RESET(reset_type, reset_reason)                           \
+  SBI_ECALL(SBI_SRST_EID, SBI_SRST_SYSTEM_RESET_FID, reset_type, reset_reason, 0, 0, 0)
+
+#define SBI_SHUTDOWN()                                                       \
+  SBI_SYSTEM_RESET(SBI_SRST_RESET_TYPE_SHUTDOWN, SBI_SRST_RESET_REASON_NONE)
 
 #endif 

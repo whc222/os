@@ -105,5 +105,6 @@ int main() {
     }
     printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
-
+    printf("All tests completed, shutting down system...\n");
+    shutdown();
 }

@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include <lock/lock.h>
 #include <proc/proc.h>
+#include "lib/sbi.h"
 
 uint64
 sys_exit(void)
@@ -127,5 +128,26 @@ sys_clone(void)
         // fork失败
         return -1;
     }
+    return 0;
+}
+
+uint64
+sys_shutdown(void)
+{
+    printf("Shutdown system call invoked, shutting down xv6...\n");
+    
+    // 使用SBI接口关闭系统
+    SBI_SHUTDOWN();
+    
+    // 如果SBI关机失败，回退到停止所有hart
+    printf("SBI shutdown failed, trying hart stop...\n");
+    SBI_HART_STOP();
+    
+    // 最后的手段：无限循环
+    printf("All shutdown methods failed, entering infinite loop...\n");
+    while(1) {
+        asm volatile("wfi"); // 等待中断
+    }
+    
     return 0;
 }
