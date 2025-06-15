@@ -46,3 +46,4 @@ entry("getdents64");
 entry("mount");
 entry("umount2");
 entry("shutdown");
+entry("brk");

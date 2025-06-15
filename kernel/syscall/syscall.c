@@ -100,7 +100,7 @@ extern uint64 sys_linkat(void);
 extern uint64 sys_mkdirat(void);
 extern uint64 sys_close(void);
 //add
-extern uint64 sys_clone(void);
+
 extern uint64 sys_mknod(void);
 extern uint64 sys_exec(void);
 extern uint64 sys_pipe2(void);
@@ -110,6 +110,7 @@ extern uint64 sys_getdents64(void);
 extern uint64 sys_mount(void);
 extern uint64 sys_umount2(void);
 extern uint64 sys_shutdown(void);
+extern uint64 sys_brk(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -135,7 +136,6 @@ static uint64 (*syscalls[])(void) = {
 [SYS_mkdirat]   sys_mkdirat,
 [SYS_close]   sys_close,
 //add
-[SYS_clone]   sys_clone,
 [SYS_mknod]   sys_mknod,
 [SYS_exec]    sys_exec,
 [SYS_getcwd]  sys_getcwd,
@@ -144,6 +144,7 @@ static uint64 (*syscalls[])(void) = {
 [SYS_umount2] sys_umount2,
 [SYS_mount]   sys_mount,
 [SYS_shutdown] sys_shutdown,
+[SYS_brk]     sys_brk,
 };
 
 void

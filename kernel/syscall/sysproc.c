@@ -91,6 +91,54 @@ sys_uptime(void)
   return xticks;
 }
 
+uint64
+sys_shutdown(void)
+{
+    printf("Shutdown system call invoked, shutting down xv6...\n");
+    
+    // Use OpenSBI system reset functionality
+    SBI_SHUTDOWN();
+    
+    // Fallback mechanisms if shutdown doesn't work
+    SBI_HART_STOP();
+    while(1) {
+        asm volatile("wfi");
+    }
+    
+    return 0;
+}
+
+uint64
+sys_brk(void)
+{
+  uint64 addr;
+  struct proc *p = myproc();
+  
+  argaddr(0, &addr);
+  
+  // If addr is 0, return current break (end of heap)
+  if(addr == 0) {
+    return p->sz;
+  }
+  
+  // Check if the new address is valid
+  if(addr < p->sz) {
+    // Shrinking - deallocate memory
+    if(uvmdealloc(p->pagetable, p->sz, addr) != addr) {
+      return -1;
+    }
+    p->sz = addr;
+  } else if(addr > p->sz) {
+    // Growing - allocate memory
+    uint64 newsz = uvmalloc(p->pagetable, p->sz, addr, PTE_W);
+    if(newsz == 0) {
+      return -1;
+    }
+    p->sz = newsz;
+  }
+  
+  return addr;
+}
 
 int
 sys_clone(void)
@@ -128,26 +176,5 @@ sys_clone(void)
         // fork失败
         return -1;
     }
-    return 0;
-}
-
-uint64
-sys_shutdown(void)
-{
-    printf("Shutdown system call invoked, shutting down xv6...\n");
-    
-    // 使用SBI接口关闭系统
-    SBI_SHUTDOWN();
-    
-    // 如果SBI关机失败，回退到停止所有hart
-    printf("SBI shutdown failed, trying hart stop...\n");
-    SBI_HART_STOP();
-    
-    // 最后的手段：无限循环
-    printf("All shutdown methods failed, entering infinite loop...\n");
-    while(1) {
-        asm volatile("wfi"); // 等待中断
-    }
-    
     return 0;
 }

@@ -56,8 +56,9 @@ int getcwd(char*, int);
 int dup3(int, int, int);
 int getdents64(int, struct linux_dirent64*, int);
 int umount2(const char*, int);
-int mount(const char*, const char*, const char*, uint64, const void *);
+int mount(const char*, const char*, const char*, unsigned long, const void*);
 int shutdown(void);
+void* brk(void *addr);
 
 #define O_RDONLY  0x000
 #define O_WRONLY  0x001
