@@ -336,6 +336,101 @@ fork(void)
   return pid;
 }
 
+int
+clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid)
+{
+  int i, pid;
+  struct proc *np;
+  struct proc *p = myproc();
+
+  // Allocate process.
+  if((np = allocproc()) == 0){
+    return -1;
+  }
+
+  // Copy user memory from parent to child.
+  if(uvmcopy(p->pagetable, np->pagetable, p->sz) < 0){
+    freeproc(np);
+    release(&np->lock);
+    return -1;
+  }
+  np->sz = p->sz;
+
+  // Copy saved user registers.
+  *(np->trapframe) = *(p->trapframe);
+  
+  // Cause clone to return 0 in the child.
+  np->trapframe->a0 = 0;
+
+  // Set new stack pointer if specified
+  if(stack != 0) {
+    np->trapframe->sp = (uint64)stack;
+  }
+
+  // Handle file descriptors based on flags
+  if(!(flags & CLONE_FILES)) {
+    // Default behavior - duplicate file descriptors
+    for(i = 0; i < NOFILE; i++) {
+      if(p->ofile[i]) {
+        np->ofile[i] = get_fops()->dup(p->ofile[i]);
+      }
+    }
+  } else {
+    // Share file descriptor table - just copy pointers
+    for(i = 0; i < NOFILE; i++) {
+      np->ofile[i] = p->ofile[i];
+      if(p->ofile[i]) {
+        // Increment reference count using dup instead of hold
+        get_fops()->dup(p->ofile[i]);
+      }
+    }
+  }
+
+  // Handle filesystem info based on flags
+  if(!(flags & CLONE_FS)) {
+    np->cwd.fs = p->cwd.fs;
+    strcpy(np->cwd.path, p->cwd.path);
+  } else {
+    np->cwd = p->cwd;
+  }
+
+  strcpy(np->name, p->name);
+
+  if(ptid != 0) {
+    if(copyout(p->pagetable, (uint64)ptid, (char *)&np->pid, sizeof(np->pid)) < 0) {
+      freeproc(np);
+      release(&np->lock);
+      return -1;
+    }
+  }
+
+  if(ctid != 0) {
+    if(copyout(np->pagetable, (uint64)ctid, (char *)&np->pid, sizeof(np->pid)) < 0) {
+      freeproc(np);
+      release(&np->lock);
+      return -1;
+    }
+  }
+
+  pid = np->pid;
+
+  release(&np->lock);
+
+  acquire(&wait_lock);
+  if(flags & CLONE_PARENT) {
+    np->parent = p->parent;
+  } else {
+    np->parent = p;
+  }
+  release(&wait_lock);
+
+  acquire(&np->lock);
+  np->state = RUNNABLE;
+  release(&np->lock);
+
+  return pid;
+}
+
 // Pass p's abandoned children to init.
 // Caller must hold wait_lock.
 void
@@ -536,6 +631,64 @@ waitpid(int target_pid, uint64 wstatus_addr, int options)
     }
     
     // Wait for a child to exit
+    sleep(p, &wait_lock);
+  }
+}
+
+// Wait for a specific child process to exit (wait4 implementation)
+// Based on the provided reference implementation
+int
+wait4(int pid, uint64 wstatus_addr, int options)
+{
+  struct proc *pp;
+  int havekids, found_pid;
+  struct proc *p = myproc();
+
+  acquire(&wait_lock);
+
+  for(;;){
+    havekids = 0;
+    found_pid = 0;
+    for(pp = proc; pp < &proc[NPROC]; pp++){
+      if(pp->parent == p){
+        acquire(&pp->lock);
+
+        havekids = 1;
+        
+        if(pid != -1 && pp->pid != pid){
+          release(&pp->lock);
+          continue;
+        }
+        if((options & WNOHANG) && pp->state != ZOMBIE){
+          found_pid = 0;
+          release(&pp->lock);
+          continue;
+        }
+
+        if(pp->state == ZOMBIE){
+          found_pid = pp->pid;
+          pp->xstate = pp->xstate<<8;
+          // printf("pid: %d, exit: %d\n", pp->pid, pp->xstate);
+          if(wstatus_addr != 0 && copyout(p->pagetable, wstatus_addr, 
+            (char *)&pp->xstate, sizeof(pp->xstate)) < 0) 
+          {
+            release(&pp->lock);
+            release(&wait_lock);
+            return -1;
+          }
+          freeproc(pp);
+          release(&pp->lock);
+          release(&wait_lock);
+          return found_pid;
+        }
+        release(&pp->lock);
+      }
+    }
+    if(!havekids || killed(p)){
+      release(&wait_lock);
+      return -1;
+    }
+    
     sleep(p, &wait_lock);
   }
 }

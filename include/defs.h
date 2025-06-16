@@ -221,10 +221,9 @@ uint64          sys_mount_ext4fs(void);
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x)/sizeof((x)[0]))
 
-
 // add
 int waitpid(int pid, uint64 wstatus_addr, int options);
-int wait4(int, int*, int);
+int wait4(int pid, uint64 wstatus_addr, int options);
 int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid);
 
 #define CLONE_VM     0x00000100  // 共享内存空间
@@ -232,8 +231,9 @@ int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *c
 #define CLONE_FILES  0x00000400  // 共享文件描述符表
 #define CLONE_PARENT 0x00000800  // 共享父进程
 
+// waitpid options
+#define WNOHANG      1  // 不等待，立即返回
+
 uint64 getppid();
-
-
 
 #endif

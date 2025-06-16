@@ -14,11 +14,10 @@ char *argv2[] = {"", 0};
 char basic_path_musl[] = "/musl/basic/";
 char basic_path_glibc[] = "/glibc/basic/";
 
-char *basic_name[] = {"waitpid"};
+char *basic_name[] = {"munmap"};
 
-// char *basic_name[] = {"clone",
+// char *basic_name[] = {
 //     "mmap", "munmap",
-//      "uname", "waitpid",
 // };
 
 int main() {
@@ -30,7 +29,7 @@ int main() {
     }
     dup(0);  // stdout
     dup(0);  // stderr
-    int basic_testcases = 1;
+    int basic_testcases = 3;
 
     printf("before chdir basic-glibc\n");
     chdir(basic_path_glibc);

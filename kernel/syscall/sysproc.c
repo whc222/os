@@ -74,9 +74,9 @@ sys_wait4(void)
   argint(2, &options);
   argaddr(3, &rusage_addr);
   
-  // wait4 is like waitpid but also returns resource usage
-  // For now, implement as waitpid (ignore rusage)
-  return waitpid(pid, wstatus_addr, options);
+  // Use the new wait4 implementation
+  // For now, ignore rusage parameter
+  return wait4(pid, wstatus_addr, options);
 }
 
 uint64
@@ -266,21 +266,8 @@ sys_clone(void)
     argaddr(3, &tls);             // tls 参数
     argaddr(4, (uint64*)&ctid);   // ctid 参数，可以为NULL
 
-    // 使用fork创建子进程，这会正确复制所有进程状态
-    int pid = fork();
-
-    if (pid == 0) {
-        // 子进程：在Linux中，clone在子进程中返回0
-        // fork已经正确设置了子进程的所有寄存器和内存状态
-        // 子进程将从clone系统调用返回后继续执行用户代码
-        return 0;
-    } else if (pid > 0) {
-        // 父进程：返回子进程的PID
-        return pid;
-    } else {
-        // fork失败
-        return -1;
-    }
+    // 调用内核clone函数
+    return clone(flags, stack, ptid, tls, ctid);
 }
 
 uint64

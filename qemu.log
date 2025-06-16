@@ -153,11 +153,11 @@ Hello OpenSBI hartid=0
 xv6 kernel is booting
 
 init_fs_table finished
-kheap_lwext4: 初始化堆，起始地址 0x0000000080237920，结束地址 0x0000000080437920 (大小 2097152 字节)
-kheap_lwext4: 桶 'kheap_b64' (块大小 64) 区域 [0x0000000080237920, 0x00000000802845e0), 总块数 4915
-kheap_lwext4: 桶 'kheap_b256' (块大小 256) 区域 [0x00000000802845e0, 0x00000000803378e0), 总块数 2867
-kheap_lwext4: 桶 'kheap_b1024' (块大小 1024) 区域 [0x00000000803378e0, 0x00000000803d10e0), 总块数 614
-kheap_lwext4: 桶 'kheap_b4096' (块大小 4096) 区域 [0x00000000803d10e0, 0x00000000804370e0), 总块数 102
+kheap_lwext4: 初始化堆，起始地址 0x0000000080238920，结束地址 0x0000000080438920 (大小 2097152 字节)
+kheap_lwext4: 桶 'kheap_b64' (块大小 64) 区域 [0x0000000080238920, 0x00000000802855e0), 总块数 4915
+kheap_lwext4: 桶 'kheap_b256' (块大小 256) 区域 [0x00000000802855e0, 0x00000000803388e0), 总块数 2867
+kheap_lwext4: 桶 'kheap_b1024' (块大小 1024) 区域 [0x00000000803388e0, 0x00000000803d20e0), 总块数 614
+kheap_lwext4: 桶 'kheap_b4096' (块大小 4096) 区域 [0x00000000803d20e0, 0x00000000804380e0), 总块数 102
 kheap_lwext4_init: 由于分区和对齐，堆末尾可能剩余 2112 字节未使用
 kheap_lwext4: 初始化完成。
 sz: 3928
@@ -169,16 +169,20 @@ fs_mount done: 0
 before chdir basic-glibc
 after chdir basic-glibc
 #### OS COMP TEST GROUP START basic-glibc ####
-========== START test_waitpid ==========
-This is child process
-waitpid error.
-========== END test_waitpid ==========
+========== START test_munmap ==========
+vfs_ext_read: copyout failed
+file len: 0
+2 munmap: unknown sys call 222
+mmap error.
+========== END test_munmap ==========
 #### OS COMP TEST GROUP END basic-glibc ####
 #### OS COMP TEST GROUP START basic-musl ####
-========== START test_waitpid ==========
-This is child process
-waitpid error.
-========== END test_waitpid ==========
+========== START test_munmap ==========
+vfs_ext_read: copyout failed
+file len: 0
+5 munmap: unknown sys call 222
+mmap error.
+========== END test_munmap ==========
 #### OS COMP TEST GROUP END basic-musl ####
 All tests completed, shutting down system...
 Shutdown system call invoked, shutting down xv6...
