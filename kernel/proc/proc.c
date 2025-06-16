@@ -442,6 +442,104 @@ wait(uint64 addr)
   }
 }
 
+// Wait for a specific child process to exit, or any child if pid == -1
+// Return the pid of the exited child, or -1 on error
+int
+waitpid(int target_pid, uint64 wstatus_addr, int options)
+{
+  struct proc *pp;
+  int havekids, found_pid;
+  struct proc *p = myproc();
+
+  // Handle special cases for pid values
+  if(target_pid < -1) {
+    // In Linux, pid < -1 means wait for any child in process group |pid|
+    // For simplicity, we'll just treat it as wait for any child
+    target_pid = -1;
+  }
+
+  acquire(&wait_lock);
+
+  for(;;){
+    // Scan through table looking for matching children
+    havekids = 0;
+    found_pid = -1;
+    
+    for(pp = proc; pp < &proc[NPROC]; pp++){
+      if(pp->parent == p){
+        havekids = 1;
+        
+        // Check if this child matches our criteria
+        int matches = 0;
+        if(target_pid == -1) {
+          // Wait for any child
+          matches = 1;
+        } else if(target_pid > 0) {
+          // Wait for specific child PID
+          matches = (pp->pid == target_pid);
+        }
+        
+        if(matches) {
+          acquire(&pp->lock);
+          
+          if(pp->state == ZOMBIE){
+            // Found a matching zombie child
+            found_pid = pp->pid;
+            
+            // Copy exit status to user space if requested
+            if(wstatus_addr != 0) {
+              if(copyout(p->pagetable, wstatus_addr, (char *)&pp->xstate, sizeof(pp->xstate)) < 0) {
+                release(&pp->lock);
+                release(&wait_lock);
+                return -1;
+              }
+            }
+            
+            // Clean up the child process
+            freeproc(pp);
+            release(&pp->lock);
+            release(&wait_lock);
+            
+            return found_pid;
+          }
+          
+          release(&pp->lock);
+        }
+      }
+    }
+
+    // No point waiting if we don't have any children
+    if(!havekids) {
+      release(&wait_lock);
+      return -1;
+    }
+
+    // If waiting for a specific PID, verify it exists as our child
+    if(target_pid > 0) {
+      int child_exists = 0;
+      for(pp = proc; pp < &proc[NPROC]; pp++){
+        if(pp->parent == p && pp->pid == target_pid && pp->state != ZOMBIE){
+          child_exists = 1;
+          break;
+        }
+      }
+      if(!child_exists) {
+        release(&wait_lock);
+        return -1; // No such living child
+      }
+    }
+
+    // Check if we've been killed while waiting
+    if(killed(p)){
+      release(&wait_lock);
+      return -1;
+    }
+    
+    // Wait for a child to exit
+    sleep(p, &wait_lock);
+  }
+}
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:
@@ -687,3 +785,4 @@ procdump(void)
     printf("\n");
   }
 }
+

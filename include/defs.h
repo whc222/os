@@ -223,6 +223,7 @@ uint64          sys_mount_ext4fs(void);
 
 
 // add
+int waitpid(int pid, uint64 wstatus_addr, int options);
 int wait4(int, int*, int);
 int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid);
 

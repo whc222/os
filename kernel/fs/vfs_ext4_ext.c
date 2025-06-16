@@ -486,7 +486,7 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     st->st_dev = 0;
     st->st_ino = ref.index;
     st->st_mode = 0x2000;
-    st->st_nlink = ref.inode->size_lo;
+    st->st_nlink = ext4_inode_get_links_cnt(ref.inode);
     st->st_uid = 0;
     st->st_gid = 0;
     st->st_rdev = 0;

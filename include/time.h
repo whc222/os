@@ -21,6 +21,7 @@
 
 #define TIME2TIMEVAL(time)                                                                                             \
 (struct timeval) { .tv_sec = TIME2SEC(time), .tv_usec = TIME2US(time) % (1000 * 1000) }
+
 #ifndef _SYS__TIMESPEC_H_  // <-- 使用从系统头文件中找到的宏
 struct timespec {
     long tv_sec;
@@ -30,10 +31,16 @@ struct timespec {
 
 #ifndef _SYS__TIMESPEC_H_
 struct timeval {
-    uint64 tv_sec; /* Seconds */
-    uint64 tv_usec; /* Microseconds */
+    long tv_sec; /* Seconds */
+    long tv_usec; /* Microseconds */
+};
+
+struct timezone {
+    int tz_minuteswest; /* minutes west of Greenwich */
+    int tz_dsttime;     /* type of DST correction */
 };
 #endif
+
 extern uint ticks;
 
 struct tms {
@@ -41,6 +48,14 @@ struct tms {
     long tms_stime;
     long tms_cutime;
     long tms_cstime;
+};
+
+struct utsname {
+    char sysname[65];    /* Operating system name */
+    char nodename[65];   /* Name within network */
+    char release[65];    /* OS release */
+    char version[65];    /* OS version */
+    char machine[65];    /* Hardware identifier */
 };
 
 #define CLOCK_REALTIME			0

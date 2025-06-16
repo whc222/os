@@ -1,6 +1,37 @@
 struct stat;
 struct kstat;
 
+// Time structures
+struct timeval {
+    long tv_sec;  /* seconds */
+    long tv_usec; /* microseconds */
+};
+
+struct timezone {
+    int tz_minuteswest; /* minutes west of Greenwich */
+    int tz_dsttime;     /* type of DST correction */
+};
+
+struct timespec {
+    long tv_sec;  /* seconds */
+    long tv_nsec; /* nanoseconds */
+};
+
+struct tms {
+    long tms_utime;
+    long tms_stime;
+    long tms_cutime;
+    long tms_cstime;
+};
+
+struct utsname {
+    char sysname[65];    /* Operating system name */
+    char nodename[65];   /* Name within network */
+    char release[65];    /* OS release */
+    char version[65];    /* OS version */
+    char machine[65];    /* Hardware identifier */
+};
+
 struct linux_dirent64 {
     uint64 d_ino;	// 索引结点号
     int64 d_off;	// 到下一个dirent的偏移
@@ -29,6 +60,7 @@ int mknod(const char*, short, short);
 int chdir(const char*);
 int dup(int);
 int getpid(void);
+int getppid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
@@ -59,6 +91,12 @@ int umount2(const char*, int);
 int mount(const char*, const char*, const char*, unsigned long, const void*);
 int shutdown(void);
 void* brk(void *addr);
+int gettimeofday(struct timeval*, struct timezone*);
+int nanosleep(const struct timespec*, struct timespec*);
+int waitpid(int pid, int* wstatus, int options);
+int sched_yield(void);
+long times(struct tms*);
+int uname(struct utsname*);
 
 #define O_RDONLY  0x000
 #define O_WRONLY  0x001

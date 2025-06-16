@@ -587,6 +587,6 @@ if __name__ == '__main__':
                 # test_name = line.replace("=", '').replace(" ", "").replace("START", "")
                 continue
             # 测试样例中间
-            data.append(line)
+            data.append(line.rstrip('\n'))
     test_results = [x.get_result() for x in runner.values()]
     print(json.dumps(test_results))

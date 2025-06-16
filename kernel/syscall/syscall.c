@@ -90,6 +90,7 @@ extern uint64 sys_fstat(void);
 extern uint64 sys_chdir(void);
 extern uint64 sys_dup(void);
 extern uint64 sys_getpid(void);
+extern uint64 sys_getppid(void);
 extern uint64 sys_sbrk(void);
 extern uint64 sys_sleep(void);
 extern uint64 sys_uptime(void);
@@ -111,6 +112,14 @@ extern uint64 sys_mount(void);
 extern uint64 sys_umount2(void);
 extern uint64 sys_shutdown(void);
 extern uint64 sys_brk(void);
+extern uint64 sys_clone(void);
+extern uint64 sys_gettimeofday(void);
+extern uint64 sys_nanosleep(void);
+extern uint64 sys_wait4(void);
+extern uint64 sys_waitpid(void);
+extern uint64 sys_sched_yield(void);
+extern uint64 sys_times(void);
+extern uint64 sys_uname(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +135,7 @@ static uint64 (*syscalls[])(void) = {
 [SYS_chdir]   sys_chdir,
 [SYS_dup]     sys_dup,
 [SYS_getpid]  sys_getpid,
+[SYS_getppid] sys_getppid,
 [SYS_sbrk]    sys_sbrk,
 [SYS_sleep]   sys_sleep,
 [SYS_uptime]  sys_uptime,
@@ -145,6 +155,14 @@ static uint64 (*syscalls[])(void) = {
 [SYS_mount]   sys_mount,
 [SYS_shutdown] sys_shutdown,
 [SYS_brk]     sys_brk,
+[SYS_clone]   sys_clone,
+[SYS_gettimeofday] sys_gettimeofday,
+[SYS_nanosleep] sys_nanosleep,
+[SYS_wait4] sys_wait4,
+[SYS_waitpid] sys_waitpid,
+[SYS_sched_yield] sys_sched_yield,
+[SYS_times] sys_times,
+[SYS_uname] sys_uname,
 };
 
 void
@@ -157,6 +175,7 @@ syscall(void)
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
     // Use num to lookup the system call function for num, call it,
     // and store its return value in p->trapframe->a0
+
     p->trapframe->a0 = syscalls[num]();
   } else {
     printf("%d %s: unknown sys call %d\n",

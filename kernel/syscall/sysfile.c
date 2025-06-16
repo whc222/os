@@ -138,6 +138,14 @@ sys_linkat(void)
   argint(2, &newdirfd);
   argint(4, &flags);
 
+  // 检查 dirfd 的有效性
+  if (olddirfd != AT_FDCWD && (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
+    return -1;
+  }
+  if (newdirfd != AT_FDCWD && (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
+    return -1;
+  }
+
   struct filesystem *fs = get_fs_from_path(oldpath);
   if (fs == NULL) {
     return -1;
@@ -182,6 +190,11 @@ sys_unlinkat(void)
   argint(2, &flags);
   if (argstr(1, path, MAXPATH) < 0)
     return -1;
+
+  // 检查 dirfd 的有效性
+  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+    return -1;
+  }
 
   struct filesystem *fs = get_fs_from_path(path);
   if (fs == NULL) {
@@ -269,14 +282,23 @@ sys_openat(void)
   argint(2, &flags);
   argint(3, &omode);
 
+  // 检查 dirfd 的有效性
+  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+    return -1;
+  }
 
   struct filesystem *fs = get_fs_from_path(path);
+  if (fs == NULL) {
+    return -1;
+  }
+  
   if (fs->type == FAT32) {
       /*
        *未实现
        */
   } else if (fs->type == EXT4) {
-    const char *dirpath = AT_FDCWD ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
+    // 修复条件判断：应该是 dirfd == AT_FDCWD
+    const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
 
@@ -285,7 +307,6 @@ sys_openat(void)
     }
     int fd = -1;
     if ((fd = fdalloc(f)) < 0) {
-      printf("fdalloc failed\n");
       get_fops()->close(f);
       return -1;
     }
@@ -294,14 +315,13 @@ sys_openat(void)
     f->f_count = 1;
     strcpy(f->f_path, absolute_path);
     if (vfs_ext_openat(f) < 0) {
-//       printf("vfs_ext_openat failed %s\n", f->f_path);
       get_fops()->close(f);
       myproc()->ofile[fd] = 0;
       return -1;
     }
     return fd;
   }
-  return 0;
+  return -1;
 }
 
 
@@ -319,12 +339,18 @@ sys_mkdirat(void)
     return -1;
   }
 
+  // 检查 dirfd 的有效性
+  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+    return -1;
+  }
+
   filesystem_t *fs = get_fs_from_path(path);
   if (fs == NULL) {
     return -1;
   }
   if (fs->type == EXT4) {
-    const char *dirpath = AT_FDCWD ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
+    // 修复条件判断：应该是 dirfd == AT_FDCWD
+    const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH]={0};
 
     get_absolute_path(path, dirpath, absolute_path);
@@ -399,7 +425,6 @@ sys_execve(void)
   }
 
   if (uenvp) {
-    printf("Here %ld\n", uenvp);
     memset(envp, 0, sizeof(envp));
     for(i=0;; i++){
       if(i >= NELEM(envp)){
@@ -494,28 +519,37 @@ uint64 sys_getcwd(void) {
 }
 
 uint64 sys_dup3(void) {
-  int old, new;
-  argint(0, &old);
-  argint(1, &new);
+  struct file *f;
   struct proc *p = myproc();
+  int oldfd, newfd, flags;
 
-  if (old == new) {
-    return old;
-  }
-
-  if (p->ofile[old] == 0) {
-    printf("sys_dup3 failed %d not exist\n", old);
+  if (argfd(0, &oldfd, &f) < 0) {
     return -1;
   }
-
-  if (p->ofile[new] != 0) {
-    printf("sys_dup3 failed %d already exist\n", new);
+  argint(1, &newfd);
+  if (newfd < 0 || newfd >= NOFILE) {
     return -1;
   }
-  p->ofile[new] = p->ofile[old];
-  get_fops()->dup(p->ofile[old]);
+  argint(2, &flags);
+  // 对于基本测试，flags应该为0
+  if (flags != 0) {
+    return -1;
+  }
+  if (oldfd == newfd) {
+    return -1;  // Linux dup3 behavior: old == new should return EINVAL
+  }
 
-  return new;
+  // If new file descriptor is already open, close it first
+  if (p->ofile[newfd] != 0) {
+    get_fops()->close(p->ofile[newfd]);
+    p->ofile[newfd] = 0;
+  }
+
+  // Duplicate the file descriptor
+  p->ofile[newfd] = f;
+  get_fops()->dup(f);
+
+  return newfd;
 }
 
 uint64 sys_getdents64(void) {
