@@ -1,4 +1,3 @@
-
 #include "types.h"
 #include "riscv.h"
 #include "defs.h"
@@ -256,9 +255,8 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
         for (uint64 tot = 0; tot < n; tot += mwrite, uaddr += mwrite) {
             expect = min(n - tot, PGSIZE);
             mwrite = 0;
-            if (either_copyin((void *)uaddr, user_addr, (uint64)buf, expect) == -1) {
+            if (either_copyin((void *)buf, user_addr, uaddr, expect) == -1) {
                 kfree(buf);
-                printf("vfs_ext_read: copyout failed\n");
                 return 0;
             }
             r = ext4_fwrite(file, buf, expect, &mwrite);
@@ -349,7 +347,6 @@ int vfs_ext_fclose(struct file *f) {
  *会分配存储文件的内存
  */
 int vfs_ext_openat(struct file *f) {
-
     struct ext4_dir *dir = NULL;
     struct ext4_file *file = NULL;
 

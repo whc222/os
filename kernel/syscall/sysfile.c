@@ -272,15 +272,21 @@ uint64 sys_mknod(void) {
 uint64
 sys_openat(void)
 {
+  int dirfd, flags;
   char path[MAXPATH];
-  int omode, flags, dirfd;
   struct file *f;
 
+  // Get arguments
   argint(0, &dirfd);
-  if(argstr(1, path, MAXPATH) < 0)
-    return -1;
   argint(2, &flags);
-  argint(3, &omode);
+
+  // Copy the path string from userspace
+  if (argstr(1, path, MAXPATH) < 0) {
+    return -1;
+  }
+
+  // Convert flags if necessary
+  int converted_flags = flags;
 
   // 检查 dirfd 的有效性
   if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
@@ -310,8 +316,8 @@ sys_openat(void)
       get_fops()->close(f);
       return -1;
     }
-    f->f_flags = flags;
-    f->f_mode = omode;
+    f->f_flags = converted_flags;  // 直接使用原始标志
+    f->f_mode = 0;
     f->f_count = 1;
     strcpy(f->f_path, absolute_path);
     if (vfs_ext_openat(f) < 0) {

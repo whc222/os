@@ -82,6 +82,19 @@ gets(char *buf, int max)
 }
 
 int
+open(const char *path, int flags, ...)
+{
+  printf("open: path=%s, flags=%d\n", path, flags);
+  int mode = 0;
+  if(flags & O_CREAT) {
+    // Extract mode from variable arguments
+    // For simplicity, use default mode 0644
+    mode = 0644;
+  }
+  return openat(AT_FDCWD, path, flags, mode);
+}
+
+int
 stat(const char *n, struct kstat *st)
 {
   int fd;

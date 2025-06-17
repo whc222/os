@@ -128,7 +128,7 @@ class test_close(TestBase):
 
 
 
-class dup2_test(TestBase):
+class test_dup2(TestBase):
     def __init__(self):
         super().__init__("dup2", 2)
 

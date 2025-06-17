@@ -54,3 +54,5 @@ entry("waitpid");
 entry("sched_yield");
 entry("times");
 entry("uname");
+entry("mmap");
+entry("munmap");

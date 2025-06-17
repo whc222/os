@@ -120,6 +120,8 @@ extern uint64 sys_waitpid(void);
 extern uint64 sys_sched_yield(void);
 extern uint64 sys_times(void);
 extern uint64 sys_uname(void);
+extern uint64 sys_mmap(void);
+extern uint64 sys_munmap(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -163,6 +165,8 @@ static uint64 (*syscalls[])(void) = {
 [SYS_sched_yield] sys_sched_yield,
 [SYS_times] sys_times,
 [SYS_uname] sys_uname,
+[SYS_mmap] sys_mmap,
+[SYS_munmap] sys_munmap,
 };
 
 void

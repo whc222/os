@@ -37,7 +37,7 @@ struct file_vnode {
 struct file {
     enum { FD_NONE, FD_PIPE, FD_REG, FD_DEVICE } f_type;
     uint8 f_mode; // 访问模式
-    uint8 f_flags; //进程打开的时候的标志
+    int f_flags; //进程打开的时候的标志 (扩展为int以支持更多标志位)
     uint64 f_pos; //偏移量
     uint16 f_count;
     short f_major;

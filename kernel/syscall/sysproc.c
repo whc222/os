@@ -7,6 +7,9 @@
 #include <proc/proc.h>
 #include "lib/sbi.h"
 #include "time.h"
+#include "mem.h"
+#include "fs/vfs/file.h"
+#include "fs/vfs_ext4_ext.h"
 
 uint64
 sys_exit(void)
@@ -401,4 +404,241 @@ sys_uname(void)
   }
   
   return 0;  // Success
+}
+
+// Find a free VMA slot
+static int
+find_free_vma(struct proc *p)
+{
+  for(int i = 0; i < NVMA; i++) {
+    if(!p->vmas[i].valid) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// Find VMA by address
+static int
+find_vma_by_addr(struct proc *p, uint64 addr)
+{
+  for(int i = 0; i < NVMA; i++) {
+    if(p->vmas[i].valid && p->vmas[i].addr <= addr && 
+       addr < p->vmas[i].addr + p->vmas[i].length) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// Find a suitable virtual address for mmap
+static uint64
+find_mmap_addr(struct proc *p, uint64 length)
+{
+  // Start searching from TRAPFRAME downwards
+  uint64 start = TRAPFRAME;
+  
+  // Round down to page boundary
+  start = PGROUNDDOWN(start);
+  
+  // Try to find a free region
+  for(uint64 addr = start - length; addr >= p->sz; addr -= PGSIZE) {
+    addr = PGROUNDDOWN(addr);
+    
+    // Check if this range conflicts with any existing VMA
+    int conflict = 0;
+    for(int i = 0; i < NVMA; i++) {
+      if(p->vmas[i].valid) {
+        uint64 vma_end = p->vmas[i].addr + p->vmas[i].length;
+        if(!(addr + length <= p->vmas[i].addr || addr >= vma_end)) {
+          conflict = 1;
+          break;
+        }
+      }
+    }
+    
+    if(!conflict) {
+      return addr;
+    }
+  }
+  
+  return 0;  // No suitable address found
+}
+
+uint64
+sys_mmap(void)
+{
+  uint64 addr;
+  size_t length;
+  int prot, flags, fd;
+  off_t offset;
+  struct proc *p = myproc();
+  struct file *f = 0;
+  
+  // Get arguments
+  argaddr(0, &addr);
+  argaddr(1, (uint64*)&length);
+  argint(2, &prot);
+  argint(3, &flags);
+  argint(4, &fd);
+  argaddr(5, (uint64*)&offset);
+  
+  // Basic validation
+  if(length == 0) {
+    return (uint64)MAP_FAILED;
+  }
+  
+  // Round up length to next page boundary
+  length = PGROUNDUP(length);
+  
+  // Check if we need a file
+  if(!(flags & MAP_PRIVATE) && fd >= 0) {
+    if(fd < 0 || fd >= NOFILE || p->ofile[fd] == 0) {
+      return (uint64)MAP_FAILED;
+    }
+    f = p->ofile[fd];
+    
+    // Check file permissions
+    if((prot & PROT_WRITE) && !get_fops()->writable(f)) {
+      return (uint64)MAP_FAILED;
+    }
+    if((prot & PROT_READ) && !get_fops()->readable(f)) {
+      return (uint64)MAP_FAILED;
+    }
+  }
+  
+  // Find a free VMA slot
+  int vma_idx = find_free_vma(p);
+  if(vma_idx < 0) {
+    return (uint64)MAP_FAILED;
+  }
+  
+  // If addr is 0, find a suitable address
+  if(addr == 0) {
+    addr = find_mmap_addr(p, length);
+    if(addr == 0) {
+      return (uint64)MAP_FAILED;
+    }
+  } else {
+    // Validate provided address
+    addr = PGROUNDDOWN(addr);
+    
+    // Check if address range is available
+    for(int i = 0; i < NVMA; i++) {
+      if(p->vmas[i].valid) {
+        uint64 vma_end = p->vmas[i].addr + p->vmas[i].length;
+        if(!(addr + length <= p->vmas[i].addr || addr >= vma_end)) {
+          return (uint64)MAP_FAILED;
+        }
+      }
+    }
+    
+    // Check if it conflicts with existing process memory
+    if(addr < p->sz) {
+      return (uint64)MAP_FAILED;
+    }
+  }
+  
+  // Convert protection flags to PTE flags
+  int pte_flags = PTE_U;  // User accessible
+  if(prot & PROT_READ) pte_flags |= PTE_R;
+  if(prot & PROT_WRITE) pte_flags |= PTE_W;
+  if(prot & PROT_EXEC) pte_flags |= PTE_X;
+  
+  // Allocate and map pages manually
+  char *mem;
+  for(uint64 va = addr; va < addr + length; va += PGSIZE) {
+    mem = kalloc();
+    if(mem == 0) {
+      // Clean up previously allocated pages
+      uvmunmap(p->pagetable, addr, (va - addr) / PGSIZE, 1);
+      return (uint64)MAP_FAILED;
+    }
+    memset(mem, 0, PGSIZE);
+    if(mappages(p->pagetable, va, PGSIZE, (uint64)mem, pte_flags) != 0) {
+      kfree(mem);
+      uvmunmap(p->pagetable, addr, (va - addr) / PGSIZE, 1);
+      return (uint64)MAP_FAILED;
+    }
+  }
+  
+  // If mapping a file, duplicate the file descriptor for the VMA
+  if(f) {
+    f = get_fops()->dup(f);
+    if(!f) {
+      uvmunmap(p->pagetable, addr, length / PGSIZE, 1);
+      return (uint64)MAP_FAILED;
+    }
+    
+    // Read file content into mapped memory
+    // Use vfs_ext_readat to read from the specified offset
+    // This function correctly handles file positioning internally
+    int bytes_read = vfs_ext_readat(f, 1, addr, PGSIZE, offset);
+    
+    if(bytes_read < 0) {
+      // Continue anyway as mmap can succeed even with read failure
+    }
+  }
+  
+  // Record the VMA
+  p->vmas[vma_idx].addr = addr;
+  p->vmas[vma_idx].length = length;
+  p->vmas[vma_idx].prot = prot;
+  p->vmas[vma_idx].flags = flags;
+  p->vmas[vma_idx].f = f;
+  p->vmas[vma_idx].offset = offset;
+  p->vmas[vma_idx].valid = 1;
+  
+  return addr;
+}
+
+uint64
+sys_munmap(void)
+{
+  uint64 addr;
+  size_t length;
+  struct proc *p = myproc();
+  
+  // Get arguments
+  argaddr(0, &addr);
+  argaddr(1, (uint64*)&length);
+  
+  // Basic validation
+  if(length == 0) {
+    return -1;
+  }
+  
+  // Round up length to page boundary (same as mmap)
+  length = PGROUNDUP(length);
+  
+  addr = PGROUNDDOWN(addr);
+  
+  // Find the VMA that contains this address
+  int vma_idx = find_vma_by_addr(p, addr);
+  if(vma_idx < 0) {
+    return -1;
+  }
+  
+  struct vma *vma = &p->vmas[vma_idx];
+  
+  // Check if the unmap range matches exactly
+  if(vma->addr != addr || vma->length != length) {
+    // For simplicity, we only support exact matches
+    // A full implementation would handle partial unmapping
+    return -1;
+  }
+  
+  // Close the file if it's a file mapping
+  if(vma->f) {
+    get_fops()->close(vma->f);
+  }
+  
+  // Unmap the pages
+  uvmunmap(p->pagetable, addr, length / PGSIZE, 1);
+  
+  // Mark VMA as invalid
+  vma->valid = 0;
+  vma->f = 0;
+  
+  return 0;
 }

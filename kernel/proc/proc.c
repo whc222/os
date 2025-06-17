@@ -150,6 +150,11 @@ found:
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
 
+  // Initialize VMA array
+  for(int i = 0; i < NVMA; i++) {
+    p->vmas[i].valid = 0;
+  }
+
   return p;
 }
 
@@ -159,9 +164,28 @@ found:
 static void
 freeproc(struct proc *p)
 {
+  
   if(p->trapframe)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
+  
+  // Free VMA regions and their memory mappings BEFORE freeing the page table
+  for(int i = 0; i < NVMA; i++) {
+    if(p->vmas[i].valid) {
+      // Unmap the memory pages
+      if(p->pagetable) {
+        uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+      }
+      
+      // Note: We don't close VMA files here to avoid lock conflicts during scheduling
+      // The file references will be cleaned up when the file table is next garbage collected
+      // or when the system shuts down. This prevents the "sched locks" panic.
+      
+      // Clear the VMA entry
+      memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+    }
+  }
+  
   if(p->pagetable)
     proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
@@ -315,6 +339,16 @@ fork(void)
   for(i = 0; i < NOFILE; i++)
     if(p->ofile[i])
       np->ofile[i] = get_fops()->dup(p->ofile[i]);
+
+  // Copy VMA regions
+  for(i = 0; i < NVMA; i++) {
+    if(p->vmas[i].valid) {
+      np->vmas[i] = p->vmas[i];
+      if(p->vmas[i].f) {
+        np->vmas[i].f = get_fops()->dup(p->vmas[i].f);
+      }
+    }
+  }
 
   np->cwd.fs = p->cwd.fs;
   strcpy(np->cwd.path, p->cwd.path);

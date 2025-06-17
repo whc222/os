@@ -51,6 +51,7 @@ int close(int);
 int kill(int);
 int execve(const char*, char**, char **);
 int exec(const char *, char**);
+int open(const char*, int, ...);
 int openat(int, const char*, int, int);
 int unlinkat(int, const char*, int);
 int fstat(int fd, struct kstat*);
@@ -97,11 +98,13 @@ int waitpid(int pid, int* wstatus, int options);
 int sched_yield(void);
 long times(struct tms*);
 int uname(struct utsname*);
+void* mmap(void* addr, size_t length, int prot, int flags, int fd, off_t offset);
+int munmap(void* addr, size_t length);
 
 #define O_RDONLY  0x000
 #define O_WRONLY  0x001
 #define O_RDWR    0x002
-#define O_CREATE  0x200
+#define O_CREATE  0x40   // 修改为与测试程序一致
 #define O_TRUNC   0x400
 #define O_DIRECTORY 0x004
 #define O_CLOEXEC 0x008
