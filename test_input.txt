@@ -1,3 +1,0 @@
-========== START dup2_test ==========
-  from fd 100
-========== END dup2_test ========== 

@@ -208,7 +208,7 @@ endif
 # IMPORTANT: The `-drive` option for QEMU must now point to the ext4 image.
 # The original Makefile had `my_test_ext4.img`, I'm changing it to `fs.img`.
 QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m 1G -smp $(CPUS) -nographic
-QEMUOPTS += -global virtio-mmio.force-legacy=false
+#QEMUOPTS += -global virtio-mmio.force-legacy=false
 QEMUOPTS += -drive file=test.img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS += -rtc base=utc

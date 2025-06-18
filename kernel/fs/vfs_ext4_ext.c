@@ -25,6 +25,16 @@
 //TODO：测试成功后替换为信号量
 struct spinlock extlock;
 
+static void ext4_lock() {
+    //acquire(&extlock);
+}
+
+static void ext4_unlock() {
+    //release(&extlock);
+}
+
+static struct ext4_lock ext4_lock_ops = {ext4_lock, ext4_unlock};
+
 // static uint vfs_ext4_filetype(uint filetype);
 
 int vfs_ext4_init(void) {
@@ -47,15 +57,12 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
     r = ext4_mount(DEV_NAME, fs->path, false);
     printf("EXT4 mount result: %d\n", r);
 
-    r = ext4_cache_write_back(fs->path, true);
-    if (r != EOK) {
-        printf("EXT4 cache write back error! r=%d\n", r);
-        return -1;
-    }
-
     if (r != EOK) {
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
+    } else {
+        ext4_mount_setup_locks(fs->path, &ext4_lock_ops);
+        ext4_get_sblock(fs->path, (struct ext4_sblock **)(&(fs->fs_data)));
     }
 out:
     return r;
