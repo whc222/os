@@ -187,6 +187,9 @@ fs.img: $(UPROGS) README
 
 -include kernel/*.d user/*.d
 
+all: $K/kernel
+	cp $K/kernel kernel-rv
+
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*/*.o */*/*/*.o */*.d */*/*.d */*/*/*.d */*.asm */*.sym \

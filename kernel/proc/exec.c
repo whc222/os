@@ -9,7 +9,18 @@
 #include "fs/vfs/inode.h"
 #include "fs/vfs/ops.h"
 
-#define ADD_AUXV(id, val) \
+
+int flags2perm(int flags)
+{
+    int perm = 0;
+    if(flags & 0x1)
+      perm = PTE_X;
+    if(flags & 0x2)
+      perm |= PTE_W;
+    return perm;
+}
+
+#define AUXV(id, val) \
   do{                     \
     aux[index++] = id;    \
     aux[index++] = val;   \
@@ -18,26 +29,6 @@
 
 static int loadseg(pde_t *, uint64, struct inode *, uint, uint);
 
-int flags2perm(int flags)
-{
-#ifdef RISCV
-    int perm = 0;
-    if(flags & 0x1)
-      perm = PTE_X;
-    if(flags & 0x2)
-      perm |= PTE_W;
-    return perm;
-#elif defined(LOONGARCH)
-    int perm = PTE_P|PTE_PLV|PTE_MAT|PTE_D;
-    if((flags & 0x1) == 0) {
-      perm |= PTE_NX;
-    }
-    if(flags & 0x2) {
-      perm |= PTE_W;
-    }
-    return perm;
-#endif
-}
 
 int
 execve(char *path, char **argv, char **envp)
@@ -142,20 +133,20 @@ execve(char *path, char **argv, char **envp)
   ustack[argc] = 0;
   uint64 aux[MAX_AT * 2];
   int index = 0;
-  ADD_AUXV(AT_HWCAP, 0);
-  ADD_AUXV(AT_PAGESZ, PGSIZE);
-  ADD_AUXV(AT_PHDR, elf.phoff);
-  ADD_AUXV(AT_PHENT, elf.phentsize);
-  ADD_AUXV(AT_PHNUM, elf.phnum);
-  ADD_AUXV(AT_BASE, 0); //Remain for dynamic linking
-  ADD_AUXV(AT_ENTRY, elf.entry);
-  ADD_AUXV(AT_UID, 0);
-  ADD_AUXV(AT_EUID, 0);
-  ADD_AUXV(AT_GID, 0);
-  ADD_AUXV(AT_EGID, 0);
-  ADD_AUXV(AT_SECURE, 0);
-  ADD_AUXV(AT_RANDOM, sp);
-  ADD_AUXV(AT_NULL, 0);
+  AUXV(AT_HWCAP, 0);
+  AUXV(AT_PAGESZ, PGSIZE);
+  AUXV(AT_PHDR, elf.phoff);
+  AUXV(AT_PHENT, elf.phentsize);
+  AUXV(AT_PHNUM, elf.phnum);
+  AUXV(AT_BASE, 0); //Remain for dynamic linking
+  AUXV(AT_ENTRY, elf.entry);
+  AUXV(AT_UID, 0);
+  AUXV(AT_EUID, 0);
+  AUXV(AT_GID, 0);
+  AUXV(AT_EGID, 0);
+  AUXV(AT_SECURE, 0);
+  AUXV(AT_RANDOM, sp);
+  AUXV(AT_NULL, 0);
 
   sp -= sizeof(aux);
   if(copyout(pagetable, sp, (char*)aux, sizeof(aux)) < 0) {
@@ -202,11 +193,7 @@ execve(char *path, char **argv, char **envp)
   oldpagetable = p->pagetable;
   p->pagetable = pagetable;
   p->sz = sz;
-#ifdef RISCV
   p->trapframe->epc = elf.entry;  // initial program counter = main
-#elif defined(LOONGARCH)
-  p->trapframe->era = elf.entry;
-#endif
   p->trapframe->sp = sp; // initial stack pointer
   proc_freepagetable(oldpagetable, oldsz);
   return argc; // this ends up in a0, the first argument to main(argc, argv)
