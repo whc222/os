@@ -187,8 +187,8 @@ fs.img: $(UPROGS) README
 
 -include kernel/*.d user/*.d
 
-all: $K/kernel
-	cp $K/kernel kernel-rv
+all: 
+	echo SpringOS
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
