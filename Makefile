@@ -29,7 +29,7 @@ OBJS = \
 	echo "***" 1>&2; exit 1; fi)
 #endif
 
-TOOLPREFIX = riscv64-unknown-elf-
+TOOLPREFIX = riscv64-linux-gnu-
 
 QEMU = qemu-system-riscv64
 
@@ -42,8 +42,7 @@ OBJDUMP = $(TOOLPREFIX)objdump
 CFLAGS = -Wall -Werror -Og -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS += -MD
 CFLAGS += -mcmodel=medany
-# CFLAGS += -ffreestanding -fno-common -nostdlib -mno-relax
-CFLAGS += -fno-common -nostdlib
+CFLAGS += -ffreestanding -fno-common -nostdlib -mno-relax
 CFLAGS += -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset
 CFLAGS += -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero
 CFLAGS += -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc
@@ -61,6 +60,12 @@ CFLAGS += -fno-pie -no-pie
 endif
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
+endif
+
+# Additional flags for riscv64-linux-gnu- toolchain
+ifeq ($(TOOLPREFIX), riscv64-linux-gnu-)
+CFLAGS += -static -nostartfiles -fno-pic
+LDFLAGS += -static -nostdlib
 endif
 
 LDFLAGS = -z max-page-size=4096

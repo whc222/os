@@ -69,4 +69,5 @@ int main() {
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
+    return 0;
 }
