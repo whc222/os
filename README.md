@@ -4,7 +4,7 @@
 学校名称：中山大学
 队伍成员：陈思谋
 
-SpringOS是基于xv6-riscv的操作系统，专为操作系统设计大赛定制，支持RISC-V架构。
+SpringOS是基于xv6-riscv的操作系统，支持RISC-V架构。
 
 ## 项目特性
 
