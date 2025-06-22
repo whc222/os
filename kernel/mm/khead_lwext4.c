@@ -2,29 +2,21 @@
 
 #include "types.h"
 #include "param.h"
-#include <lock/lock.h> // 假设 xv6 的 spinlock.h 路径
-#include "riscv.h"          // 可能包含 PGROUNDUP 等宏，如果用于对齐
-#include "defs.h"           // 需要 printf, panic, memset, initlock, acquire, release, strncpy
-#include "memlayout.h"      // 可能包含 KERNBASE, PHYSTOP 等，如果从 kalloc 获取内存
+#include <lock/lock.h>
+#include "riscv.h"
+#include "defs.h"
+#include "memlayout.h"
 
-// --- 配置 ---
-// lwext4 堆的总大小。根据需求调整。
-#define LWEXT4_HEAP_TOTAL_SIZE (2 * 1024 * 1024) // 2MB 示例
 
-// 不同大小内存块桶的数量
+#define LWEXT4_HEAP_TOTAL_SIZE (2 * 1024 * 1024)
 #define NUM_BUCKETS 4
-
-// 最小块大小必须足够容纳空闲链表指针
 #define MIN_BLOCK_SIZE sizeof(struct free_block_header)
 
-// 定义桶的参数结构体 {块大小, 占据总堆空间的近似比例}
-// 各比例总和最好为 1.0 或略小。
 struct bucket_params {
     uint block_size_param;
     float proportion_param; 
 };
 
-// 桶的配置参数
 static const struct bucket_params bucket_configs[NUM_BUCKETS] = {
     {64,   0.15f}, 
     {256,  0.35f}, 
@@ -32,7 +24,6 @@ static const struct bucket_params bucket_configs[NUM_BUCKETS] = {
     {4096, 0.20f}  
 };
 
-// 预定义的桶调试名称
 static const char *bucket_debug_names[NUM_BUCKETS] = {
     "kheap_b64",
     "kheap_b256",
@@ -40,36 +31,25 @@ static const char *bucket_debug_names[NUM_BUCKETS] = {
     "kheap_b4096"
 };
 
-
-// --- 数据结构 ---
-
-// 空闲块的头部结构，存储在空闲块本身的起始位置。
 struct free_block_header {
-  struct free_block_header *next; // 指向链表中的下一个空闲块
+  struct free_block_header *next;
 };
 
-// 管理一个固定大小块桶的结构体。
 struct heap_bucket {
-  struct spinlock lock;                // 保护此桶空闲链表的自旋锁
-  struct free_block_header *free_list; // 此桶空闲链表的头指针
-  uint block_size;                     // 此桶中块的大小 (字节)
-  uint num_blocks_total;               // 此桶初始化时拥有的总块数 (用于统计)
-  uint num_blocks_free;                // 此桶当前空闲的块数 (用于统计)
-  char name[32];                       // 锁的名称，便于调试
-  char *region_start;                  // 此桶管理的内存区域的起始地址
-  char *region_end;                    // 此桶管理的内存区域的结束地址 (不包含)
+  struct spinlock lock;
+  struct free_block_header *free_list;
+  uint block_size;
+  uint num_blocks_total;
+  uint num_blocks_free;                
+  char name[32];
+  char *region_start;
+  char *region_end;
 };
 
-// --- 全局变量 ---
-
-// lwext4 主堆内存区域。
-// 确保其充分对齐，以满足 lwext4 可能分配的最大元素类型的对齐要求。
 static char lwext4_heap_mem[LWEXT4_HEAP_TOTAL_SIZE] __attribute__((aligned(16)));
 
-// 桶数组。
 static struct heap_bucket buckets[NUM_BUCKETS];
 
-// --- 辅助函数原型 ---
 static int find_best_bucket_for_alloc(uint size);
 static int find_bucket_for_free(void *ptr);
 
@@ -243,7 +223,7 @@ kcalloc_lwext4(uint nmemb, uint size)
 
   void *ptr = kalloc_lwext4(total_size);
   if (ptr) {
-    memset(ptr, 0, total_size); // 使用 xv6 内核的 memset
+    memset(ptr, 0, total_size);
   }
   return ptr;
 }
@@ -283,8 +263,6 @@ find_bucket_for_free(void *ptr)
   return -1; // 未找到或未对齐
 }
 
-
-// --- 辅助/统计函数 (可选) ---
 void
 kheap_lwext4_stats(void)
 {
@@ -313,7 +291,6 @@ void test_kheap_lwext4(void) {
     p1 = kalloc_lwext4(30); // 应从 64B 桶分配
     if (p1) {
         printf("  kalloc_lwext4(30) -> %p (来自 64B 桶)\n", p1);
-        // 可以尝试写入一些数据到 p1 (但要小心不要超出实际分配的块大小，即64字节)
         // ((char*)p1)[0] = 'A'; ((char*)p1)[30] = 'B'; ((char*)p1)[63] = 'C';
     } else {
         printf("  kalloc_lwext4(30) 失败!\n");

@@ -35,13 +35,9 @@ pipealloc(struct file **f0, struct file **f1)
   pi->nread = 0;
   initlock(&pi->lock, "pipe");
   (*f0)->f_type = FD_PIPE;
-  // (*f0)->readable = 1;
-  // (*f0)->writable = 0;
   (*f0)->f_flags = O_RDONLY;
   (*f0)->f_pipe = pi;
   (*f1)->f_type = FD_PIPE;
-  // (*f1)->readable = 0;
-  // (*f1)->writable = 1;
   (*f1)->f_flags = O_WRONLY;
   (*f1)->f_pipe = pi;
   return 0;
@@ -86,7 +82,7 @@ pipewrite(struct pipe *pi, uint64 addr, int n)
       release(&pi->lock);
       return -1;
     }
-    if(pi->nwrite == pi->nread + PIPESIZE){ //DOC: pipewrite-full
+    if(pi->nwrite == pi->nread + PIPESIZE){
       wakeup(&pi->nread);
       sleep(&pi->nwrite, &pi->lock);
     } else {
@@ -111,21 +107,21 @@ piperead(struct pipe *pi, uint64 addr, int n)
   char ch;
 
   acquire(&pi->lock);
-  while(pi->nread == pi->nwrite && pi->writeopen){  //DOC: pipe-empty
+  while(pi->nread == pi->nwrite && pi->writeopen){
     if(killed(pr)){
       release(&pi->lock);
       return -1;
     }
-    sleep(&pi->nread, &pi->lock); //DOC: piperead-sleep
+    sleep(&pi->nread, &pi->lock);
   }
-  for(i = 0; i < n; i++){  //DOC: piperead-copy
+  for(i = 0; i < n; i++){
     if(pi->nread == pi->nwrite)
       break;
     ch = pi->data[pi->nread++ % PIPESIZE];
     if(copyout(pr->pagetable, addr + i, &ch, 1) == -1)
       break;
   }
-  wakeup(&pi->nwrite);  //DOC: piperead-wakeup
+  wakeup(&pi->nwrite);
   release(&pi->lock);
   return i;
 }

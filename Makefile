@@ -212,7 +212,7 @@ endif
 # The original Makefile had `my_test_ext4.img`, I'm changing it to `fs.img`.
 QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m 1G -smp $(CPUS) -nographic
 #QEMUOPTS += -global virtio-mmio.force-legacy=false
-QEMUOPTS += -drive file=test.img,if=none,format=raw,id=x0
+QEMUOPTS += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS += -rtc base=utc
 
@@ -221,7 +221,7 @@ QEMUOPTS += -rtc base=utc
 %.o: %.S
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-qemu: $K/kernel test.img
+qemu: $K/kernel sdcard-rv.img
 	$(QEMU) $(QEMUOPTS)
 
 .gdbinit: .gdbinit.tmpl-riscv

@@ -9,11 +9,6 @@ typedef struct semaphore {
     volatile int value;
     volatile int wakeup;
     struct spinlock lock;
-    /*
-     *等待队列
-     *TODO：
-     *用动态内存分配，用QUEUE
-     */
     struct proc* wait_list[NPROC];
     int top;
 } sem;

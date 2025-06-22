@@ -84,9 +84,7 @@ kalloc(void)
     memset((char*)r, 0, PGSIZE); // fill with junk
   return (void*)r;
 }
-/*
- *TODO: 动态内存分配
- */
+
 void *kmalloc(uint64 size) {
   return kalloc();
 }

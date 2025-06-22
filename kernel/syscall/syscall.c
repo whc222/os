@@ -100,8 +100,6 @@ extern uint64 sys_unlinkat(void);
 extern uint64 sys_linkat(void);
 extern uint64 sys_mkdirat(void);
 extern uint64 sys_close(void);
-//add
-
 extern uint64 sys_mknod(void);
 extern uint64 sys_exec(void);
 extern uint64 sys_pipe2(void);
@@ -147,7 +145,6 @@ static uint64 (*syscalls[])(void) = {
 [SYS_linkat]    sys_linkat,
 [SYS_mkdirat]   sys_mkdirat,
 [SYS_close]   sys_close,
-//add
 [SYS_mknod]   sys_mknod,
 [SYS_exec]    sys_exec,
 [SYS_getcwd]  sys_getcwd,

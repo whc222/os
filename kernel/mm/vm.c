@@ -208,7 +208,6 @@ uvmcreate()
 // Load the user initcode into address 0 of pagetable,
 // for the very first process.
 // sz must be less than a page.
-// 替换后的 uvmfirst
 void
 uvmfirst(pagetable_t pagetable, uchar *src, uint sz)
 {

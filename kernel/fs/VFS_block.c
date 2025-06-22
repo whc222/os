@@ -7,31 +7,19 @@
 #include "lock/lock.h"
 #include "fs/vfs/fs.h"
 #include "fs/buf.h"
-
-#if defined(QEMU)
 #include "dev/virtio.h"
-#endif
-
 #include "fs/ext4/ext4.h"
 #include "fs/ext4/ext4_blockdev.h"
 #include "fs/ext4/ext4_errno.h"
 #include "fs/ext4/misc/queue.h"
 
 static int blockdev_lock(struct ext4_blockdev *bdev);
-
 static int blockdev_unlock(struct ext4_blockdev *bdev);
-
 static int blockdev_open(struct ext4_blockdev *bdev);
-
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt);
-
 static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id, uint32_t blk_cnt);
-
 static int blockdev_close(struct ext4_blockdev *bdev);
 
-
-// static int bdevice_lock = 0;
-//只有一个vbd
 struct ext4_blockdev_iface biface;
 struct vfs_ext4_blockdev bvbdev;
 
@@ -45,8 +33,6 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_from_bd(struct ext4_blockdev *bdev) 
 static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
     uint8_t *ph_bbuf = NULL;
     struct ext4_blockdev *bd = NULL;
-    //TODO: 支持动态内存分配
-    //struct ext4_blockdev_iface *iface = NULL;
     struct ext4_blockdev_iface *iface = &biface;
 
     if (vbdev) {
@@ -55,9 +41,7 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         bd = &vbdev->bd;
         bd->bdif = iface;
         bd->part_offset = 0;
-#if defined(QEMU)
-        bd->part_size = 4ULL * 1024 * 1024 * 1024;  // 4GB to match test.img size
-#endif
+        bd->part_size = 4ULL * 1024 * 1024 * 1024;  // 4GB to match sdcard-rv.img size
         ph_bbuf = &vbdev->ph_bbuf[0];
 
         iface->lock = blockdev_lock;
@@ -67,9 +51,7 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         iface->bwrite = blockdev_write;
         iface->close = blockdev_close;
 
-#if defined(QEMU)
         iface -> ph_bsize = BSIZE;
-#endif
         iface->ph_bbuf = ph_bbuf;
         iface->ph_bcnt = bd->part_size / (uint64) bd->bdif->ph_bsize;
 
@@ -78,7 +60,6 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
     return EOK;
 }
 
-//TODO：支持动态分配
 struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
     struct vfs_ext4_blockdev *vbdev = &bvbdev;
     if (vbdev == NULL) {
@@ -100,20 +81,14 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
 int vfs_ext4_blockdev_destroy(struct vfs_ext4_blockdev *vbdev) {
     if (vbdev == NULL)
         return -EINVAL;
-    //暂时什么都不干
     return EOK;
 }
 
 static int blockdev_lock(struct ext4_blockdev *bdev) {
-    // acquire(&bdevice_lock);
-    // while (__sync_lock_test_and_set(&bdevice_lock, 1) != 0) {
-    // }
-
     return EOK;
 }
 
 static int blockdev_unlock(struct ext4_blockdev *bdev) {
-    // __sync_lock_release(&bdevice_lock);
     return EOK;
 }
 
@@ -124,7 +99,6 @@ static int blockdev_close(struct ext4_blockdev *bdev) { return EOK; }
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt) {
     uint64 buf_ptr = (uint64)buf;
     for(int i = 0; i < blk_cnt; i++) {
-        // printf("[blockdev_bread] blk_id: %d, blk_cnt: %d\n", blk_id + i, blk_cnt);
         struct buf *b = bread(0, blk_id + i);
         memmove((void*)buf_ptr, b->data, BSIZE);
         buf_ptr += BSIZE;
@@ -136,7 +110,6 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
 static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id, uint32_t blk_cnt) {
 	uint64 buf_ptr = (uint64)buf;
 	for(int i = 0; i < blk_cnt; i++) {
-		// printf("[blockdev_bwrite] blk_id: %d, blk_cnt: %d\n", blk_id + i, blk_cnt);
 		struct buf *b = bget(0, blk_id + i);
 		memmove(b->data, (void*)buf_ptr, BSIZE);
 		bwrite(b);

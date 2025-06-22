@@ -298,12 +298,7 @@ sys_openat(void)
     return -1;
   }
   
-  if (fs->type == FAT32) {
-      /*
-       *未实现
-       */
-  } else if (fs->type == EXT4) {
-    // 修复条件判断：应该是 dirfd == AT_FDCWD
+  if (fs->type == EXT4) {
     const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
@@ -316,7 +311,7 @@ sys_openat(void)
       get_fops()->close(f);
       return -1;
     }
-    f->f_flags = converted_flags;  // 直接使用原始标志
+    f->f_flags = converted_flags;
     f->f_mode = 0;
     f->f_count = 1;
     strcpy(f->f_path, absolute_path);
@@ -345,7 +340,6 @@ sys_mkdirat(void)
     return -1;
   }
 
-  // 检查 dirfd 的有效性
   if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
     return -1;
   }
@@ -355,7 +349,6 @@ sys_mkdirat(void)
     return -1;
   }
   if (fs->type == EXT4) {
-    // 修复条件判断：应该是 dirfd == AT_FDCWD
     const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH]={0};
 
@@ -372,7 +365,6 @@ uint64
 sys_chdir(void)
 {
   char path[MAXPATH];
-  // struct inode *ip;
   struct proc *p = myproc();
 
   if(argstr(0, path, MAXPATH) < 0){
@@ -395,10 +387,6 @@ sys_chdir(void)
   return 0;
 }
 
-
-/*
- *TODO：使用动态内存分配
- */
 uint64
 sys_execve(void)
 {
@@ -423,7 +411,7 @@ sys_execve(void)
       argv[i] = 0;
       break;
     }
-    argv[i] = kalloc(); //TODO
+    argv[i] = kalloc();
     if(argv[i] == 0)
       goto bad;
     if(fetchstr(uarg, argv[i], PGSIZE) < 0)
@@ -482,7 +470,7 @@ uint64 sys_exec(void) {
 uint64
 sys_pipe2(void)
 {
-  uint64 fdarray; // user pointer to array of two integers
+  uint64 fdarray;
   struct file *rf, *wf;
   int fd0, fd1;
   struct proc *p = myproc();

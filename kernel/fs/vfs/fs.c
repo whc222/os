@@ -13,7 +13,7 @@
 filesystem_t *fs_table[VFS_MAX_FS];
 filesystem_op_t *fs_ops_table[VFS_MAX_FS] = {
     NULL,
-    NULL, //remain for FAT32 if needed
+    NULL,
     &ext4_fs_op,
     NULL,
 };
@@ -35,7 +35,7 @@ void fs_init(filesystem_t *fs, int dev, fs_t fs_type, const char *path) {
     fs_table[fs_type] = fs;
     fs->dev = dev;
     fs->type = fs_type;
-    fs->path = (char *)path; /* path should be a string literal */
+    fs->path = (char *)path;
     fs->fs_op = fs_ops_table[fs_type];
     release(&fs_table_lock);
     printf("fs_init done\n");
@@ -45,12 +45,6 @@ void filesystem_init(void) {
     fs_init(&ext4_fs, ROOTDEV, EXT4, "/");
     void *fs_sb = NULL;
     fs_mount(&ext4_fs, 0, fs_sb);
-
-    // int r = ext4_cache_write_back("/", true);
-    // if (r != EOK) {
-    //     panic("ext4_cache write back error!\n");
-    // }
-
     struct file_vnode *cwd = &(myproc()->cwd);
     strcpy(cwd->path, "/");
     cwd->fs = &ext4_fs;
@@ -65,9 +59,6 @@ int fs_mount(filesystem_t *fs, uint64 rwflag, void *data) {
     return -1;
 }
 
-/**
- * TODO: not implemented yet
- */
 int fs_umount(filesystem_t *fs) { return 0; }
 
 filesystem_t *get_fs_by_type(fs_t type) {

@@ -22,7 +22,6 @@
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
 
-//TODO：测试成功后替换为信号量
 struct spinlock extlock;
 
 static void ext4_lock() {
@@ -86,7 +85,7 @@ int vfs_ext_statfs(struct filesystem *fs, struct statfs *buf) {
     buf->f_ffree = sb->free_inodes_count;
     buf->f_frsize = ext4_sb_get_block_size(sb);
     buf->f_bavail = sb->free_inodes_count;
-    buf->f_fsid.val[0] = 2; /* why 2? */
+    buf->f_fsid.val[0] = 2;
     buf->f_flags = 0;
     buf->f_namelen = 32;
     return err;
@@ -146,8 +145,6 @@ int vfs_ext_ioctl(struct file *f, int cmd, void *args) {
     return r;
 }
 
-//user_addr = 1 indicate that user space pointer
-//TODO:动态分配缓冲区
 int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 byteread = 0;
     struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
@@ -288,7 +285,6 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
     return bytewrite;
 }
 
-//清除缓存
 int vfs_ext_flush(struct filesystem *fs) {
     char *path = fs->path;
     int err = ext4_cache_flush(path);
@@ -297,7 +293,7 @@ int vfs_ext_flush(struct filesystem *fs) {
     }
     return EOK;
 }
-//更改文件偏移位置
+
 int vfs_ext_lseek(struct file *f, int offset, int whence) {
     int r = 0;
     struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
@@ -332,11 +328,6 @@ int vfs_ext_dirclose(struct file *f) {
 
 int vfs_ext_fclose(struct file *f) {
     struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
-    // if (strncmp(f->f_path, "/tmp", 4) == 0) {
-    //     free_ext4_file(file);
-    //     f->f_extfile = NULL;
-    //     return ext4_fremove(f->f_path);
-    // }
     if (file == NULL) {
         panic("vfs_ext_close: cannot get ext4 file\n");
     }
@@ -349,10 +340,6 @@ int vfs_ext_fclose(struct file *f) {
     return 0;
 }
 
-/*通过file打开文件
- *需要在file中存储path 和 flag
- *会分配存储文件的内存
- */
 int vfs_ext_openat(struct file *f) {
     struct ext4_dir *dir = NULL;
     struct ext4_file *file = NULL;
@@ -398,10 +385,6 @@ int vfs_ext_openat(struct file *f) {
     return EOK;
 }
 
-
-/*
- *硬链接
- */
 int vfs_ext_link(const char *oldpath, const char *newpath) {
     int r = ext4_flink(oldpath, newpath);
     if (r != EOK) {
@@ -429,12 +412,6 @@ int vfs_ext_rm(const char *path) {
 int vfs_ext_stat(const char *path, struct kstat *st) {
     struct ext4_inode inode;
     uint32 ino = 0;
-    // uint32 dev = 0;
-
-    // union {
-    //     ext4_dir dir;
-    //     ext4_file file;
-    // } var;
 
     const char *statpath;
     statpath = path;
@@ -504,13 +481,8 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     return EOK;
 }
 
-
-/*
- *遍历目录
- */
 int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
     int index = 0;
-    // int prev_reclen = -1;
     struct linux_dirent64 *d;
     const ext4_direntry *rentry;
     int totlen = 0;
@@ -550,13 +522,12 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
             d->d_type = T_UNKNOWN;
         }
         d->d_ino = rentry->inode;
-        d->d_off = index + 1; // start from 1
+        d->d_off = index + 1;
         d->d_reclen = reclen;
         ++index;
         totlen += d->d_reclen;
         d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
     }
-    // f->f_pos += totlen;
 
     return totlen;
 }
@@ -572,22 +543,17 @@ int vfs_ext_frename(const char *oldpath, const char *newpath) {
 }
 
 int vfs_ext_mkdir(const char *path, uint64_t mode) {
-    /* Create the directory. */
     int r = ext4_dir_mk(path);
     if (r != EOK) {
         return -r;
     }
 
-    /* Set mode. */
     r = ext4_mode_set(path, mode);
 
     return -r;
 }
-/*
- *判断这个路径是否是目录
- */
+
 int vfs_ext_is_dir(const char *path) {
-    // struct proc *p = myproc();
     struct ext4_dir *dir = alloc_ext4_dir();
     int r = ext4_dir_open(dir, path);
     if (r != EOK) {
@@ -703,7 +669,6 @@ int vfs_ext_futimens(struct file *f, const struct timespec *ts) {
     return EOK;
 }
 
-//通过路径构造inode
 struct inode *vfs_ext_namei(const char *name) {
     struct inode *inode = NULL;
     struct ext4_inode *ext4_i = NULL;
@@ -724,18 +689,13 @@ struct inode *vfs_ext_namei(const char *name) {
     inode->i_ino = ino;
     inode->i_op = &ext4_inode_op;
 
-    /* Other fields are not needed. */
-
     return inode;
 }
 
-//通过inode读取
+
 ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, uint n) {
-    // struct ext4_inode *ext4_i =(struct ext4_inode *)(&(self->i_info));
     struct ext4_file file;
     int r;
-    // size_t bytesread = 0;
-    // char *kbuf = NULL;
 
     uint64 byteread = 0;
     r = ext4_fopen2(&file, self->i_info.fname, O_RDONLY);
@@ -790,9 +750,6 @@ void vfs_ext_locki(struct inode *self) {
     // ext4_lock();
 }
 
-/**
- * Free the inode.
- */
 void vfs_ext_unlock_puti(struct inode *self) {
     // ext4_unlock();
     free_inode(self);

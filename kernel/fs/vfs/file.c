@@ -12,14 +12,11 @@
 #include "proc/proc.h"
 #include "fs/vfs_ext4_ext.h"
 
-
 struct devsw devsw[NDEV];
 struct {
     struct spinlock lock;
     struct file file[NFILE];
 } ftable;
-
-
 
 struct {
     struct spinlock lock;
