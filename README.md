@@ -17,8 +17,9 @@ SpringOS是基于xv6-riscv的操作系统，支持RISC-V架构。
 ## 构建和运行
 
 ```bash
-make qemu          # 在QEMU中运行系统
 make clean         # 清理构建文件
+make all           # 构建内核
+make qemu          # 在QEMU中运行系统
 make qemu-gdb      # 进行gdb调试
 ```
 
@@ -26,11 +27,15 @@ make qemu-gdb      # 进行gdb调试
 
 技术文档位于 `/doc` 目录：
 
-- [VFS架构设计](doc/VFS-Architecture.md) - 虚拟文件系统实现
-- [EXT4文件系统](doc/EXT4-Implementation.md) - EXT4文件系统集成
-- [内存管理](doc/Memory-Management.md) - 物理和虚拟内存管理
-- [进程管理](doc/Process-Management.md) - 进程调度和同步机制
-- [启动流程](doc/Boot-Process.md) - 系统启动过程详解
+- [项目总结](doc/项目总结.md) - 项目总结
+- [演示幻灯片](summary.pptx) - 演示幻灯片
+- [演示视频](https://pan.baidu.com/s/1MuKaoRHOWxm33fQTyf67zQ?pwd=cc78) - 演示视频
+
+- [VFS架构设计](doc/VFS架构.md) - 虚拟文件系统实现
+- [EXT4文件系统](doc/EXT4文件系统.md) - EXT4文件系统集成
+- [内存管理](doc/内存管理.md) - 物理和虚拟内存管理
+- [进程管理](doc/进程管理.md) - 进程调度和同步机制
+- [启动流程](doc/Boot流程.md) - 系统启动过程详解
 
 ## 参考项目
 
