@@ -144,12 +144,8 @@ usertrap(void)
     exit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2) {
-    timeslice++; //让一个进程连续执行若干时间片，printf线程不安全
-    if(timeslice >= 10){
-      timeslice = 0;
-      yield();
-    }
+  if(which_dev == 2 && myproc() != 0 && myproc()->state == RUNNING) {
+    yield();
   }
   handle_signal();
   usertrapret();
@@ -222,11 +218,7 @@ kerneltrap()
 
   // give up the CPU if this is a timer interrupt.
   if(which_dev == 2 && myproc() != 0 && myproc()->state == RUNNING) {
-    timeslice++; //让一个进程连续执行若干时间片，printf线程不安全
-    if(timeslice >= 10){
-      timeslice = 0;
-      yield();
-    }
+    yield();
   }
 
   // the yield() may have caused some traps to occur,
@@ -244,10 +236,26 @@ machine_trap()
 void
 clockintr()
 {
-  acquire(&tickslock);
-  ticks++;
-  wakeup(&ticks);
-  release(&tickslock);
+  // Only handle clock interrupt on CPU 0 to avoid lock contention
+  // Other CPUs will still get timer interrupts but won't update global ticks
+  if(cpuid() != 0)
+    return;
+  
+  // 使用非阻塞方式尝试获取锁，避免在其他代码持有锁时产生死锁
+  if(__sync_lock_test_and_set(&tickslock.locked, 1) == 0) {
+    // 成功获取锁
+    tickslock.cpu = mycpu();
+    __sync_synchronize();
+    
+    ticks++;
+    wakeup(&ticks);
+    
+    // 释放锁
+    __sync_synchronize();
+    tickslock.cpu = 0;
+    __sync_lock_release(&tickslock.locked);
+  }
+  // 如果无法获取锁，跳过这次时钟更新
 }
 
 // check if it's an external interrupt or software interrupt,

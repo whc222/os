@@ -465,7 +465,6 @@ sys_execve(void)
   return ret;
 
  bad:
-  printf("sys_execve failed\n");
   // Clean up any allocated memory on failure
   for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
     kfree(argv[i]);

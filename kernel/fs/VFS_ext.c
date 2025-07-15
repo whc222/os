@@ -52,10 +52,7 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
         goto out;
     }
 
-    printf("MOUNT BEGIN %s\n", fs->path);
     r = ext4_mount(DEV_NAME, fs->path, false);
-    printf("EXT4 mount result: %d\n", r);
-
     if (r != EOK) {
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
@@ -172,7 +169,6 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
             }
             if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
                 kfree(buf);
-                printf("vfs_ext_read: copyout failed\n");
                 return 0;
             }
             byteread += mread;
@@ -221,7 +217,6 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
             }
             if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
                 kfree(buf);
-                printf("vfs_ext_read: copyout failed\n");
                 return 0;
             }
             byteread += mread;
@@ -725,7 +720,6 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
             }
             if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
                 kfree(buf);
-                printf("vfs_ext_read: copyout failed\n");
                 return 0;
             }
             byteread += mread;

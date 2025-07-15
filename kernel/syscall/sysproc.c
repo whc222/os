@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include <lock/lock.h>
 #include <proc/proc.h>
+#include <proc/signal.h>
 #include "lib/sbi.h"
 #include "time.h"
 #include "mem.h"
@@ -283,12 +284,12 @@ sys_clone(void)
     unsigned long tls;
     int *ctid;
 
-    // 获取clone系统调用的参数 (flags, stack, ptid, tls, ctid)
+    // 获取clone系统调用的参数
     argaddr(0, (uint64*)&flags);  // flags 参数
-    argaddr(1, (uint64*)&stack);  // stack 参数，可以为0
-    argaddr(2, (uint64*)&ptid);   // ptid 参数，可以为NULL
+    argaddr(1, (uint64*)&stack);  // stack 参数
+    argaddr(2, (uint64*)&ptid);   // ptid 参数
     argaddr(3, &tls);             // tls 参数
-    argaddr(4, (uint64*)&ctid);   // ctid 参数，可以为NULL
+    argaddr(4, (uint64*)&ctid);   // ctid 参数
 
     // 调用内核clone函数
     return clone(flags, stack, ptid, tls, ctid);

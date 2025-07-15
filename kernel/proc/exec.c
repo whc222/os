@@ -226,9 +226,6 @@ execve(char *path, char **argv, char **envp)
   return argc; // this ends up in a0, the first argument to main(argc, argv)
 
  bad:
-  printf("execve: Failed\n");
-  if(pagetable)
-    proc_freepagetable(pagetable, sz);
   return -1;
 }
 #endif
@@ -245,7 +242,6 @@ uint64 user_stack_push_str(pagetable_t pt, uint64 *ustack, char *str, uint64 sp
   sp -= sp % 16; // riscv sp must be 16-byte aligned
 
   if (copyout(pt, sp, str, strlen(str) + 1) < 0) {
-    printf("copyout failed\n");
     return -1;
   }
   ustack[argc] = sp;
@@ -304,7 +300,6 @@ execve(char *path, char **argv, char **envp)
   struct proc *p = myproc();
 
   if ((ip = namei(path)) == 0) {
-    printf("execve: namei failed for '%s'\n", path);
     return -1;
   }
   ip->i_op->lock(ip);
@@ -312,12 +307,10 @@ execve(char *path, char **argv, char **envp)
 
   // Check ELF header
   if(ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) {
-    printf("execve: failed to read ELF header\n");
     goto bad;
   }
 
   if(elf.magic != ELF_MAGIC) {
-    printf("execve: invalid ELF magic: 0x%x (expected 0x%x)\n", elf.magic, ELF_MAGIC);
     goto bad;
   }
 
@@ -336,11 +329,9 @@ execve(char *path, char **argv, char **envp)
       goto bad;
     if (ph.type == ELF_PROG_LOAD) {
       if (ph.memsz < ph.filesz) {
-        printf("ph.memsz < ph.filesz\n");
         return -1;
       }
       if (ph.vaddr + ph.memsz < ph.vaddr) {
-        printf("ph.vaddr + ph.memsz < ph.vaddr\n");
         return -1;
       }
       if (ph.vaddr < low_vaddr){
@@ -415,7 +406,6 @@ execve(char *path, char **argv, char **envp)
   uint64 random[2] = {0xcde142a16cb93072, 0x128a39c127d8bbf2};
   sp -= 16;
   if (copyout(pagetable, sp, (char *)random, 16) < 0) {
-    printf("[exec] random copy bad\n");
     goto bad;
   }
 
@@ -464,7 +454,6 @@ execve(char *path, char **argv, char **envp)
 
   if (copyout(pagetable, sp, (char *)(envp2 + 1),
               (tmp + 1) * sizeof(uint64)) < 0) {
-    printf("copyout failed\n");
     goto bad;
               }
 
@@ -525,9 +514,6 @@ execve(char *path, char **argv, char **envp)
   return 0; // this ends up in a0, the first argument to main(argc, argv)
 
  bad:
-  printf("execve: Failed\n");
-  if(pagetable)
-    proc_freepagetable(pagetable, sz);
   return -1;
 }
 #endif

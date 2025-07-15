@@ -809,7 +809,6 @@ wait4(int pid, uint64 wstatus_addr, int options)
         if(pp->state == ZOMBIE){
           found_pid = pp->pid;
           pp->xstate = pp->xstate<<8;
-          // printf("pid: %d, exit: %d\n", pp->pid, pp->xstate);
           if(wstatus_addr != 0 && copyout(p->pagetable, wstatus_addr, 
             (char *)&pp->xstate, sizeof(pp->xstate)) < 0) 
           {
