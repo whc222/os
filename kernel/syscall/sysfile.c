@@ -399,7 +399,12 @@ sys_execve(void)
   if(argstr(0, path, MAXPATH) < 0) {
     return -1;
   }
+  
+  // Initialize arrays to track which entries were allocated
   memset(argv, 0, sizeof(argv));
+  memset(envp, 0, sizeof(envp));
+  
+  // Copy argv strings
   for(i=0;; i++){
     if(i >= NELEM(argv)){
       goto bad;
@@ -412,14 +417,16 @@ sys_execve(void)
       break;
     }
     argv[i] = kalloc();
-    if(argv[i] == 0)
+    if(argv[i] == 0) {
       goto bad;
-    if(fetchstr(uarg, argv[i], PGSIZE) < 0)
+    }
+    if(fetchstr(uarg, argv[i], PGSIZE) < 0) {
       goto bad;
+    }
   }
 
+  // Copy envp strings if provided
   if (uenvp) {
-    memset(envp, 0, sizeof(envp));
     for(i=0;; i++){
       if(i >= NELEM(envp)){
         goto bad;
@@ -443,21 +450,31 @@ sys_execve(void)
 
   int ret = execve(path, argv, envp);
 
-  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++)
+  // Clean up allocated memory - only free non-null pointers
+  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
     kfree(argv[i]);
+    argv[i] = 0;  // Mark as freed
+  }
   if (uenvp) {
-    for(i = 0; i < NELEM(envp) && envp[i] != 0; i++)
-    kfree(envp[i]);
+    for(i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
+      kfree(envp[i]);
+      envp[i] = 0;  // Mark as freed
+    }
   }
 
   return ret;
 
  bad:
   printf("sys_execve failed\n");
-  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++)
+  // Clean up any allocated memory on failure
+  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
     kfree(argv[i]);
-  for(i = 0; i < NELEM(envp) && envp[i] != 0; i++)
+    argv[i] = 0;
+  }
+  for(i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
     kfree(envp[i]);
+    envp[i] = 0;
+  }
   return -1;
 }
 

@@ -191,13 +191,23 @@ freeproc(struct proc *p)
         uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
       }
       
+      // If there's a file associated, close it
+      if(p->vmas[i].f) {
+        get_fops()->close(p->vmas[i].f);
+      }
+      
       // Clear the VMA entry
       memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
     }
   }
   
+  // First, free all user memory pages to ensure no leaf pages remain
+  if(p->pagetable && p->sz > 0) {
+    uvmunmap(p->pagetable, 0, PGROUNDUP(p->sz)/PGSIZE, 1);
+  }
+  
   if(p->pagetable)
-    proc_freepagetable(p->pagetable, p->sz);
+    proc_freepagetable(p->pagetable, 0);  // Pass 0 since we already freed user pages
   p->pagetable = 0;
   p->sz = 0;
   p->pid = 0;

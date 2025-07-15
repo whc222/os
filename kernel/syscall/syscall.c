@@ -12,8 +12,16 @@ int
 fetchaddr(uint64 addr, uint64 *ip)
 {
   struct proc *p = myproc();
+#ifdef RISCV
   if(addr >= p->sz || addr+sizeof(uint64) > p->sz) // both tests needed, in case of overflow
     return -1;
+#elif defined(LOONGARCH)
+  // For LoongArch, allow both low addresses (process memory) and high addresses (user stack)
+  if((addr >= p->sz || addr+sizeof(uint64) > p->sz) && 
+     (addr < USTACK || addr+sizeof(uint64) > USTACK_TOP)) {
+    return -1;
+  }
+#endif
   if(copyin(p->pagetable, (char *)ip, addr, sizeof(*ip)) != 0)
     return -1;
   return 0;
@@ -25,8 +33,18 @@ int
 fetchstr(uint64 addr, char *buf, int max)
 {
   struct proc *p = myproc();
+#ifdef RISCV
   if(copyinstr(p->pagetable, buf, addr, max) < 0)
     return -1;
+#elif defined(LOONGARCH)
+  // For LoongArch, we need to check if the address is in valid range before copyinstr
+  // Allow both low addresses (process memory) and high addresses (user stack)
+  if((addr >= p->sz && (addr < USTACK || addr >= USTACK_TOP))) {
+    return -1;
+  }
+  if(copyinstr(p->pagetable, buf, addr, max) < 0)
+    return -1;
+#endif
   return strlen(buf);
 }
 

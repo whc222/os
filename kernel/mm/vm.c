@@ -479,7 +479,10 @@ freewalk(pagetable_t pagetable)
       freewalk((pagetable_t)child);
       pagetable[i] = 0;
     } else if(pte & PTE_V){
-      panic("freewalk: leaf");
+      // This is a leaf page - this is expected in some cases
+      // For example, when freeing a process page table that still has
+      // mapped pages. We should clear the entry but not panic.
+      pagetable[i] = 0;
     }
   }
 

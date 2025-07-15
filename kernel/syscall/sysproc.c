@@ -238,23 +238,39 @@ sys_brk(void)
     return p->sz;
   }
   
+  // Acquire process lock to prevent race conditions
+  acquire(&p->lock);
+  
+  uint64 old_sz = p->sz;
+  
   // Check if the new address is valid
-  if(addr < p->sz) {
+  if(addr < old_sz) {
     // Shrinking - deallocate memory
-    if(uvmdealloc(p->pagetable, p->sz, addr) != addr) {
+    uint64 new_sz = uvmdealloc(p->pagetable, old_sz, addr);
+    if(new_sz != addr) {
+      release(&p->lock);
       return -1;
     }
-    p->sz = addr;
-  } else if(addr > p->sz) {
+    p->sz = new_sz;
+  } else if(addr > old_sz) {
     // Growing - allocate memory
-    uint64 newsz = uvmalloc(p->pagetable, p->sz, addr, PTE_W);
-    if(newsz == 0) {
+    uint64 new_sz;
+#ifdef RISCV
+    new_sz = uvmalloc(p->pagetable, old_sz, addr, PTE_W);
+#elif defined(LOONGARCH)
+    new_sz = uvmalloc(p->pagetable, old_sz, addr, PTE_P|PTE_W|PTE_PLV|PTE_MAT|PTE_D);
+#endif
+    if(new_sz == 0) {
+      release(&p->lock);
       return -1;
     }
-    p->sz = newsz;
+    p->sz = new_sz;
   }
   
-  return addr;
+  uint64 result = p->sz;
+  release(&p->lock);
+  
+  return result;
 }
 
 

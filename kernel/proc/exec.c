@@ -304,19 +304,22 @@ execve(char *path, char **argv, char **envp)
   struct proc *p = myproc();
 
   if ((ip = namei(path)) == 0) {
-    // printf("11\n");
+    printf("execve: namei failed for '%s'\n", path);
     return -1;
   }
   ip->i_op->lock(ip);
 
 
   // Check ELF header
-  if(ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf))
+  if(ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) {
+    printf("execve: failed to read ELF header\n");
     goto bad;
+  }
 
-
-  if(elf.magic != ELF_MAGIC)
+  if(elf.magic != ELF_MAGIC) {
+    printf("execve: invalid ELF magic: 0x%x (expected 0x%x)\n", elf.magic, ELF_MAGIC);
     goto bad;
+  }
 
   if((pagetable = proc_pagetable(p)) == 0)
     goto bad;
@@ -347,12 +350,11 @@ execve(char *path, char **argv, char **envp)
         start_vaddr = ph.vaddr;
       }
       uint64 sz1;
-      // printf("%p\n", ph.vaddr);
-      if ((sz1 = uvmalloc(pagetable,  PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz), PTE_P|PTE_W|PTE_PLV|PTE_MAT|PTE_D)) == 0) {
+      // Fix: Use sz as start address, not start_vaddr, and update sz after allocation
+      if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, PTE_P|PTE_W|PTE_PLV|PTE_MAT|PTE_D)) == 0) {
         goto bad;
       }
-      start_vaddr = PGROUNDUP(ph.vaddr + ph.memsz);
-      sz = sz1;
+      sz = sz1;  // Update sz to the new allocated size
       uint margin_size = 0;
       if((ph.vaddr % PGSIZE) != 0){
         margin_size = ph.vaddr % PGSIZE;
