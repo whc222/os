@@ -6,7 +6,7 @@
 #include "param.h"
 #include "memlayout.h"
 #include <lock/lock.h>
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 
 

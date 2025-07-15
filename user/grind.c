@@ -10,7 +10,7 @@
 #include <fs/fcntl.h>
 #include <syscall/syscall.h>
 #include <memlayout.h>
-#include <riscv.h>
+#include <platform.h>
 
 // from FreeBSD.
 int

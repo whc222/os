@@ -17,7 +17,7 @@
 #include <fs/vfs/fs.h>
 #include <fs/vfs/file.h>
 #include "memlayout.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include <proc/proc.h>
 

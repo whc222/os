@@ -10,6 +10,7 @@ struct file;
 struct file_operations {
 	struct file *(*dup)(struct file *self);
     int (*read)(struct file *self, uint64 addr, int n); //addr 为用户空间地址
+    int (*readat)(struct file *self, uint64 addr, int n, uint64 offset);
     int (*write)(struct file *self, uint64 addr, int n);//add 为用户空间地址
     char (*writable)(struct file *self);
     char (*readable)(struct file *self);

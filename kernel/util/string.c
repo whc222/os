@@ -1,6 +1,6 @@
 #include "ctype.h"
 #include "types.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 
 void *memset(void *dst, int c, uint n) {

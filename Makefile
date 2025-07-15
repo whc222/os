@@ -1,147 +1,238 @@
 K=kernel
 U=user
 
-K_SRC := $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c) 
-K_ASM := $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S)
+# Common kernel sources (exclude architecture-specific directories and files with arch-specific versions)
+K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
+K_ASM_COMMON := $(filter-out $(wildcard $K/*/rv/*.S) $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/rv/*.S) $(wildcard $K/*/*/la/*.S), $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S))
 
-OBJS = \
-  boot/entry.o \
-  boot/start.o \
-  boot/main.o \
-  boot/initcode.o \
-  $(K_SRC:.c=.o) \
-  $(K_ASM:.S=.o)
+# RISC-V specific sources
+K_SRC_RV := $(wildcard $K/*/rv/*.c) $(wildcard $K/*/*/rv/*.c)
+K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 
-# riscv64-unknown-elf- or riscv64-linux-gnu-
-# perhaps in /opt/riscv/bin
-#TOOLPREFIX = 
+# LoongArch specific sources  
+K_SRC_LA := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
+K_ASM_LA := $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/la/*.S)
 
-# Try to infer the correct TOOLPREFIX if not set
-#TOOLPREFIX := $(shell if riscv64-unknown-elf-objdump -i 2>&1 | grep 'elf64-big' >/dev/null 2>&1; \
-	then echo 'riscv64-unknown-elf-'; \
-	elif riscv64-linux-gnu-objdump -i 2>&1 | grep 'elf64-big' >/dev/null 2>&1; \
-	then echo 'riscv64-linux-gnu-'; \
-	elif riscv64-unknown-linux-gnu-objdump -i 2>&1 | grep 'elf64-big' >/dev/null 2>&1; \
-	then echo 'riscv64-unknown-linux-gnu-'; \
-	else echo "***" 1>&2; \
-	echo "*** Error: Couldn't find a riscv64 version of GCC/binutils." 1>&2; \
-	echo "*** To turn off this error, run 'gmake TOOLPREFIX= ...'." 1>&2; \
-	echo "***" 1>&2; exit 1; fi)
-#endif
+# RISC-V specific objects
+OBJS_RV = \
+  boot/rv/entry.o \
+  boot/start-rv.o \
+  boot/main-rv.o \
+  boot/rv/initcode.o \
+  $(K_SRC_COMMON:.c=-rv.o) \
+  $(K_ASM_COMMON:.S=-rv.o) \
+  $(K_SRC_RV:.c=-rv.o) \
+  $(K_ASM_RV:.S=-rv.o)
 
-TOOLPREFIX = riscv64-linux-gnu-
+# LoongArch specific objects  
+OBJS_LA = \
+  boot/la/entry.o \
+  boot/main-la.o \
+  boot/la/initcode.o \
+  $(K_SRC_COMMON:.c=-la.o) \
+  $(K_ASM_COMMON:.S=-la.o) \
+  $(K_SRC_LA:.c=-la.o) \
+  $(K_ASM_LA:.S=-la.o)
 
-QEMU = qemu-system-riscv64
+# RISC-V toolchain
+TOOLPREFIX_RV = riscv64-linux-gnu-
+QEMU_RV = qemu-system-riscv64
 
-CC = $(TOOLPREFIX)gcc
-AS = $(TOOLPREFIX)gas
-LD = $(TOOLPREFIX)ld
-OBJCOPY = $(TOOLPREFIX)objcopy
-OBJDUMP = $(TOOLPREFIX)objdump
+CC_RV = $(TOOLPREFIX_RV)gcc
+AS_RV = $(TOOLPREFIX_RV)gas
+LD_RV = $(TOOLPREFIX_RV)ld
+OBJCOPY_RV = $(TOOLPREFIX_RV)objcopy
+OBJDUMP_RV = $(TOOLPREFIX_RV)objdump
 
-CFLAGS = -Wall -Werror -Og -fno-omit-frame-pointer -ggdb -gdwarf-2
-CFLAGS += -MD
-CFLAGS += -mcmodel=medany
-CFLAGS += -ffreestanding -fno-common -nostdlib -mno-relax
-CFLAGS += -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset
-CFLAGS += -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero
-CFLAGS += -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc
-CFLAGS += -fno-builtin-free
-CFLAGS += -fno-builtin-memcpy -Wno-main
-CFLAGS += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
-CFLAGS += -I./include -I./include/fs/ext4
-CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
-CFLAGS += -D QEMU
-CFLAGS += -D RISCV
+# LoongArch toolchain
+TOOLPREFIX_LA = loongarch64-linux-gnu-
+QEMU_LA = qemu-system-loongarch64
+
+CC_LA = $(TOOLPREFIX_LA)gcc
+AS_LA = $(TOOLPREFIX_LA)gas
+LD_LA = $(TOOLPREFIX_LA)ld
+OBJCOPY_LA = $(TOOLPREFIX_LA)objcopy
+OBJDUMP_LA = $(TOOLPREFIX_LA)objdump
+
+# Common CFLAGS
+CFLAGS_COMMON = -Wall -Werror -Og -fno-omit-frame-pointer -ggdb -gdwarf-2
+CFLAGS_COMMON += -MD
+CFLAGS_COMMON += -ffreestanding -fno-common -nostdlib
+CFLAGS_COMMON += -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset
+CFLAGS_COMMON += -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero
+CFLAGS_COMMON += -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc
+CFLAGS_COMMON += -fno-builtin-free
+CFLAGS_COMMON += -fno-builtin-memcpy -Wno-main
+CFLAGS_COMMON += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
+CFLAGS_COMMON += -I./include -I./include/fs/ext4
+CFLAGS_COMMON += -D QEMU
+
+# RISC-V specific CFLAGS
+CFLAGS_RV = $(CFLAGS_COMMON)
+CFLAGS_RV += -mcmodel=medany -mno-relax
+CFLAGS_RV += -D RISCV
+
+# LoongArch specific CFLAGS  
+CFLAGS_LA = $(CFLAGS_COMMON)
+CFLAGS_LA += -D LOONGARCH
+
+# Add stack protector flags if available
+CFLAGS_RV += $(shell $(CC_RV) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
+CFLAGS_LA += $(shell $(CC_LA) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
-ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
-CFLAGS += -fno-pie -no-pie
+ifneq ($(shell $(CC_RV) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
+CFLAGS_RV += -fno-pie -no-pie
 endif
-ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
-CFLAGS += -fno-pie -nopie
+ifneq ($(shell $(CC_RV) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
+CFLAGS_RV += -fno-pie -nopie
 endif
 
-# Additional flags for riscv64-linux-gnu- toolchain
-ifeq ($(TOOLPREFIX), riscv64-linux-gnu-)
-CFLAGS += -static -nostartfiles -fno-pic
-LDFLAGS += -static -nostdlib
+ifneq ($(shell $(CC_LA) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
+CFLAGS_LA += -fno-pie -no-pie
 endif
+ifneq ($(shell $(CC_LA) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
+CFLAGS_LA += -fno-pie -nopie
+endif
+
+# Additional flags for toolchains
+CFLAGS_RV += -static -nostartfiles -fno-pic
+CFLAGS_LA += -static -nostartfiles -fno-pic
 
 LDFLAGS = -z max-page-size=4096
+LDFLAGS_RV = $(LDFLAGS) -static -nostdlib
+LDFLAGS_LA = $(LDFLAGS) -static -nostdlib
 
 ULIB_C_SOURCES = $U/ulib.c $U/printf.c $U/umalloc.c
-ULIB_S_SOURCES = $U/usys.S
-ULIB_O_FILES = $(patsubst %.c,%.o,$(ULIB_C_SOURCES)) $(patsubst %.S,%.o,$(ULIB_S_SOURCES))
+ULIB_S_SOURCES_RV = $U/usys-rv.S
+ULIB_S_SOURCES_LA = $U/usys-la.S
+ULIB_O_FILES_RV = $(patsubst %.c,%-rv.o,$(ULIB_C_SOURCES)) $(patsubst %.S,%.o,$(ULIB_S_SOURCES_RV))
+ULIB_O_FILES_LA = $(patsubst %.c,%-la.o,$(ULIB_C_SOURCES)) $(patsubst %.S,%.o,$(ULIB_S_SOURCES_LA))
 
-$K/kernel: $U/initcode $(OBJS) $K/kernel.ld
-	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
-	$(OBJDUMP) -S $K/kernel > $K/kernel.asm
-	$(OBJDUMP) -t $K/kernel | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $K/kernel.sym
+# RISC-V kernel build
+kernel-rv: $U/initcode-rv $(OBJS_RV) $K/rv/kernel.ld
+	$(LD_RV) $(LDFLAGS_RV) -T $K/rv/kernel.ld -o kernel-rv $(OBJS_RV) 
+	$(OBJDUMP_RV) -S kernel-rv > kernel-rv.asm
+	$(OBJDUMP_RV) -t kernel-rv | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-rv.sym
 
-$U/initcode.o: $U/initcode.S $(ULIB)
-	$(CC) $(CFLAGS) -march=rv64g -nostdinc -I. -Ikernel -c $< -o $@
+# LoongArch kernel build
+kernel-la: $U/initcode-la $(OBJS_LA) $K/la/kernel.ld
+	$(LD_LA) $(LDFLAGS_LA) -T $K/la/kernel.ld -o kernel-la $(OBJS_LA) 
+	$(OBJDUMP_LA) -S kernel-la > kernel-la.asm
+	$(OBJDUMP_LA) -t kernel-la | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la.sym
 
-$U/initcode: $U/initcode.S $U/init.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES)
-	@echo "--- Building initcode and its dependencies ---"
+# RISC-V initcode build
+$U/initcode-rv: $U/initcode.S $U/init-rv.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_RV)
+	@echo "--- Building RISC-V initcode and its dependencies ---"
 	# Step 1: Compile all necessary C source files
-	$(CC) $(CFLAGS) -c -o $U/initcode.o $U/initcode.S
-	$(CC) $(CFLAGS) -c -o $U/init.o $U/init.c
-	$(CC) $(CFLAGS) -c -o $U/ulib.o $U/ulib.c
-	$(CC) $(CFLAGS) -c -o $U/printf.o $U/printf.c
-	$(CC) $(CFLAGS) -c -o $U/umalloc.o $U/umalloc.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/initcode-rv.o $U/initcode.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/init-rv.o $U/init-rv.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/ulib-rv.o $U/ulib.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/printf-rv.o $U/printf.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/umalloc-rv.o $U/umalloc.c
 	# Step 2: Generate and compile usys.S
-	perl $U/usys.pl > $U/usys.S
-	$(CC) $(CFLAGS) -c -o $U/usys.o $U/usys.S
+	perl $U/usys-rv.pl > $U/usys-rv.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/usys-rv.o $U/usys-rv.S
 	# Step 3: Link everything together
-	@echo "--- Linking initcode ---"
-	$(LD) $(LDFLAGS) -N -e start -Ttext 0 -o $U/initcode.out $U/initcode.o $U/init.o $(ULIB_O_FILES)
-	$(OBJCOPY) -S -O binary $U/initcode.out $@
-	$(OBJDUMP) -S $U/initcode.out > $U/initcode.asm
-	rm -f $U/initcode.out
+	@echo "--- Linking RISC-V initcode ---"
+	$(LD_RV) $(LDFLAGS_RV) -N -e start -Ttext 0 -o $U/initcode-rv.out $U/initcode-rv.o $U/init-rv.o $(ULIB_O_FILES_RV)
+	$(OBJCOPY_RV) -S -O binary $U/initcode-rv.out $@
+	$(OBJDUMP_RV) -S $U/initcode-rv.out > $U/initcode-rv.asm
+	rm -f $U/initcode-rv.out
 
-tags: $(OBJS) _init
+# LoongArch initcode build
+$U/initcode-la: $U/initcode-la.S $U/init-la.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_LA)
+	@echo "--- Building LoongArch initcode and its dependencies ---"
+	# Step 1: Compile all necessary C source files
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/initcode-la.o $U/initcode-la.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/init-la.o $U/init-la.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/ulib-la.o $U/ulib.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/printf-la.o $U/printf.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/umalloc-la.o $U/umalloc.c
+	# Step 2: Generate and compile usys.S
+	perl $U/usys-la.pl > $U/usys-la.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/usys-la.o $U/usys-la.S
+	# Step 3: Link everything together
+	@echo "--- Linking LoongArch initcode ---"
+	$(LD_LA) $(LDFLAGS_LA) -N -e start -Ttext 0 -o $U/initcode-la.out $U/initcode-la.o $U/init-la.o $(ULIB_O_FILES_LA)
+	$(OBJCOPY_LA) -S -O binary $U/initcode-la.out $@
+	$(OBJDUMP_LA) -S $U/initcode-la.out > $U/initcode-la.asm
+	rm -f $U/initcode-la.out
+
+tags: $(OBJS_RV) $(OBJS_LA) _init
 	etags *.S *.c
 
-ULIB = $U/ulib.o $U/usys.o $U/printf.o $U/umalloc.o
+ULIB_RV = $U/ulib-rv.o $U/usys-rv.o $U/printf-rv.o $U/umalloc-rv.o
+ULIB_LA = $U/ulib-la.o $U/usys-la.o $U/printf-la.o $U/umalloc-la.o
 
-_%: %.o $(ULIB)
-	$(LD) $(LDFLAGS) -T $U/user.ld -o $@ $^
-	$(OBJDUMP) -S $@ > $*.asm
-	$(OBJDUMP) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*.sym
+_%-rv: %-rv.o $(ULIB_RV)
+	$(LD_RV) $(LDFLAGS_RV) -T $U/user.ld -o $@ $^
+	$(OBJDUMP_RV) -S $@ > $*-rv.asm
+	$(OBJDUMP_RV) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-rv.sym
 
-$U/usys.S : $U/usys.pl
-	perl $U/usys.pl > $U/usys.S
+_%-la: %-la.o $(ULIB_LA)
+	$(LD_LA) $(LDFLAGS_LA) -T $U/user.ld -o $@ $^
+	$(OBJDUMP_LA) -S $@ > $*-la.asm
+	$(OBJDUMP_LA) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-la.sym
 
-$U/usys.o : $U/usys.S
-	$(CC) $(CFLAGS) -c -o $U/usys.o $U/usys.S
+$U/usys-rv.S : $U/usys-rv.pl
+	perl $U/usys-rv.pl > $U/usys-rv.S
 
-$U/_forktest: $U/forktest.o $(ULIB)
+$U/usys-rv.o : $U/usys-rv.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/usys-rv.o $U/usys-rv.S
+
+$U/usys-la.S : $U/usys-la.pl
+	perl $U/usys-la.pl > $U/usys-la.S
+
+$U/usys-la.o : $U/usys-la.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/usys-la.o $U/usys-la.S
+
+$U/_forktest-rv: $U/forktest-rv.o $(ULIB_RV)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
-	$(LD) $(LDFLAGS) -N -e main -Ttext 0 -o $U/_forktest $U/forktest.o $U/ulib.o $U/usys.o
-	$(OBJDUMP) -S $U/_forktest > $U/forktest.asm
+	$(LD_RV) $(LDFLAGS_RV) -N -e main -Ttext 0 -o $U/_forktest-rv $U/forktest-rv.o $U/ulib-rv.o $U/usys-rv.o
+	$(OBJDUMP_RV) -S $U/_forktest-rv > $U/forktest-rv.asm
+
+$U/_forktest-la: $U/forktest-la.o $(ULIB_LA)
+	# forktest has less library code linked in - needs to be small
+	# in order to be able to max out the proc table.
+	$(LD_LA) $(LDFLAGS_LA) -N -e main -Ttext 0 -o $U/_forktest-la $U/forktest-la.o $U/ulib-la.o $U/usys-la.o
+	$(OBJDUMP_LA) -S $U/_forktest-la > $U/forktest-la.asm
 
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
 # details:
 # http://www.gnu.org/software/make/manual/html_node/Chained-Rules.html
-.PRECIOUS: %.o
+.PRECIOUS: %-rv.o %-la.o
 
 # List of user programs to be included in the filesystem image
-UPROGS=\
-	$U/_cat\
-	$U/_echo\
-	$U/_forktest\
-	$U/_grep\
-	$U/_init\
-	$U/_kill\
-	$U/_mkdir\
-	$U/_rm\
-	$U/_sh\
-	$U/_wc\
-	$U/_ls\
-	$U/_zombie\
+UPROGS_RV=\
+	$U/_cat-rv\
+	$U/_echo-rv\
+	$U/_forktest-rv\
+	$U/_grep-rv\
+	$U/_init-rv\
+	$U/_kill-rv\
+	$U/_mkdir-rv\
+	$U/_rm-rv\
+	$U/_sh-rv\
+	$U/_wc-rv\
+	$U/_ls-rv\
+	$U/_zombie-rv\
+
+UPROGS_LA=\
+	$U/_cat-la\
+	$U/_echo-la\
+	$U/_forktest-la\
+	$U/_grep-la\
+	$U/_init-la\
+	$U/_kill-la\
+	$U/_mkdir-la\
+	$U/_rm-la\
+	$U/_sh-la\
+	$U/_wc-la\
+	$U/_ls-la\
+	$U/_zombie-la\
 
 #
 # === MODIFIED SECTION: Building the ext4 Filesystem Image ===
@@ -163,7 +254,7 @@ MNT_DIR := fs_mnt
 # Define image size in Megabytes (feel free to adjust)
 IMG_SIZE_MB := 256
 
-fs.img: $(UPROGS) README
+fs.img: $(UPROGS_RV) README
 	@echo "--- Creating filesystem image (fs.img) ---"
 	# Clean up any previous mounts or directories to be safe
 	@-umount $(MNT_DIR) 2>/dev/null || true
@@ -181,8 +272,8 @@ fs.img: $(UPROGS) README
 	# 4. Copy README and all user programs into the image's root
 	@echo "Copying user programs..."
 	@cp README $(MNT_DIR)/
-	@for prog in $(UPROGS); do \
-		cp $$prog $(MNT_DIR)/`basename $$prog | sed 's/^_//'`; \
+	@for prog in $(UPROGS_RV); do \
+		cp $$prog $(MNT_DIR)/`basename $$prog | sed 's/^_//' | sed 's/-rv$$//'`; \
 	done
 	# 5. Unmount the image
 	@echo "Unmounting the image..."
@@ -193,48 +284,95 @@ fs.img: $(UPROGS) README
 
 -include kernel/*.d user/*.d
 
-all: $K/kernel
-	cp $K/kernel kernel-rv
+# RISC-V object file compilation rules
+%-rv.o: %.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+%-rv.o: %.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+boot/main-rv.o: boot/main.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+boot/start-rv.o: boot/rv/start.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+boot/rv/entry.o: boot/rv/entry.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+# LoongArch object file compilation rules  
+%-la.o: %.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
+%-la.o: %.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
+boot/main-la.o: boot/main.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
+boot/la/entry.o: boot/la/entry.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
+boot/rv/initcode.o: boot/rv/initcode.S $U/initcode-rv
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $<
+
+boot/la/initcode.o: boot/la/initcode.S $U/initcode-la
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
+all: kernel-rv kernel-la
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*/*.o */*/*/*.o */*.d */*/*.d */*/*/*.d */*.asm */*.sym \
-	$U/initcode $U/initcode.out $K/kernel fs.img kernel-rv \
-	mkfs/mkfs .gdbinit \
-        $U/usys.S \
-	$(UPROGS)
+	*/*-rv.o */*-la.o */*/*-rv.o */*/*-la.o */*/*/*-rv.o */*/*/*-la.o \
+	$U/initcode-rv $U/initcode-la $U/initcode-rv.out $U/initcode-la.out \
+	kernel-rv kernel-la kernel-rv.asm kernel-la.asm kernel-rv.sym kernel-la.sym \
+	fs.img mkfs/mkfs .gdbinit \
+        $U/usys-rv.S $U/usys-la.S \
+	$(UPROGS_RV) $(UPROGS_LA)
 
 # try to generate a unique GDB port
 GDBPORT = $(shell expr `id -u` % 5000 + 25000)
 # QEMU's gdb stub command line changed in 0.11
-QEMUGDB = $(shell if $(QEMU) -help | grep -q '^-gdb'; \
+QEMUGDB_RV = $(shell if $(QEMU_RV) -help | grep -q '^-gdb'; \
 	then echo "-gdb tcp::$(GDBPORT)"; \
 	else echo "-s -p $(GDBPORT)"; fi)
+QEMUGDB_LA = $(shell if $(QEMU_LA) -help | grep -q '^-gdb'; \
+	then echo "-gdb tcp::$(GDBPORT)"; \
+	else echo "-s -p $(GDBPORT)"; fi)
+
 ifndef CPUS
 CPUS := 1
 endif
 
-# IMPORTANT: The `-drive` option for QEMU must now point to the ext4 image.
-# The original Makefile had `my_test_ext4.img`, I'm changing it to `fs.img`.
-QEMUOPTS = -machine virt -bios default -kernel $K/kernel -m 1G -smp $(CPUS) -nographic
-#QEMUOPTS += -global virtio-mmio.force-legacy=false
-QEMUOPTS += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
-QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
-QEMUOPTS += -rtc base=utc
+# RISC-V QEMU options
+QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
+QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+QEMUOPTS_RV += -rtc base=utc
 
-%.o: %.c
-	$(CC) $(CFLAGS) -c -o $@ $<
-%.o: %.S
-	$(CC) $(CFLAGS) -c -o $@ $<
+# LoongArch QEMU options
+QEMUOPTS_LA = -kernel kernel-la -m 1G -nographic -smp 1
+QEMUOPTS_LA += -drive file=sdcard-la.img,if=none,format=raw,id=x0
+QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
+QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
+QEMUOPTS_LA += -rtc base=utc
 
-qemu: $K/kernel sdcard-rv.img
-	$(QEMU) $(QEMUOPTS)
+qemu: kernel-rv sdcard-rv.img
+	$(QEMU_RV) $(QEMUOPTS_RV)
+
+qemu-la: kernel-la sdcard-la.img
+	$(QEMU_LA) $(QEMUOPTS_LA)
 
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@
 
-qemu-gdb: $K/kernel .gdbinit fs.img
+qemu-gdb: kernel-rv .gdbinit fs.img
 	@echo "*** Now run 'gdb' in another window." 1>&2
-	$(QEMU) $(QEMUOPTS) -S $(QEMUGDB)
+	$(QEMU_RV) $(QEMUOPTS_RV) -S $(QEMUGDB_RV)
 
-.PHONY: all qemu qemu-gdb clean tags
+qemu-gdb-la: kernel-la .gdbinit fs.img
+	@echo "*** Now run 'gdb' in another window." 1>&2
+	$(QEMU_LA) $(QEMUOPTS_LA) -S $(QEMUGDB_LA)
+
+.PHONY: all qemu qemu-la qemu-gdb qemu-gdb-la clean tags

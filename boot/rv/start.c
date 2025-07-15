@@ -1,7 +1,7 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include "lib/sbi.h"
 

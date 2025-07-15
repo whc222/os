@@ -2,9 +2,12 @@
 #include "types.h"
 #include "memlayout.h"
 #include "elf.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
+#ifdef LOONGARCH
+#include <dev/pci/pci.h>
+#endif
 
 
 /*
@@ -16,6 +19,17 @@ extern char etext[];  // kernel.ld sets this to end of kernel code.
 
 extern char trampoline[]; // trampoline.S
 
+#ifdef LOONGARCH
+void
+tlbinit(void)
+{
+  asm volatile("invtlb  0x0,$zero,$zero");
+  w_csr_stlbps(0xcU);
+  w_csr_asid(0x0U);
+  w_csr_tlbrehi(0xcU);
+}
+#endif
+
 // Make a direct-map page table for the kernel.
 pagetable_t
 kvmmake(void)
@@ -25,6 +39,7 @@ kvmmake(void)
   kpgtbl = (pagetable_t) kalloc();
   memset(kpgtbl, 0, PGSIZE);
 
+#ifdef RISCV
   // uart registers
   kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
 
@@ -47,6 +62,13 @@ kvmmake(void)
   // allocate and map a kernel stack for each process.
   proc_mapstacks(kpgtbl);
   
+#elif defined(LOONGARCH)
+  // kvmmap(kpgtbl, DMWIN1_MASK | (0xfe00000000), DMWIN1_MASK | (0xfe00000000), PGSIZE, PTE_MAT |PTE_W |PTE_P);
+  kvmmap(kpgtbl, ((uint64)etext) & (~(DMWIN_MASK)), (uint64)etext, PHYSTOP-(uint64)etext, PTE_R | PTE_W);
+  proc_mapstacks(kpgtbl);
+
+#endif
+
   return kpgtbl;
 }
 
@@ -62,6 +84,7 @@ kvminit(void)
 void
 kvminithart()
 {
+#ifdef RISCV
   // wait for any previous writes to the page table memory to finish.
   sfence_vma();
 
@@ -69,6 +92,16 @@ kvminithart()
 
   // flush stale entries from the TLB.
   sfence_vma();
+#endif
+#ifdef LOONGARCH
+    w_csr_pgdl((uint64)kernel_pagetable);
+    // flush the tlb(tlbinit)
+    tlbinit();
+  
+    w_csr_pwcl((PTEWIDTH << 30)|(DIR2WIDTH << 25)|(DIR2BASE << 20)|(DIR1WIDTH << 15)|(DIR1BASE << 10)|(PTWIDTH << 5)|(PTBASE << 0));
+    w_csr_pwch((DIR4WIDTH << 18)|(DIR3WIDTH << 6)|(DIR3BASE << 0) |(PWCH_HPTW_EN << 24));
+  
+#endif
 }
 
 // Return the address of the PTE in page table pagetable
@@ -86,6 +119,7 @@ kvminithart()
 pte_t *
 walk(pagetable_t pagetable, uint64 va, int alloc)
 {
+#ifdef RISCV
   if(va >= MAXVA)
     panic("walk");
 
@@ -100,8 +134,94 @@ walk(pagetable_t pagetable, uint64 va, int alloc)
       *pte = PA2PTE(pagetable) | PTE_V;
     }
   }
+#elif defined(LOONGARCH)
+  if(va >= MAXVA)
+    panic("walk");
+
+  for(int level = 3; level > 0; level--) {
+    pte_t *pte = &pagetable[PX(level, va)];
+    if(*pte & PTE_V) {
+      pagetable = (pagetable_t)(PTE2PA(*pte) | DMWIN_MASK);
+    } else {
+      if(!alloc || (pagetable = (pde_t*)kalloc()) == 0) {
+        return 0;
+      }
+
+      memset(pagetable, 0, PGSIZE);
+      *pte = PA2PTE(pagetable) | PTE_V;
+    }
+  }
+#endif
   return &pagetable[PX(0, va)];
 }
+
+pte_t *
+walk_device(pagetable_t pagetable, uint64 va, int alloc) {
+#ifdef LOONGARCH
+  for(int level = 3; level > 0; level--) {
+    pte_t *pte = &pagetable[PX(level, va)];
+    if(*pte & PTE_V) {
+      pagetable = (pagetable_t)(PTE2PA(*pte) | DMWIN1_MASK);
+    } else {
+      if(!alloc || (pagetable = (pde_t*)kalloc()) == 0) {
+        return 0;
+      }
+
+      memset(pagetable, 0, PGSIZE);
+      *pte = PA2PTE(pagetable) | PTE_V | DMWIN1_MASK;
+    }
+  }
+  return &pagetable[PX(0, va)];
+#else
+  // For RISC-V, return NULL as this function is not implemented
+  return 0;
+#endif
+}
+
+int
+mappages_device(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 perm)
+{
+  uint64 a, last;
+  pte_t *pte;
+
+  if(size == 0)
+    panic("mappages: size");
+
+  a = PGROUNDDOWN(va);
+  last = PGROUNDDOWN(va + size - 1);
+  for(;;){
+    if((pte = walk_device(pagetable, a, 1)) == 0)
+      return -1;
+    if(*pte & PTE_V)
+      panic("mappages: remap");
+    *pte = PA2PTE(pa) | perm | PTE_V;
+    if(a == last)
+      break;
+    a += PGSIZE;
+    pa += PGSIZE;
+  }
+  return 0;
+}
+
+void pci_map(int bus, int dev, int func, void *pages) {
+  #ifdef LOONGARCH
+  
+    uint64 va = PCIE0_ECAM_V + ((bus << 16) | (dev << 11) | (func << 8));
+    uint64 pa = PCIE0_ECAM + ((bus << 16) | (dev << 11) | (func << 8));
+    mappages_device(kernel_pagetable, va, PGSIZE, pa, PTE_MAT | PTE_W | PTE_P | PTE_D);
+    static int first = 0;
+    if (!first) {
+      va = PCIE0_MMIO_V;
+      pa = PCIE0_MMIO;
+      mappages(kernel_pagetable, va, 16 * PGSIZE, pa, PTE_MAT | PTE_W | PTE_P | PTE_D);
+      first = 1;
+    }
+  
+  
+    // mappages(kernel_pagetable, ((uint64)pages) & (~(DMWIN_MASK)), 2 * PGSIZE, pages, PTE_W | PTE_P | PTE_D | PTE_MAT);
+  
+  #endif
+  }
 
 // Look up a virtual address, return the physical address,
 // or 0 if not mapped.
@@ -122,7 +242,11 @@ walkaddr(pagetable_t pagetable, uint64 va)
     return 0;
   if((*pte & PTE_U) == 0)
     return 0;
+#ifdef RISCV
   pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+  pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
   return pa;
 }
 
@@ -185,7 +309,11 @@ uvmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
     if(PTE_FLAGS(*pte) == PTE_V)
       panic("uvmunmap: not a leaf");
     if(do_free){
+#ifdef RISCV
       uint64 pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+      uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
       kfree((void*)pa);
     }
     *pte = 0;
@@ -211,6 +339,7 @@ uvmcreate()
 void
 uvmfirst(pagetable_t pagetable, uchar *src, uint sz)
 {
+#ifdef RISCV
   char *mem;
 
   printf("sz: %d\n", sz);
@@ -234,6 +363,30 @@ uvmfirst(pagetable_t pagetable, uchar *src, uint sz)
   if (sz > 2 * PGSIZE) {
     memmove(mem, (uchar*)((uint64)src + 2 * PGSIZE), MIN(sz - 2 * PGSIZE, PGSIZE));
   }
+#elif defined(LOONGARCH)
+  char *mem;
+  printf("sz: %d\n", sz);
+  // if(sz >= PGSIZE)
+  //   panic("uvmfirst: more than a page");
+  mem = kalloc();
+  memset(mem, 0, PGSIZE);
+  mappages(pagetable, 0, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+  memmove(mem, src, MIN(sz, PGSIZE));
+
+  mem = kalloc();
+  memset(mem, 0, PGSIZE);
+  mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+  if (sz > PGSIZE) {
+    memmove(mem, (uchar*)((uint64)src + PGSIZE), MIN(sz - PGSIZE, PGSIZE));
+  }
+
+  mem = kalloc();
+  memset(mem, 0, PGSIZE);
+  mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+  if (sz > 2 * PGSIZE) {
+    memmove(mem, (uchar*)((uint64)src + 2 * PGSIZE), MIN(sz - 2 * PGSIZE, PGSIZE));
+  }
+#endif
 }
 
 
@@ -242,6 +395,7 @@ uvmfirst(pagetable_t pagetable, uchar *src, uint sz)
 uint64
 uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
 {
+#ifdef RISCV
   char *mem;
   uint64 a;
 
@@ -262,6 +416,29 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
       return 0;
     }
   }
+#elif defined(LOONGARCH)
+  char *mem;
+  uint64 a;
+
+  if(newsz < oldsz)
+    return oldsz;
+
+  oldsz = PGROUNDUP(oldsz);
+  for(a = oldsz; a < newsz; a += PGSIZE){
+    mem = kalloc();
+    if(mem == 0){
+      uvmdealloc(pagetable, a, oldsz);
+      return 0;
+    }
+    memset(mem, 0, PGSIZE);
+
+    if(mappages(pagetable, a, PGSIZE, (uint64)mem,  xperm) != 0){
+      kfree(mem);
+      uvmdealloc(pagetable, a, oldsz);
+      return 0;
+    }
+  }
+#endif
   return newsz;
 }
 
@@ -293,7 +470,11 @@ freewalk(pagetable_t pagetable)
     pte_t pte = pagetable[i];
     if((pte & PTE_V) && (pte & (PTE_R|PTE_W|PTE_X)) == 0){
       // this PTE points to a lower-level page table.
+#ifdef RISCV
       uint64 child = PTE2PA(pte);
+#elif defined(LOONGARCH)
+      uint64 child = (PTE2PA(pte) | DMWIN_MASK);
+#endif
       freewalk((pagetable_t)child);
       pagetable[i] = 0;
     } else if(pte & PTE_V){

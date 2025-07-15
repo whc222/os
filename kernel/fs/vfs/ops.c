@@ -5,7 +5,7 @@
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
 #include "types.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
 

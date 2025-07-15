@@ -1,8 +1,10 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
+
+#ifdef RISCV
 
 //
 // the riscv Platform Level Interrupt Controller (PLIC).
@@ -45,3 +47,5 @@ plic_complete(int irq)
   int hart = cpuid();
   *(uint32*)PLIC_SCLAIM(hart) = irq;
 }
+
+#endif // RISCV

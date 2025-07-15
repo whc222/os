@@ -1,7 +1,7 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "riscv.h"
+#include "platform.h"
 #include "lock/lock.h"
 #include "proc/proc.h"
 
@@ -23,6 +23,7 @@ extern void forkret(void);
 static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
+extern char sig_trampoline[];
 
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
@@ -37,7 +38,7 @@ void
 proc_mapstacks(pagetable_t kpgtbl)
 {
   struct proc *p;
-  
+#ifdef RISCV
   for(p = proc; p < &proc[NPROC]; p++) {
     char *pa = kalloc();
     if(pa == 0)
@@ -45,6 +46,19 @@ proc_mapstacks(pagetable_t kpgtbl)
     uint64 va = KSTACK((int) (p - proc));
     kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
   }
+#elif defined(LOONGARCH)
+
+  for(p = proc; p < &proc[NPROC]; p++) {
+    char *pa = kalloc();
+    if(pa == 0)
+      panic("kalloc");
+
+    uint64 va = KSTACK((int) (p - proc));
+    if(mappages(kpgtbl, va, PGSIZE, (uint64)pa,  PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D | PTE_PLV) != 0)
+      panic("kvmmap");
+
+  }
+#endif
 }
 
 // initialize the proc table.
@@ -210,7 +224,7 @@ proc_pagetable(struct proc *p)
   pagetable = uvmcreate();
   if(pagetable == 0)
     return 0;
-
+#ifdef RISCV
   // map the trampoline code (for system call return)
   // at the highest user virtual address.
   // only the supervisor uses it, on the way
@@ -221,15 +235,45 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
+  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
+            (uint64)sig_trampoline, PTE_R | PTE_X | PTE_U) < 0) {
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+            }
+
   // map the trapframe page just below the trampoline page, for
   // trampoline.S.
   if(mappages(pagetable, TRAPFRAME, PGSIZE,
               (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
     uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
     uvmfree(pagetable, 0);
     return 0;
   }
+#elif defined(LOONGARCH)
+  if(mappages(pagetable, TRAPFRAME, PGSIZE,
+              (uint64)(p->trapframe), PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0){
+    uvmfree(pagetable, 0);
+    return 0;
+              }
 
+
+  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
+          (uint64)sig_trampoline, PTE_P | PTE_MAT | PTE_D) < 0) {
+    printf("Fail to map sig_trampoline\n");
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+          }
+
+
+#endif
+  static int first = 0;
+  if (!first) {
+    printf("sig_trampoline: %p %p\n",sig_trampoline, walk(pagetable, SIG_TRAMPOLINE, 0));
+    first = 1;
+  }
   return pagetable;
 }
 
@@ -238,7 +282,9 @@ proc_pagetable(struct proc *p)
 void
 proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
+#ifdef RISCV
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+#endif
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
   uvmfree(pagetable, sz);
 }
@@ -263,6 +309,7 @@ extern uchar initcode_end[];
 void
 userinit(void)
 {
+#ifdef RISCV
   struct proc *p;
 
   p = allocproc();
@@ -285,6 +332,30 @@ userinit(void)
   p->state = RUNNABLE;
 
   release(&p->lock);
+#elif defined(LOONGARCH)
+  struct proc *p;
+
+  p = allocproc();
+  initproc = p;
+
+  // allocate one user page and copy initcode's instructions
+  // and data into it.
+  uvmfirst(p->pagetable, initcode_start, initcode_end - initcode_start);
+  p->sz = 3 * PGSIZE;
+
+  // prepare for the very first "return" from kernel to user.
+  p->trapframe->era = 0; //user program counter
+  p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
+
+
+  safestrcpy(p->name, "initcode", sizeof(p->name));
+  p->cwd.fs = get_fs_by_type(EXT4);
+  strcpy(p->cwd.path, "/");
+
+  p->state = RUNNABLE;
+
+  release(&p->lock);
+#endif
 }
 
 // Grow or shrink user memory by n bytes.
@@ -297,9 +368,15 @@ growproc(int n)
 
   sz = p->sz;
   if(n > 0){
+#ifdef RISCV
     if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_W)) == 0) {
       return -1;
     }
+#elif defined(LOONGARCH)
+    if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_P|PTE_W|PTE_PLV|PTE_MAT|PTE_D)) == 0) {
+      return -1;
+    }
+#endif
   } else if(n < 0){
     sz = uvmdealloc(p->pagetable, sz, sz + n);
   }

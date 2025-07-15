@@ -6,7 +6,7 @@
 #include <fs/fcntl.h>
 #include <syscall/syscall.h>
 #include <memlayout.h>
-#include <riscv.h>
+#include <platform.h>
 
 //
 // Tests xv6 system calls.  usertests without arguments runs them all

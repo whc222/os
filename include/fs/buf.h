@@ -1,3 +1,6 @@
+#ifndef _BUF_H
+#define _BUF_H
+
 struct buf {
   int valid;   // has data been read from disk?
   int disk;    // does disk "own" buf?
@@ -11,3 +14,5 @@ struct buf {
 };
 
 struct buf*     bget(uint dev, uint sectorno);
+
+#endif // _BUF_H

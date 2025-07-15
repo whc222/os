@@ -45,6 +45,7 @@ extern struct cpu cpus[NCPU];
 // the trapframe includes callee-saved user registers like s0-s11 because the
 // return-to-user path via usertrapret() doesn't return through
 // the entire kernel call stack.
+#ifdef RISCV
 struct trapframe {
   /*   0 */ uint64 kernel_satp;   // kernel page table
   /*   8 */ uint64 kernel_sp;     // top of process's kernel stack
@@ -83,6 +84,46 @@ struct trapframe {
   /* 272 */ uint64 t5;
   /* 280 */ uint64 t6;
 };
+#elif defined(LOONGARCH)
+struct trapframe {
+  /*   0 */ uint64 ra;
+  /*   8 */ uint64 tp;
+  /*  16 */ uint64 sp;
+  /*  24 */ uint64 a0;
+  /*  32 */ uint64 a1;
+  /*  40 */ uint64 a2;
+  /*  48 */ uint64 a3;
+  /*  56 */ uint64 a4;
+  /*  64 */ uint64 a5;
+  /*  72 */ uint64 a6;
+  /*  80 */ uint64 a7;
+  /*  88 */ uint64 t0;
+  /*  96 */ uint64 t1;
+  /* 104 */ uint64 t2;
+  /* 112 */ uint64 t3;
+  /* 120 */ uint64 t4;
+  /* 128 */ uint64 t5;
+  /* 136 */ uint64 t6;
+  /* 144 */ uint64 t7;
+  /* 152 */ uint64 t8;
+  /* 160 */ uint64 r21;
+  /* 168 */ uint64 fp;
+  /* 176 */ uint64 s0;
+  /* 184 */ uint64 s1;
+  /* 192 */ uint64 s2;
+  /* 200 */ uint64 s3;
+  /* 208 */ uint64 s4;
+  /* 216 */ uint64 s5;
+  /* 224 */ uint64 s6;
+  /* 232 */ uint64 s7;
+  /* 240 */ uint64 s8;
+  /* 248 */ uint64 kernel_sp;     // top of process's kernel stack
+  /* 256 */ uint64 kernel_trap;   // usertrap()
+  /* 264 */ uint64 era;           // saved user program counter
+  /* 272 */ uint64 kernel_hartid; // saved kernel tp
+  /* 280 */ uint64 kernel_pgdl;   // saved kernel pagetable
+};
+#endif
 
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
@@ -96,6 +137,8 @@ struct vma {
   uint64 offset;    // offset in file
   int valid;        // 1 if this VMA is valid, 0 if free
 };
+
+#include "proc/signal.h"
 
 // Per-process state
 struct proc {
@@ -121,4 +164,9 @@ struct proc {
   struct file_vnode cwd;           // Current directory 因为暂时用file结构来代表目录，所以这里这样实现
   char name[16];               // Process name (debugging)
   struct vma vmas[NVMA];       // Virtual Memory Areas for mmap
+
+  sigset_t block;
+  int signal;
+  struct sighand *sig;
+  struct signal_frame *sig_frame;
 };

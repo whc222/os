@@ -17,7 +17,7 @@
 #include "types.h"
 #include "param.h"
 #include <lock/lock.h>
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
 #include <fs/buf.h>

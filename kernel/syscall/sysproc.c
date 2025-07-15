@@ -1,5 +1,5 @@
 #include "types.h"
-#include "riscv.h"
+#include "platform.h"
 #include "defs.h"
 #include "param.h"
 #include "memlayout.h"
@@ -207,6 +207,7 @@ sys_gettimeofday(void)
 uint64
 sys_shutdown(void)
 {
+#ifdef RISCV
     printf("Shutdown system call invoked, shutting down xv6...\n");
     
     // Use OpenSBI system reset functionality
@@ -217,7 +218,10 @@ sys_shutdown(void)
     while(1) {
         asm volatile("wfi");
     }
-    
+#endif
+#ifdef LOONGARCH
+  *(volatile uint8 *)(0x8000000000000000 | 0x100E001C) = 0x34;
+#endif
     return 0;
 }
 

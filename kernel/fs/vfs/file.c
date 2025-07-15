@@ -1,5 +1,5 @@
 #include "types.h"
-#include "riscv.h"
+#include "platform.h"
 #include "param.h"
 #include "defs.h"
 #include "lock/lock.h"
@@ -185,6 +185,17 @@ filewrite(struct file *f, uint64 addr, int n)
     return ret;
 }
 
+int filereadat(struct file *f, uint64 addr, int n, uint64 offset) {
+    int r = 0;
+
+    if(get_fops()->readable(f) == 0)
+        return -1;
+    if (f->f_type == FD_REG) {
+        r = vfs_ext_readat(f, 0, addr, n, offset);
+    }
+    return r;
+}
+
 char filereadable(struct file *f) {
     char readable = !(f->f_flags & O_WRONLY);
     return readable;
@@ -199,6 +210,7 @@ struct file_operations file_ops = {
     .dup = &filedup,
     .close = &fileclose,
     .read = &fileread,
+    .readat = &filereadat,
     .write = &filewrite,
     .fstat = &filestat,
     .writable = &filewriteable,

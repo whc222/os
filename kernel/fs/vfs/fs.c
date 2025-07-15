@@ -3,7 +3,7 @@
 #include <defs.h>
 
 #include "types.h"
-#include "riscv.h"
+#include "platform.h"
 #include "param.h"
 #include "fs/vfs_ext4_ext.h"
 #include "defs.h"

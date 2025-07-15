@@ -54,7 +54,7 @@ extern "C" {
 #include <stdint.h>
 
 #include <types.h>
-#include <riscv.h>
+#include <platform.h>
 #include <defs.h>
 
 /*

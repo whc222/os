@@ -184,6 +184,7 @@ int             copyout(pagetable_t, uint64, char *, uint64);
 int             copyin(pagetable_t, char *, uint64, uint64);
 int             copyinstr(pagetable_t, char *, uint64, uint64);
 uint64          kwalkaddr(uint64 va);
+void pci_map(int bus, int dev, int func, void *pages);
 
 // plic.c
 void            plicinit(void);
@@ -236,5 +237,12 @@ int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *c
 #define WNOHANG      1  // 不等待，立即返回
 
 uint64 getppid();
+
+// LoongArch specific functions
+#ifdef LOONGARCH
+void            virtio_probe(void);
+void            apic_init(void);
+void            extioi_init(void);
+#endif
 
 #endif
