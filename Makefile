@@ -98,6 +98,7 @@ endif
 # Additional flags for toolchains
 CFLAGS_RV += -static -nostartfiles -fno-pic
 CFLAGS_LA += -static -nostartfiles -fno-pic
+CFLAGS_LA += -Wno-shift-overflow
 
 LDFLAGS = -z max-page-size=4096
 LDFLAGS_RV = $(LDFLAGS) -static -nostdlib

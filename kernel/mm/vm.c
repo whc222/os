@@ -303,9 +303,9 @@ uvmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
 
   for(a = va; a < va + npages*PGSIZE; a += PGSIZE){
     if((pte = walk(pagetable, a, 0)) == 0)
-      panic("uvmunmap: walk");
+      continue;
     if((*pte & PTE_V) == 0)
-      panic("uvmunmap: not mapped");
+      continue;
     if(PTE_FLAGS(*pte) == PTE_V)
       panic("uvmunmap: not a leaf");
     if(do_free){
@@ -468,21 +468,24 @@ freewalk(pagetable_t pagetable)
   // there are 2^9 = 512 PTEs in a page table.
   for(int i = 0; i < 512; i++){
     pte_t pte = pagetable[i];
-    if((pte & PTE_V) && (pte & (PTE_R|PTE_W|PTE_X)) == 0){
+    if((pte & PTE_V) && (PTE_FLAGS(pte) == PTE_V)){
       // this PTE points to a lower-level page table.
 #ifdef RISCV
       uint64 child = PTE2PA(pte);
 #elif defined(LOONGARCH)
       uint64 child = (PTE2PA(pte) | DMWIN_MASK);
 #endif
+
       freewalk((pagetable_t)child);
       pagetable[i] = 0;
     } else if(pte & PTE_V){
       panic("freewalk: leaf");
     }
   }
+
   kfree((void*)pagetable);
 }
+
 
 // Free user memory pages,
 // then free page-table pages.
@@ -513,7 +516,11 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
       panic("uvmcopy: pte should exist");
     if((*pte & PTE_V) == 0)
       panic("uvmcopy: page not present");
+#ifdef RISCV
     pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+    pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
     flags = PTE_FLAGS(*pte);
     if((mem = kalloc()) == 0)
       goto err;

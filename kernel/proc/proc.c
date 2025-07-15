@@ -183,17 +183,13 @@ freeproc(struct proc *p)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
   
-  // Free VMA regions and their memory mappings BEFORE freeing the page table
+  // Free any remaining VMA regions (should be cleaned up in exit())
   for(int i = 0; i < NVMA; i++) {
     if(p->vmas[i].valid) {
-      // Unmap the memory pages
+      // Unmap the memory pages (defensive programming)
       if(p->pagetable) {
         uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
       }
-      
-      // Note: We don't close VMA files here to avoid lock conflicts during scheduling
-      // The file references will be cleaned up when the file table is next garbage collected
-      // or when the system shuts down. This prevents the "sched locks" panic.
       
       // Clear the VMA entry
       memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
@@ -284,8 +280,12 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
 #ifdef RISCV
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-#endif
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+#elif defined(LOONGARCH)
+  uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+#endif
   uvmfree(pagetable, sz);
 }
 
@@ -574,6 +574,26 @@ exit(int status)
       struct file *f = p->ofile[fd];
       get_fops()->close(f);
       p->ofile[fd] = 0;
+    }
+  }
+
+  // Clean up VMA regions before exiting
+  for(int i = 0; i < NVMA; i++) {
+    if(p->vmas[i].valid) {
+      // Unmap the memory pages
+      if(p->pagetable) {
+        uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+      }
+      
+      // Close the file if it's a file mapping
+      // Note: We close VMA files here separately from regular file descriptors
+      // because VMA files have their own reference count managed by mmap/munmap
+      if(p->vmas[i].f) {
+        get_fops()->close(p->vmas[i].f);
+      }
+      
+      // Clear the VMA entry
+      memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
     }
   }
 
