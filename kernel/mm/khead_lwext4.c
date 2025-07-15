@@ -14,14 +14,14 @@
 
 struct bucket_params {
     uint block_size_param;
-    float proportion_param; 
+    uint proportion_percent; // 使用百分比整数，例如15表示15%
 };
 
 static const struct bucket_params bucket_configs[NUM_BUCKETS] = {
-    {64,   0.15f}, 
-    {256,  0.35f}, 
-    {1024, 0.30f}, 
-    {4096, 0.20f}  
+    {64,   15}, // 15%
+    {256,  35}, // 35%
+    {1024, 30}, // 30%
+    {4096, 20}  // 20%
 };
 
 static const char *bucket_debug_names[NUM_BUCKETS] = {
@@ -92,7 +92,8 @@ kheap_lwext4_init(void)
     if (i == NUM_BUCKETS - 1) {
         allocated_space_for_bucket = heap_physical_end - current_alloc_ptr;
     } else {
-        allocated_space_for_bucket = (uint)(LWEXT4_HEAP_TOTAL_SIZE * bucket_configs[i].proportion_param);
+        // 使用整数运算：(总大小 * 百分比) / 100
+        allocated_space_for_bucket = (LWEXT4_HEAP_TOTAL_SIZE * bucket_configs[i].proportion_percent) / 100;
     }
 
     if (current_alloc_ptr + allocated_space_for_bucket > heap_physical_end) {
