@@ -55,8 +55,6 @@
 // in both user and kernel space.
 #define TRAMPOLINE (MAXVA - PGSIZE)
 
-#define SIG_TRAMPOLINE   (TRAMPOLINE - PGSIZE)
-
 // map kernel stacks beneath the trampoline,
 // each surrounded by invalid guard pages.
 #define KSTACK(p) (TRAMPOLINE - ((p)+1)* 2*PGSIZE)
@@ -70,7 +68,8 @@
 //   ...
 //   TRAPFRAME (p->trapframe, used by the trampoline)
 //   TRAMPOLINE (the same page as in the kernel)
-#define TRAPFRAME (SIG_TRAMPOLINE - PGSIZE)
+#define TRAPFRAME (TRAMPOLINE - PGSIZE)
+
 
 #elif defined(LOONGARCH)
 // Physical memory layout
@@ -116,14 +115,21 @@
 #define USTACK_GURAD_PAGE (USTACK - PGSIZE)
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 
+// map kernel stacks beneath the trampframe,
+// each surrounded by invalid guard pages.
+#define KSTACK(p) (TRAPFRAME - ((p)+1)* 2*PGSIZE)
+
+// User memory layout.
+// Address zero first:
+//   text
+//   original data and bss
+//   fixed-size stack
+//   expandable heap
+//   ...
+//   invalid guard page
+//   KSRACK (used for kernel thread)
+//   TRAPFRAME (p->trapframe, used by the uservec)
 #define TRAPFRAME (MAXVA - PGSIZE)
-#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
-
-#define VKSTACK                 SIG_TRAMPOLINE -PGSIZE// 3FFF FFFF C000
-#define KSTACKSIZE              6 * PGSIZE
-#define EXTRASIZE               2 * PGSIZE
-#define KSTACK(p)        (VKSTACK - ((((p) + 1) % (NPROC + 1)) * (KSTACKSIZE + EXTRASIZE)) + EXTRASIZE)
-
 
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
 

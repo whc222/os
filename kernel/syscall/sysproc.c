@@ -103,15 +103,18 @@ sys_sleep(void)
   uint ticks0;
 
   argint(0, &n);
+  // printf("sys_sleep acquire the tickslock\n");
   acquire(&tickslock);
   ticks0 = ticks;
   while(ticks - ticks0 < n){
-    if(killed(myproc())){
+    if(myproc()->killed){
+      // printf("sys_sleep release the tickslock\n");
       release(&tickslock);
       return -1;
     }
     sleep(&ticks, &tickslock);
   }
+  // printf("sys_sleep release the tickslock\n");
   release(&tickslock);
   return 0;
 }
@@ -132,8 +135,10 @@ sys_uptime(void)
 {
   uint xticks;
 
+  // printf("sys_uptime acquire the tickslock\n"); 
   acquire(&tickslock);
   xticks = ticks;
+  // printf("sys_uptime release the tickslock\n");
   release(&tickslock);
   return xticks;
 }
@@ -329,19 +334,21 @@ sys_nanosleep(void)
   }
   
   uint ticks0;
+  // printf("sys_nanosleep acquire the tickslock\n"); 
   acquire(&tickslock);
   ticks0 = ticks;
   
   while(ticks - ticks0 < sleep_ticks) {
     if(killed(myproc())) {
-      release(&tickslock);
+      // printf("sys_nanosleep release the tickslock\n");
+      release(&tickslock);  
       return -1;  // EINTR - Interrupted by signal
     }
     sleep(&ticks, &tickslock);
   }
   
-  release(&tickslock);
-  
+  // printf("sys_nanosleep release the tickslock\n");
+  release(&tickslock);  
   // Clear remaining time on successful completion
   if(rem_addr != 0) {
     rem.tv_sec = 0;
@@ -373,8 +380,10 @@ sys_times(void)
   
   // Get current tick count for elapsed time calculation
   uint curr_ticks;
+  // printf("sys_times acquire the tickslock\n");
   acquire(&tickslock);
   curr_ticks = ticks;
+  // printf("sys_times release the tickslock\n");  
   release(&tickslock);
   
   // For a basic implementation, we'll provide reasonable values

@@ -275,6 +275,7 @@ mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 perm)
   
   a = PGROUNDDOWN(va);
   last = PGROUNDDOWN(va + size - 1);
+  // printf("mappages: va: %lx, size: %lx, pa: %lx, perm: %lx\n", va, size, pa, perm);
   for(;;){
     if((pte = walk(pagetable, a, 1)) == 0)
       return -1;
@@ -479,10 +480,7 @@ freewalk(pagetable_t pagetable)
       freewalk((pagetable_t)child);
       pagetable[i] = 0;
     } else if(pte & PTE_V){
-      // This is a leaf page - this is expected in some cases
-      // For example, when freeing a process page table that still has
-      // mapped pages. We should clear the entry but not panic.
-      pagetable[i] = 0;
+      panic("freewalk: leaf");
     }
   }
 
@@ -497,6 +495,9 @@ uvmfree(pagetable_t pagetable, uint64 sz)
 {
   if(sz > 0)
     uvmunmap(pagetable, 0, PGROUNDUP(sz)/PGSIZE, 1);
+#ifdef LOONGARCH
+  uvmunmap(pagetable, USTACK, USTACK_PAGE, 1);
+#endif
   freewalk(pagetable);
 }
 
@@ -519,11 +520,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
       panic("uvmcopy: pte should exist");
     if((*pte & PTE_V) == 0)
       panic("uvmcopy: page not present");
-#ifdef RISCV
     pa = PTE2PA(*pte);
-#elif defined(LOONGARCH)
-    pa = PTE2PA(*pte) | DMWIN_MASK;
-#endif
     flags = PTE_FLAGS(*pte);
     if((mem = kalloc()) == 0)
       goto err;

@@ -240,20 +240,11 @@ proc_pagetable(struct proc *p)
     uvmfree(pagetable, 0);
     return 0;
   }
-
-  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
-            (uint64)sig_trampoline, PTE_R | PTE_X | PTE_U) < 0) {
-    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-            }
-
   // map the trapframe page just below the trampoline page, for
   // trampoline.S.
   if(mappages(pagetable, TRAPFRAME, PGSIZE,
               (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
     uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
     uvmfree(pagetable, 0);
     return 0;
   }
@@ -265,19 +256,9 @@ proc_pagetable(struct proc *p)
               }
 
 
-  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
-          (uint64)sig_trampoline, PTE_P | PTE_MAT | PTE_D) < 0) {
-    printf("Fail to map sig_trampoline\n");
-    uvmunmap(pagetable, TRAPFRAME, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-          }
-
-
 #endif
   static int first = 0;
   if (!first) {
-    printf("sig_trampoline: %p %p\n",sig_trampoline, walk(pagetable, SIG_TRAMPOLINE, 0));
     first = 1;
   }
   return pagetable;
@@ -291,10 +272,8 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 #ifdef RISCV
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
-  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
 #elif defined(LOONGARCH)
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
-  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
 #endif
   uvmfree(pagetable, sz);
 }
@@ -456,6 +435,7 @@ fork(void)
 
   return pid;
 }
+
 
 int
 clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid)

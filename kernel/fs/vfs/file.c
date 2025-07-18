@@ -114,6 +114,20 @@ filestat(struct file *f, uint64 addr)
     return -1;
 }
 
+int filestatx(struct file *f, uint64 addr) {
+    struct proc *p = myproc();
+    struct statx st;
+    if(f->f_type == FD_REG || f->f_type == FD_DEVICE){
+        vfs_ext_statx(f, &st);
+        // printf("fstat: dev: %d, inode: %d, mode: %d, nlink: %d, size: %d, atime: %d, mtime: %d, ctime: %d\n",
+        //   st.st_dev, st.st_ino, st.st_mode, st.st_nlink, st.st_size, st.st_atime_sec, st.st_mtime_sec, st.st_ctime_sec);
+        if(copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0)
+            return -1;
+        return 0;
+    }
+    return -1;
+}
+
 // Read from file f.
 // addr is a user virtual address.
 int
@@ -213,6 +227,7 @@ struct file_operations file_ops = {
     .readat = &filereadat,
     .write = &filewrite,
     .fstat = &filestat,
+    .statx = &filestatx,
     .writable = &filewriteable,
     .readable = &filereadable,
 };

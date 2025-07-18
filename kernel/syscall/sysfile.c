@@ -124,6 +124,16 @@ sys_fstat(void)
   return get_fops()->fstat(f, st);
 }
 
+uint64 sys_statx(void) {
+  struct file *f;
+  uint64 st; // user pointer to struct stat
+  argaddr(4, &st);
+  if(argfd(0, 0, &f) < 0)
+    return -1;
+
+  return get_fops()->statx(f, st);
+}
+
 // Create the path new as a link to the same inode as old.
 uint64
 sys_linkat(void)

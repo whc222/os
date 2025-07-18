@@ -9,7 +9,7 @@
 .globl uservec
 .align 4
 
-uservec:
+uservec:    
 	#
         # trap.c sets eentry to point here, so
         # traps from user space start here,
@@ -19,7 +19,7 @@ uservec:
         # CSR.SAVE points to where the process's p->trapframe is
         # mapped into user space, at TRAPFRAME.
         #
-
+        
 	# swap a0 and SAVE
         # so that a0 is TRAPFRAME
         csrwr  $a0, LOONGARCH_CSR_SAVE0
@@ -72,15 +72,7 @@ uservec:
         # restore kernel page table from p->trapframe->kernel_pgdl
         ld.d   $t1, $a0, 280
         csrwr  $t1, LOONGARCH_CSR_PGDL
-        # invtlb 0x0,$zero,$zero
-
-        csrrd  $t3, 0x0
-        csrrd  $t3, 0x1
-        csrrd  $t3, 0x4
-        csrrd  $t3, 0x5
-        csrrd  $t3, 0x6
-        csrrd  $t3, 0x7
-        csrrd  $t3, 0x8
+        invtlb 0x0,$zero,$zero
 
         # jump to usertrap(), which does not return
         jirl   $zero ,$t0, 0
@@ -136,8 +128,7 @@ userret:
 
 	# restore user a0, and save TRAPFRAME in SAVE0
         csrwr  $a0, LOONGARCH_CSR_SAVE0
-
+        
         # return to user mode and user pc.
         # usertrapret() set up prmd and era.
         ertn
-

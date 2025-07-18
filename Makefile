@@ -333,7 +333,7 @@ clean:
 	$(UPROGS_RV) $(UPROGS_LA)
 
 # try to generate a unique GDB port
-GDBPORT = $(shell expr `id -u` % 5000 + 25000)
+GDBPORT = $(shell expr `id -u` % 5000 + 26000)
 # QEMU's gdb stub command line changed in 0.11
 QEMUGDB_RV = $(shell if $(QEMU_RV) -help | grep -q '^-gdb'; \
 	then echo "-gdb tcp::$(GDBPORT)"; \
@@ -368,11 +368,11 @@ qemu-la: kernel-la sdcard-la.img
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@
 
-qemu-gdb: kernel-rv .gdbinit fs.img
+qemu-gdb: kernel-rv .gdbinit
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU_RV) $(QEMUOPTS_RV) -S $(QEMUGDB_RV)
 
-qemu-gdb-la: kernel-la .gdbinit fs.img
+qemu-gdb-la: kernel-la .gdbinit
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU_LA) $(QEMUOPTS_LA) -S $(QEMUGDB_LA)
 

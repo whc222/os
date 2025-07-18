@@ -17,6 +17,7 @@ struct file_operations {
 
     void (*close)(struct file *self);
     int (*fstat)(struct file *self, uint64 addr);
+    int (*statx)(struct file *self, uint64 addr);
 };
 
 extern struct file_operations file_ops;

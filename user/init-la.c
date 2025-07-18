@@ -21,6 +21,7 @@ char *basic_name[] = {"brk", "chdir", "clone", "close", "dup", "dup2", "execve",
     "umount", "uname", "unlink", "wait", "waitpid", "write", "yield", "mmap", "munmap"
 };
 
+// char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 int main() {
     int pid;

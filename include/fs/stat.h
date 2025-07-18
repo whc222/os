@@ -41,6 +41,33 @@ struct kstat {
   // unsigned __unused[2];
 };
 
+struct statx
+{
+  uint32 stx_mask;
+  uint32 stx_blksize;
+  uint64 stx_attributes;
+  uint32 stx_nlink;
+  uint32 stx_uid;
+  uint32 stx_gid;
+  uint16 stx_mode;
+  uint16 pad1;
+  uint64 stx_ino;
+  uint64 stx_size;
+  uint64 stx_blocks;
+  uint64 stx_attributes_mask;
+  struct
+  {
+    int64 tv_sec;
+    uint32 tv_nsec;
+    int pad;
+  } stx_atime, stx_btime, stx_ctime, stx_mtime;
+  uint32 stx_rdev_major;
+  uint32 stx_rdev_minor;
+  uint32 stx_dev_major;
+  uint32 stx_dev_minor;
+  uint64 spare[14];
+};
+
 typedef struct {
   int val[2];
 } __kernel_fsid_t;

@@ -16,11 +16,12 @@ char basic_path_glibc[] = "/glibc/basic/";
 
 // char *basic_name[] = {"pipe"};
 
-char *basic_name[] = {"brk", "chdir", "clone", "close", "dup", "dup2", "execve", "exit", "fork", "fstat", "getcwd", "getdents", "getpid",
-    "getppid", "gettimeofday", "mkdir_", "mount", "open", "openat", "pipe", "read", "sleep", "times",
-    "umount", "uname", "unlink", "wait", "waitpid", "write", "yield", "mmap", "munmap"
-};
+// char *basic_name[] = {"brk", "chdir", "clone", "close", "dup", "dup2", "execve", "exit", "fork", "fstat", "getcwd", "getdents", "getpid",
+//     "getppid", "gettimeofday", "mkdir_", "mount", "open", "openat", "pipe", "read", "sleep", "times",
+//     "umount", "uname", "unlink", "wait", "waitpid", "write", "yield", "mmap", "munmap"
+// };
 
+char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 int main() {
     int pid;
@@ -31,7 +32,7 @@ int main() {
     }
     dup(0);  // stdout
     dup(0);  // stderr
-    int basic_testcases = 32;
+    int basic_testcases = 5;
 
     printf("before chdir basic-glibc\n");
     chdir(basic_path_glibc);

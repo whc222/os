@@ -25,71 +25,18 @@ void userret(uint64, uint64);
 
 extern int devintr();
 
-int timeslice = 0;
-
 void
 trapinit(void)
 {
-
   initlock(&tickslock, "time");
-
   uint32 ecfg = ( 0U << CSR_ECFG_VS_SHIFT ) | HWI_VEC | TI_VEC;
   uint64 tcfg = 0x1000000UL | CSR_TCFG_EN | CSR_TCFG_PER;
-
   w_csr_ecfg(ecfg);
   w_csr_tcfg(tcfg);
-
   w_csr_eentry((uint64)kernelvec);
   w_csr_tlbrentry((uint64)handle_tlbr);
   w_csr_merrentry((uint64)handle_merr);
   intr_on();
-}
-
-int pagefault_handler(uint64 va, uint64 cause) {
-  /*
-   *TODO: 支持lazy allocation和cow
-   */
-  int i;
-  struct proc *p = myproc();
-  for (i = 0;i < NVMA; i++) {
-    if(p->vmas[i].valid && p->vmas[i].addr <= va && va <= p->vmas[i].addr + p->vmas[i].length - 1) {
-
-      break;
-    }
-  }
-
-  if (i == NVMA) {
-    //lazy allocation
-//    panic("unsupport");
-    return 0;
-  } else {
-    int pte_flags = PTE_U | PTE_D | PTE_MAT | PTE_P;
-    if(!(p->vmas[i].prot & PROT_READ)) pte_flags |= PTE_NR;
-    if(p->vmas[i].prot & PROT_WRITE) pte_flags |= PTE_W;
-    if(!(p->vmas[i].prot & PROT_EXEC)) pte_flags |= PTE_NX;
-    struct file *f = p->vmas[i].f;
-
-
-    void *pa = kalloc();
-    if (pa == NULL) {
-      return -1;
-    }
-    if (f != NULL) {
-      int offset = p->vmas[i].offset + PGROUNDDOWN(va - p->vmas[i].addr);
-      int readbytes = get_fops()->readat(f, (uint64)pa, PGSIZE, offset);
-      if (readbytes == 0) {
-        kfree(pa);
-        return -1;
-      }
-    }
-
-    if(mappages(p->pagetable, PGROUNDDOWN(va), PGSIZE, (uint64)pa, pte_flags) != 0) {
-      kfree(pa);
-      return -1;
-    }
-    return 0;
-  }
-
 }
 
 //
@@ -109,10 +56,10 @@ usertrap(void)
   w_csr_eentry((uint64)kernelvec);
 
   struct proc *p = myproc();
-
+  
   // save user program counter.
   p->trapframe->era = r_csr_era();
-
+  
   if( ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0xb){
     // system call
 
@@ -128,10 +75,6 @@ usertrap(void)
     intr_on();
 
     syscall();
-  } else if(((r_csr_estat() & CSR_ESTAT_ECODE) >> 16 == 0x1 || (r_csr_estat() & CSR_ESTAT_ECODE) >> 16 == 0x2)){
-    //缺页故障处理
-    // printf("11\n");
-    pagefault_handler(r_csr_badv(), (r_csr_estat() & CSR_ESTAT_ECODE) >> 16);
   } else if((which_dev = devintr()) != 0){
     // ok
   } else {
@@ -144,14 +87,9 @@ usertrap(void)
     exit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2) {
-    timeslice++; //让一个进程连续执行若干时间片，printf线程不安全
-    if(timeslice >= 10){
-      timeslice = 0;
-      yield();
-    }
-  }
-  handle_signal();
+  if(which_dev == 2)
+    yield();
+
   usertrapret();
 }
 
@@ -180,7 +118,7 @@ usertrapret(void)
 
   // set up the registers that uservec.S's ertn will use
   // to get to user space.
-
+  
   // set Previous Privilege mode to User Privilege3.
   uint32 x = r_csr_prmd();
   x |= PRMD_PPLV; // set PPLV to 3 for user mode
@@ -193,7 +131,7 @@ usertrapret(void)
   // tell uservec.S the user page table to switch to.
   volatile uint64 pgdl = (uint64)(p->pagetable);
 
-  // jump to uservec.S at the top of memory, which
+  // jump to uservec.S at the top of memory, which 
   // switches to the user page table, restores user registers,
   // and switches to user mode with ertn.
   userret(TRAPFRAME, pgdl);
@@ -201,14 +139,13 @@ usertrapret(void)
 
 // interrupts and exceptions from kernel code go here via kernelvec,
 // on whatever the current kernel stack is.
-void
+void 
 kerneltrap()
 {
   int which_dev = 0;
   uint64 era = r_csr_era();
   uint64 prmd = r_csr_prmd();
-
-
+  
   if((prmd & PRMD_PPLV) != 0)
     panic("kerneltrap: not from privilege0");
   if(intr_get() != 0)
@@ -221,13 +158,8 @@ kerneltrap()
   }
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2 && myproc() != 0 && myproc()->state == RUNNING) {
-    timeslice++; //让一个进程连续执行若干时间片，printf线程不安全
-    if(timeslice >= 10){
-      timeslice = 0;
-      yield();
-    }
-  }
+  if(which_dev == 2 && myproc() != 0 && myproc()->state == RUNNING)
+    yield();
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's instruction.
@@ -235,19 +167,13 @@ kerneltrap()
   w_csr_prmd(prmd);
 }
 
-void
+void 
 machine_trap()
 {
   panic("machine error");
 }
 
-void
-clockintr()
-{
-  if(holding(&tickslock)) {
-    // 如果当前已经持有锁，直接返回，跳过此次中断处理
-    return;
-  }
+void clockintr() {
   acquire(&tickslock);
   ticks++;
   wakeup(&ticks);
@@ -270,7 +196,6 @@ devintr()
 
     // irq indicates which device interrupted.
     uint64 irq = extioi_claim();
-    // printf("%d\n", irq);
     if(irq & (1UL << UART0_IRQ)){
       uartintr();
 
@@ -278,13 +203,11 @@ devintr()
     // now allowed to interrupt again.
 
       extioi_complete(1UL << UART0_IRQ);
-    } else if (irq & (1UL << PCIE_IRQ)) {
-      virtio_disk_intr();
-    }else if(irq){
+    } else if(irq){
        printf("unexpected interrupt irq=%ld\n", irq);
 
-      apic_complete(irq);
-      extioi_complete(irq);
+      apic_complete(irq); 
+      extioi_complete(irq);        
     }
 
     return 1;
@@ -292,9 +215,12 @@ devintr()
     //timer interrupt,
 
     if(cpuid() == 0){
+      if (holding(&tickslock)) {
+        release(&tickslock);
+      }
       clockintr();
     }
-
+    
     // acknowledge the timer interrupt by clearing
     // the TI bit in TICLR.
     w_csr_ticlr(r_csr_ticlr() | CSR_TICLR_CLR);
@@ -303,9 +229,4 @@ devintr()
   } else {
     return 0;
   }
-}
-
-void trapframedump(struct trapframe *tf)
-{
-
 }

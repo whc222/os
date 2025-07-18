@@ -476,6 +476,34 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     return EOK;
 }
 
+int vfs_ext_statx(struct file *f, struct statx *st) {
+    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_inode_ref ref;
+    if (file == NULL) {
+        panic("vfs_ext_fstat: cannot get ext4 file\n");
+    }
+    int r = ext4_fs_get_inode_ref(&file->mp->fs, file->inode, &ref);
+    if (r != EOK) {
+        return -r;
+    }
+
+    st->stx_dev_major = 0;
+    st->stx_ino = ref.index;
+    st->stx_mode = 0x2000;
+    st->stx_nlink = 1;
+    st->stx_uid = 0;
+    st->stx_gid = 0;
+    st->stx_rdev_major = 0;
+    st->stx_size = ref.inode->size_lo;
+    st->stx_blksize = ref.inode->size_lo / ref.inode->blocks_count_lo;
+    st->stx_blocks = (uint64) ref.inode->blocks_count_lo;
+
+    st->stx_atime.tv_sec = ext4_inode_get_access_time(ref.inode);
+    st->stx_ctime.tv_sec = ext4_inode_get_change_inode_time(ref.inode);
+    st->stx_mtime.tv_sec = ext4_inode_get_modif_time(ref.inode);
+    return EOK;
+}
+
 int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
     int index = 0;
     struct linux_dirent64 *d;

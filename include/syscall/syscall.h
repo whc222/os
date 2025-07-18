@@ -43,3 +43,4 @@
 #define SYS_getcwd              17
 #define SYS_getdents64          61
 #define SYS_shutdown            88
+#define SYS_statx               291
