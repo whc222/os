@@ -54,7 +54,7 @@ proc_mapstacks(pagetable_t kpgtbl)
       panic("kalloc");
 
     uint64 va = KSTACK((int) (p - proc));
-    if(mappages(kpgtbl, va, PGSIZE, (uint64)pa,  PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D | PTE_PLV) != 0)
+    if(mappages(kpgtbl, va, PGSIZE, (uint64)pa,  PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) != 0)
       panic("kvmmap");
 
   }
@@ -253,7 +253,7 @@ proc_pagetable(struct proc *p)
               (uint64)(p->trapframe), PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0){
     uvmfree(pagetable, 0);
     return 0;
-              }
+  }
 
 
 #endif

@@ -28,7 +28,11 @@ void
 kinit()
 {
   initlock(&kmem.lock, "kmem");
+#ifdef RISCV
   freerange(end, (void*)PHYSTOP);
+#elif defined(LOONGARCH)
+  freerange((void*)PHYSBASE, (void*)PHYSTOP);
+#endif
 }
 
 void

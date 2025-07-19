@@ -203,6 +203,8 @@ devintr()
     // now allowed to interrupt again.
 
       extioi_complete(1UL << UART0_IRQ);
+    } else if (irq & (1UL << PCIE_IRQ)) {
+      virtio_disk_intr();
     } else if(irq){
        printf("unexpected interrupt irq=%ld\n", irq);
 
@@ -215,9 +217,6 @@ devintr()
     //timer interrupt,
 
     if(cpuid() == 0){
-      if (holding(&tickslock)) {
-        release(&tickslock);
-      }
       clockintr();
     }
     

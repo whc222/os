@@ -406,7 +406,7 @@ execve(char *path, char **argv, char **envp)
 
   // ** THE FIX **
   // Clear the trapframe and set ONLY the registers required by the ABI.
-  memset(p->trapframe, 0, sizeof(*p->trapframe));
+  // memset(p->trapframe, 0, sizeof(*p->trapframe));
   p->trapframe->era = elf.entry;
   p->trapframe->sp = final_sp;
   

@@ -8,7 +8,7 @@
 #include "memlayout.h"
 
 
-#define LWEXT4_HEAP_TOTAL_SIZE (2 * 1024 * 1024)
+#define LWEXT4_HEAP_TOTAL_SIZE (2 * 1024 * 1024 + 4096)
 #define NUM_BUCKETS 4
 #define MIN_BLOCK_SIZE sizeof(struct free_block_header)
 

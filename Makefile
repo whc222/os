@@ -75,6 +75,7 @@ CFLAGS_RV += -D RISCV
 # LoongArch specific CFLAGS  
 CFLAGS_LA = $(CFLAGS_COMMON)
 CFLAGS_LA += -D LOONGARCH
+CFLAGS_LA += -Wno-unused-function
 
 # Add stack protector flags if available
 CFLAGS_RV += $(shell $(CC_RV) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)

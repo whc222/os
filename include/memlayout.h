@@ -55,6 +55,10 @@
 // in both user and kernel space.
 #define TRAMPOLINE (MAXVA - PGSIZE)
 
+#define USTACK_PAGE 32
+#define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
+#define USTACK_GURAD_PAGE (USTACK - PGSIZE)
+#define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 // map kernel stacks beneath the trampoline,
 // each surrounded by invalid guard pages.
 #define KSTACK(p) (TRAMPOLINE - ((p)+1)* 2*PGSIZE)

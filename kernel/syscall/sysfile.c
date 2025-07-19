@@ -458,8 +458,9 @@ sys_execve(void)
     envp[0] = 0;
   }
 
+  // printf("------------------- before execve ------------------- trapframe->era=%lx r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
   int ret = execve(path, argv, envp);
-
+  // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
   // Clean up allocated memory - only free non-null pointers
   for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
     kfree(argv[i]);
