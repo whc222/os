@@ -4,7 +4,6 @@
 #include "dev/pci/pci.h"
 #include "dev/pci/virtio_ring.h"
 
-
 /* Common configuration */
 #define VIRTIO_PCI_CAP_COMMON_CFG 1
 /* Notifications */
@@ -26,19 +25,19 @@
 #define off_t uint32
 
 struct virtio_pci_cap {
-    uint8 cap_vndr; /* Generic PCI field: PCI_CAP_ID_VNDR */
-    uint8 cap_next; /* Generic PCI field: next ptr. */
-    uint8 cap_len; /* Generic PCI field: capability length */
-    uint8 cfg_type; /* Identifies the structure. */
-    uint8 bar; /* Where to find it. */
-    uint8 id; /* Multiple capabilities of the same type */
+    uint8 cap_vndr;   /* Generic PCI field: PCI_CAP_ID_VNDR */
+    uint8 cap_next;   /* Generic PCI field: next ptr. */
+    uint8 cap_len;    /* Generic PCI field: capability length */
+    uint8 cfg_type;   /* Identifies the structure. */
+    uint8 bar;        /* Where to find it. */
+    uint8 id;         /* Multiple capabilities of the same type */
     uint8 padding[2]; /* Pad to full dword. */
-    le32 offset; /* Offset within bar. */
-    le32 length; /* Length of the structure, in bytes. */
+    le32 offset;      /* Offset within bar. */
+    le32 length;      /* Length of the structure, in bytes. */
 };
 
 // 仅寻址超过 4GB 时, 使用
-struct virtio_pci_cap64{
+struct virtio_pci_cap64 {
     struct virtio_pci_cap cap;
     uint32 offset_hi;
     uint32 length_hi;
@@ -52,23 +51,23 @@ struct virtio_pci_notify_cap {
 struct virtio_pci_common_cfg {
     /* About the whole device. */
     le32 device_feature_select; /* read-write */
-    le32 device_feature; /* read-only for driver */
+    le32 device_feature;        /* read-only for driver */
     le32 driver_feature_select; /* read-write */
-    le32 driver_feature; /* read-write */
-    le16 config_msix_vector; /* read-write */
-    le16 num_queues; /* read-only for driver */
-    uint8 device_status; /* read-write */
-    uint8 config_generation; /* read-only for driver */
+    le32 driver_feature;        /* read-write */
+    le16 config_msix_vector;    /* read-write */
+    le16 num_queues;            /* read-only for driver */
+    uint8 device_status;        /* read-write */
+    uint8 config_generation;    /* read-only for driver */
 
     /* About a specific virtqueue. */
-    le16 queue_select; /* read-write */
-    le16 queue_size; /* read-write */
+    le16 queue_select;      /* read-write */
+    le16 queue_size;        /* read-write */
     le16 queue_msix_vector; /* read-write */
-    le16 queue_enable; /* read-write */
-    le16 queue_notify_off; /* read-only for driver */
-    le64 queue_desc; /* read-write */
-    le64 queue_driver; /* read-write avail ring */
-    le64 queue_device; /* read-write used ring */
+    le16 queue_enable;      /* read-write */
+    le16 queue_notify_off;  /* read-only for driver */
+    le64 queue_desc;        /* read-write */
+    le64 queue_driver;      /* read-write avail ring */
+    le64 queue_device;      /* read-write used ring */
     le16 queue_notify_data; /* read-only for driver */
     le16 queue_reset;       /* read-write */
 };
@@ -79,24 +78,18 @@ struct virtio_pci_common_cfg {
 #undef off_t
 
 typedef struct virtio_pci_hw {
-    uint8      bar;
-    uint8	    use_msix;
-	//uint8      modern;
-    uint32     notify_off_multiplier;
-    void    *common_cfg;
-    void    *isr_cfg;
-    void    *device_cfg;
-    void    *notify_cfg;
+    uint8 bar;
+    uint8 use_msix;
+    // uint8      modern;
+    uint32 notify_off_multiplier;
+    void *common_cfg;
+    void *isr_cfg;
+    void *device_cfg;
+    void *notify_cfg;
     struct pci_msix msix;
 } virtio_pci_hw_t;
 
-enum virtio_msix_status {
-	VIRTIO_MSIX_NONE = 0,
-	VIRTIO_MSIX_DISABLED = 1,
-	VIRTIO_MSIX_ENABLED = 2
-};
-
-
+enum virtio_msix_status { VIRTIO_MSIX_NONE = 0, VIRTIO_MSIX_DISABLED = 1, VIRTIO_MSIX_ENABLED = 2 };
 
 int virtio_pci_read_caps(virtio_pci_hw_t *hw, uint64 pci_base, trap_handler_fn *msix_isr);
 uint64 virtio_pci_get_device_features(virtio_pci_hw_t *hw);

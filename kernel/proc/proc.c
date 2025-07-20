@@ -22,7 +22,7 @@ struct spinlock pid_lock;
 extern void forkret(void);
 static void freeproc(struct proc *p);
 
-extern char trampoline[]; // trampoline.S
+extern char trampoline[];  // trampoline.S
 extern char sig_trampoline[];
 
 // helps ensure that wakeups of wait()ing
@@ -34,248 +34,219 @@ struct spinlock wait_lock;
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
-void
-proc_mapstacks(pagetable_t kpgtbl)
-{
-  struct proc *p;
+void proc_mapstacks(pagetable_t kpgtbl) {
+    struct proc *p;
 #ifdef RISCV
-  for(p = proc; p < &proc[NPROC]; p++) {
-    char *pa = kalloc();
-    if(pa == 0)
-      panic("kalloc");
-    uint64 va = KSTACK((int) (p - proc));
-    kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
-  }
+    for (p = proc; p < &proc[NPROC]; p++) {
+        char *pa = kalloc();
+        if (pa == 0) panic("kalloc");
+        uint64 va = KSTACK((int)(p - proc));
+        kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
+    }
 #elif defined(LOONGARCH)
 
-  for(p = proc; p < &proc[NPROC]; p++) {
-    char *pa = kalloc();
-    if(pa == 0)
-      panic("kalloc");
+    for (p = proc; p < &proc[NPROC]; p++) {
+        char *pa = kalloc();
+        if (pa == 0) panic("kalloc");
 
-    uint64 va = KSTACK((int) (p - proc));
-    if(mappages(kpgtbl, va, PGSIZE, (uint64)pa,  PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) != 0)
-      panic("kvmmap");
-
-  }
+        uint64 va = KSTACK((int)(p - proc));
+        if (mappages(kpgtbl, va, PGSIZE, (uint64)pa, PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) != 0)
+            panic("kvmmap");
+    }
 #endif
 }
 
 // initialize the proc table.
-void
-procinit(void)
-{
-  struct proc *p;
-  
-  initlock(&pid_lock, "nextpid");
-  initlock(&wait_lock, "wait_lock");
-  for(p = proc; p < &proc[NPROC]; p++) {
-      initlock(&p->lock, "proc");
-      p->state = UNUSED;
-      p->kstack = KSTACK((int) (p - proc));
-  }
+void procinit(void) {
+    struct proc *p;
+
+    initlock(&pid_lock, "nextpid");
+    initlock(&wait_lock, "wait_lock");
+    for (p = proc; p < &proc[NPROC]; p++) {
+        initlock(&p->lock, "proc");
+        p->state = UNUSED;
+        p->kstack = KSTACK((int)(p - proc));
+    }
 }
 
 // Must be called with interrupts disabled,
 // to prevent race with process being moved
 // to a different CPU.
-int
-cpuid()
-{
-  int id = r_tp();
-  return id;
+int cpuid() {
+    int id = r_tp();
+    return id;
 }
 
 // Return this CPU's cpu struct.
 // Interrupts must be disabled.
-struct cpu*
-mycpu(void)
-{
-  int id = cpuid();
-  struct cpu *c = &cpus[id];
-  return c;
+struct cpu *mycpu(void) {
+    int id = cpuid();
+    struct cpu *c = &cpus[id];
+    return c;
 }
 
 // Return the current struct proc *, or zero if none.
-struct proc*
-myproc(void)
-{
-  push_off();
-  struct cpu *c = mycpu();
-  struct proc *p = c->proc;
-  pop_off();
-  return p;
+struct proc *myproc(void) {
+    push_off();
+    struct cpu *c = mycpu();
+    struct proc *p = c->proc;
+    pop_off();
+    return p;
 }
 
-int
-allocpid()
-{
-  int pid;
-  
-  acquire(&pid_lock);
-  pid = nextpid;
-  nextpid = nextpid + 1;
-  release(&pid_lock);
+int allocpid() {
+    int pid;
 
-  return pid;
+    acquire(&pid_lock);
+    pid = nextpid;
+    nextpid = nextpid + 1;
+    release(&pid_lock);
+
+    return pid;
 }
 
 // Look in the process table for an UNUSED proc.
 // If found, initialize state required to run in the kernel,
 // and return with p->lock held.
 // If there are no free procs, or a memory allocation fails, return 0.
-static struct proc*
-allocproc(void)
-{
-  struct proc *p;
+static struct proc *allocproc(void) {
+    struct proc *p;
 
-  for(p = proc; p < &proc[NPROC]; p++) {
-    acquire(&p->lock);
-    if(p->state == UNUSED) {
-      goto found;
-    } else {
-      release(&p->lock);
+    for (p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if (p->state == UNUSED) {
+            goto found;
+        } else {
+            release(&p->lock);
+        }
     }
-  }
-  return 0;
+    return 0;
 
 found:
-  p->pid = allocpid();
-  p->state = USED;
+    p->pid = allocpid();
+    p->state = USED;
 
-  // Allocate a trapframe page.
-  if((p->trapframe = (struct trapframe *)kalloc()) == 0){
-    freeproc(p);
-    release(&p->lock);
-    return 0;
-  }
+    // Allocate a trapframe page.
+    if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
+        freeproc(p);
+        release(&p->lock);
+        return 0;
+    }
 
-  // An empty user page table.
-  p->pagetable = proc_pagetable(p);
-  if(p->pagetable == 0){
-    freeproc(p);
-    release(&p->lock);
-    return 0;
-  }
+    // An empty user page table.
+    p->pagetable = proc_pagetable(p);
+    if (p->pagetable == 0) {
+        freeproc(p);
+        release(&p->lock);
+        return 0;
+    }
 
-  // Set up new context to start executing at forkret,
-  // which returns to user space.
-  memset(&p->context, 0, sizeof(p->context));
-  p->context.ra = (uint64)forkret;
-  p->context.sp = p->kstack + PGSIZE;
+    // Set up new context to start executing at forkret,
+    // which returns to user space.
+    memset(&p->context, 0, sizeof(p->context));
+    p->context.ra = (uint64)forkret;
+    p->context.sp = p->kstack + PGSIZE;
 
-  // Initialize VMA array
-  for(int i = 0; i < NVMA; i++) {
-    p->vmas[i].valid = 0;
-  }
+    // Initialize VMA array
+    for (int i = 0; i < NVMA; i++) {
+        p->vmas[i].valid = 0;
+    }
 
-  return p;
+    return p;
 }
 
 // free a proc structure and the data hanging from it,
 // including user pages.
 // p->lock must be held.
-static void
-freeproc(struct proc *p)
-{
-  
-  if(p->trapframe)
-    kfree((void*)p->trapframe);
-  p->trapframe = 0;
-  
-  // Free any remaining VMA regions (should be cleaned up in exit())
-  for(int i = 0; i < NVMA; i++) {
-    if(p->vmas[i].valid) {
-      // Unmap the memory pages (defensive programming)
-      if(p->pagetable) {
-        uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
-      }
-      
-      // If there's a file associated, close it
-      if(p->vmas[i].f) {
-        get_fops()->close(p->vmas[i].f);
-      }
-      
-      // Clear the VMA entry
-      memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+static void freeproc(struct proc *p) {
+    if (p->trapframe) kfree((void *)p->trapframe);
+    p->trapframe = 0;
+
+    // Free any remaining VMA regions (should be cleaned up in exit())
+    for (int i = 0; i < NVMA; i++) {
+        if (p->vmas[i].valid) {
+            // Unmap the memory pages (defensive programming)
+            if (p->pagetable) {
+                uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+            }
+
+            // If there's a file associated, close it
+            if (p->vmas[i].f) {
+                get_fops()->close(p->vmas[i].f);
+            }
+
+            // Clear the VMA entry
+            memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+        }
     }
-  }
-  
-  // First, free all user memory pages to ensure no leaf pages remain
-  if(p->pagetable && p->sz > 0) {
-    uvmunmap(p->pagetable, 0, PGROUNDUP(p->sz)/PGSIZE, 1);
-  }
-  
-  if(p->pagetable)
-    proc_freepagetable(p->pagetable, 0);  // Pass 0 since we already freed user pages
-  p->pagetable = 0;
-  p->sz = 0;
-  p->pid = 0;
-  p->parent = 0;
-  p->name[0] = 0;
-  p->chan = 0;
-  p->killed = 0;
-  p->xstate = 0;
-  p->state = UNUSED;
+
+    // First, free all user memory pages to ensure no leaf pages remain
+    if (p->pagetable && p->sz > 0) {
+        uvmunmap(p->pagetable, 0, PGROUNDUP(p->sz) / PGSIZE, 1);
+    }
+
+    if (p->pagetable)
+        proc_freepagetable(p->pagetable, 0);  // Pass 0 since we already freed user pages
+    p->pagetable = 0;
+    p->sz = 0;
+    p->pid = 0;
+    p->parent = 0;
+    p->name[0] = 0;
+    p->chan = 0;
+    p->killed = 0;
+    p->xstate = 0;
+    p->state = UNUSED;
 }
 
 // Create a user page table for a given process, with no user memory,
 // but with trampoline and trapframe pages.
-pagetable_t
-proc_pagetable(struct proc *p)
-{
-  pagetable_t pagetable;
+pagetable_t proc_pagetable(struct proc *p) {
+    pagetable_t pagetable;
 
-  // An empty page table.
-  pagetable = uvmcreate();
-  if(pagetable == 0)
-    return 0;
+    // An empty page table.
+    pagetable = uvmcreate();
+    if (pagetable == 0) return 0;
 #ifdef RISCV
-  // map the trampoline code (for system call return)
-  // at the highest user virtual address.
-  // only the supervisor uses it, on the way
-  // to/from user space, so not PTE_U.
-  if(mappages(pagetable, TRAMPOLINE, PGSIZE,
-              (uint64)trampoline, PTE_R | PTE_X) < 0){
-    uvmfree(pagetable, 0);
-    return 0;
-  }
-  // map the trapframe page just below the trampoline page, for
-  // trampoline.S.
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
-              (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
-    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-  }
+    // map the trampoline code (for system call return)
+    // at the highest user virtual address.
+    // only the supervisor uses it, on the way
+    // to/from user space, so not PTE_U.
+    if (mappages(pagetable, TRAMPOLINE, PGSIZE, (uint64)trampoline, PTE_R | PTE_X) < 0) {
+        uvmfree(pagetable, 0);
+        return 0;
+    }
+    // map the trapframe page just below the trampoline page, for
+    // trampoline.S.
+    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe), PTE_R | PTE_W) < 0) {
+        uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 #elif defined(LOONGARCH)
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
-              (uint64)(p->trapframe), PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0){
-    uvmfree(pagetable, 0);
-    return 0;
-  }
-
+    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe),
+                 PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0) {
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 
 #endif
-  static int first = 0;
-  if (!first) {
-    first = 1;
-  }
-  return pagetable;
+    static int first = 0;
+    if (!first) {
+        first = 1;
+    }
+    return pagetable;
 }
 
 // Free a process's page table, and free the
 // physical memory it refers to.
-void
-proc_freepagetable(pagetable_t pagetable, uint64 sz)
-{
+void proc_freepagetable(pagetable_t pagetable, uint64 sz) {
 #ifdef RISCV
-  uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-  uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
 #elif defined(LOONGARCH)
-  uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
 #endif
-  uvmfree(pagetable, sz);
+    uvmfree(pagetable, sz);
 }
 
 // a user program that calls exec("/init")
@@ -295,522 +266,500 @@ extern uchar initcode_start[];
 extern uchar initcode_end[];
 
 // Set up first user process.
-void
-userinit(void)
-{
+void userinit(void) {
 #ifdef RISCV
-  struct proc *p;
+    struct proc *p;
 
-  p = allocproc();
-  initproc = p;
-  
-  // allocate one user page and copy initcode's instructions
-  // and data into it.
-  uvmfirst(p->pagetable, initcode_start, initcode_end - initcode_start);
-  p->sz = 3 * PGSIZE;
+    p = allocproc();
+    initproc = p;
 
-  // prepare for the very first "return" from kernel to user.
-  p->trapframe->epc = 0; //user program counter
-  p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
+    // allocate one user page and copy initcode's instructions
+    // and data into it.
+    uvmfirst(p->pagetable, initcode_start, initcode_end - initcode_start);
+    p->sz = 3 * PGSIZE;
 
+    // prepare for the very first "return" from kernel to user.
+    p->trapframe->epc = 0;          // user program counter
+    p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
 
-  safestrcpy(p->name, "initcode", sizeof(p->name));
-  p->cwd.fs = get_fs_by_type(EXT4);
-  strcpy(p->cwd.path, "/");
+    safestrcpy(p->name, "initcode", sizeof(p->name));
+    p->cwd.fs = get_fs_by_type(EXT4);
+    strcpy(p->cwd.path, "/");
 
-  p->state = RUNNABLE;
+    p->state = RUNNABLE;
 
-  release(&p->lock);
+    release(&p->lock);
 #elif defined(LOONGARCH)
-  struct proc *p;
+    struct proc *p;
 
-  p = allocproc();
-  initproc = p;
+    p = allocproc();
+    initproc = p;
 
-  // allocate one user page and copy initcode's instructions
-  // and data into it.
-  uvmfirst(p->pagetable, initcode_start, initcode_end - initcode_start);
-  p->sz = 3 * PGSIZE;
+    // allocate one user page and copy initcode's instructions
+    // and data into it.
+    uvmfirst(p->pagetable, initcode_start, initcode_end - initcode_start);
+    p->sz = 3 * PGSIZE;
 
-  // prepare for the very first "return" from kernel to user.
-  p->trapframe->era = 0; //user program counter
-  p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
+    // prepare for the very first "return" from kernel to user.
+    p->trapframe->era = 0;          // user program counter
+    p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
 
+    safestrcpy(p->name, "initcode", sizeof(p->name));
+    p->cwd.fs = get_fs_by_type(EXT4);
+    strcpy(p->cwd.path, "/");
 
-  safestrcpy(p->name, "initcode", sizeof(p->name));
-  p->cwd.fs = get_fs_by_type(EXT4);
-  strcpy(p->cwd.path, "/");
+    p->state = RUNNABLE;
 
-  p->state = RUNNABLE;
-
-  release(&p->lock);
+    release(&p->lock);
 #endif
 }
 
 // Grow or shrink user memory by n bytes.
 // Return 0 on success, -1 on failure.
-int
-growproc(int n)
-{
-  uint64 sz;
-  struct proc *p = myproc();
+int growproc(int n) {
+    uint64 sz;
+    struct proc *p = myproc();
 
-  sz = p->sz;
-  if(n > 0){
+    sz = p->sz;
+    if (n > 0) {
 #ifdef RISCV
-    if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_W)) == 0) {
-      return -1;
-    }
+        if ((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_W)) == 0) {
+            return -1;
+        }
 #elif defined(LOONGARCH)
-    if((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_P|PTE_W|PTE_PLV|PTE_MAT|PTE_D)) == 0) {
-      return -1;
-    }
+        if ((sz = uvmalloc(p->pagetable, sz, sz + n, PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) ==
+            0) {
+            return -1;
+        }
 #endif
-  } else if(n < 0){
-    sz = uvmdealloc(p->pagetable, sz, sz + n);
-  }
-  p->sz = sz;
-  return 0;
+    } else if (n < 0) {
+        sz = uvmdealloc(p->pagetable, sz, sz + n);
+    }
+    p->sz = sz;
+    return 0;
 }
 
 // Create a new process, copying the parent.
 // Sets up child kernel stack to return as if from fork() system call.
-int
-fork(void)
-{
-  int i, pid;
-  struct proc *np;
-  struct proc *p = myproc();
+int fork(void) {
+    int i, pid;
+    struct proc *np;
+    struct proc *p = myproc();
 
-  // Allocate process.
-  if((np = allocproc()) == 0){
-    return -1;
-  }
-
-  // Copy user memory from parent to child.
-  if(uvmcopy(p->pagetable, np->pagetable, p->sz) < 0){
-    freeproc(np);
-    release(&np->lock);
-    return -1;
-  }
-  np->sz = p->sz;
-
-  // copy saved user registers.
-  *(np->trapframe) = *(p->trapframe);
-
-  // Cause fork to return 0 in the child.
-  np->trapframe->a0 = 0;
-
-  // increment reference counts on open file descriptors.
-  for(i = 0; i < NOFILE; i++)
-    if(p->ofile[i])
-      np->ofile[i] = get_fops()->dup(p->ofile[i]);
-
-  // Copy VMA regions
-  for(i = 0; i < NVMA; i++) {
-    if(p->vmas[i].valid) {
-      np->vmas[i] = p->vmas[i];
-      if(p->vmas[i].f) {
-        np->vmas[i].f = get_fops()->dup(p->vmas[i].f);
-      }
+    // Allocate process.
+    if ((np = allocproc()) == 0) {
+        return -1;
     }
-  }
 
-  np->cwd.fs = p->cwd.fs;
-  strcpy(np->cwd.path, p->cwd.path);
-
-  strcpy(np->name, p->name);
-
-  pid = np->pid;
-
-  release(&np->lock);
-
-  acquire(&wait_lock);
-  np->parent = p;
-  release(&wait_lock);
-
-  acquire(&np->lock);
-  np->state = RUNNABLE;
-  release(&np->lock);
-
-  return pid;
-}
-
-
-int
-clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid)
-{
-  int i, pid;
-  struct proc *np;
-  struct proc *p = myproc();
-
-  // Allocate process.
-  if((np = allocproc()) == 0){
-    return -1;
-  }
-
-  // Copy user memory from parent to child.
-  if(uvmcopy(p->pagetable, np->pagetable, p->sz) < 0){
-    freeproc(np);
-    release(&np->lock);
-    return -1;
-  }
-  np->sz = p->sz;
-
-  // Copy saved user registers.
-  *(np->trapframe) = *(p->trapframe);
-  
-  // Cause clone to return 0 in the child.
-  np->trapframe->a0 = 0;
-
-  // Set new stack pointer if specified
-  if(stack != 0) {
-    np->trapframe->sp = (uint64)stack;
-  }
-
-  // Handle file descriptors based on flags
-  if(!(flags & CLONE_FILES)) {
-    // Default behavior - duplicate file descriptors
-    for(i = 0; i < NOFILE; i++) {
-      if(p->ofile[i]) {
-        np->ofile[i] = get_fops()->dup(p->ofile[i]);
-      }
+    // Copy user memory from parent to child.
+    if (uvmcopy(p->pagetable, np->pagetable, p->sz) < 0) {
+        freeproc(np);
+        release(&np->lock);
+        return -1;
     }
-  } else {
-    // Share file descriptor table - just copy pointers
-    for(i = 0; i < NOFILE; i++) {
-      np->ofile[i] = p->ofile[i];
-      if(p->ofile[i]) {
-        // Increment reference count using dup instead of hold
-        get_fops()->dup(p->ofile[i]);
-      }
-    }
-  }
+    np->sz = p->sz;
 
-  // Handle filesystem info based on flags
-  if(!(flags & CLONE_FS)) {
+    // copy saved user registers.
+    *(np->trapframe) = *(p->trapframe);
+
+    // Cause fork to return 0 in the child.
+    np->trapframe->a0 = 0;
+
+    // increment reference counts on open file descriptors.
+    for (i = 0; i < NOFILE; i++)
+        if (p->ofile[i]) np->ofile[i] = get_fops()->dup(p->ofile[i]);
+
+    // Copy VMA regions
+    for (i = 0; i < NVMA; i++) {
+        if (p->vmas[i].valid) {
+            np->vmas[i] = p->vmas[i];
+            if (p->vmas[i].f) {
+                np->vmas[i].f = get_fops()->dup(p->vmas[i].f);
+            }
+        }
+    }
+
     np->cwd.fs = p->cwd.fs;
     strcpy(np->cwd.path, p->cwd.path);
-  } else {
-    np->cwd = p->cwd;
-  }
 
-  strcpy(np->name, p->name);
+    strcpy(np->name, p->name);
 
-  if(ptid != 0) {
-    if(copyout(p->pagetable, (uint64)ptid, (char *)&np->pid, sizeof(np->pid)) < 0) {
-      freeproc(np);
-      release(&np->lock);
-      return -1;
-    }
-  }
+    pid = np->pid;
 
-  if(ctid != 0) {
-    if(copyout(np->pagetable, (uint64)ctid, (char *)&np->pid, sizeof(np->pid)) < 0) {
-      freeproc(np);
-      release(&np->lock);
-      return -1;
-    }
-  }
+    release(&np->lock);
 
-  pid = np->pid;
-
-  release(&np->lock);
-
-  acquire(&wait_lock);
-  if(flags & CLONE_PARENT) {
-    np->parent = p->parent;
-  } else {
+    acquire(&wait_lock);
     np->parent = p;
-  }
-  release(&wait_lock);
+    release(&wait_lock);
 
-  acquire(&np->lock);
-  np->state = RUNNABLE;
-  release(&np->lock);
+    acquire(&np->lock);
+    np->state = RUNNABLE;
+    release(&np->lock);
 
-  return pid;
+    return pid;
+}
+
+int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid) {
+    int i, pid;
+    struct proc *np;
+    struct proc *p = myproc();
+
+    // Allocate process.
+    if ((np = allocproc()) == 0) {
+        return -1;
+    }
+
+    // Copy user memory from parent to child.
+    if (uvmcopy(p->pagetable, np->pagetable, p->sz) < 0) {
+        freeproc(np);
+        release(&np->lock);
+        return -1;
+    }
+    np->sz = p->sz;
+
+    // Copy saved user registers.
+    *(np->trapframe) = *(p->trapframe);
+
+    // Cause clone to return 0 in the child.
+    np->trapframe->a0 = 0;
+
+    // Set new stack pointer if specified
+    if (stack != 0) {
+        np->trapframe->sp = (uint64)stack;
+    }
+
+    // Handle file descriptors based on flags
+    if (!(flags & CLONE_FILES)) {
+        // Default behavior - duplicate file descriptors
+        for (i = 0; i < NOFILE; i++) {
+            if (p->ofile[i]) {
+                np->ofile[i] = get_fops()->dup(p->ofile[i]);
+            }
+        }
+    } else {
+        // Share file descriptor table - just copy pointers
+        for (i = 0; i < NOFILE; i++) {
+            np->ofile[i] = p->ofile[i];
+            if (p->ofile[i]) {
+                // Increment reference count using dup instead of hold
+                get_fops()->dup(p->ofile[i]);
+            }
+        }
+    }
+
+    // Handle filesystem info based on flags
+    if (!(flags & CLONE_FS)) {
+        np->cwd.fs = p->cwd.fs;
+        strcpy(np->cwd.path, p->cwd.path);
+    } else {
+        np->cwd = p->cwd;
+    }
+
+    strcpy(np->name, p->name);
+
+    if (ptid != 0) {
+        if (copyout(p->pagetable, (uint64)ptid, (char *)&np->pid, sizeof(np->pid)) < 0) {
+            freeproc(np);
+            release(&np->lock);
+            return -1;
+        }
+    }
+
+    if (ctid != 0) {
+        if (copyout(np->pagetable, (uint64)ctid, (char *)&np->pid, sizeof(np->pid)) < 0) {
+            freeproc(np);
+            release(&np->lock);
+            return -1;
+        }
+    }
+
+    pid = np->pid;
+
+    release(&np->lock);
+
+    acquire(&wait_lock);
+    if (flags & CLONE_PARENT) {
+        np->parent = p->parent;
+    } else {
+        np->parent = p;
+    }
+    release(&wait_lock);
+
+    acquire(&np->lock);
+    np->state = RUNNABLE;
+    release(&np->lock);
+
+    return pid;
 }
 
 // Pass p's abandoned children to init.
 // Caller must hold wait_lock.
-void
-reparent(struct proc *p)
-{
-  struct proc *pp;
+void reparent(struct proc *p) {
+    struct proc *pp;
 
-  for(pp = proc; pp < &proc[NPROC]; pp++){
-    if(pp->parent == p){
-      pp->parent = initproc;
-      wakeup(initproc);
+    for (pp = proc; pp < &proc[NPROC]; pp++) {
+        if (pp->parent == p) {
+            pp->parent = initproc;
+            wakeup(initproc);
+        }
     }
-  }
 }
 
 // Exit the current process.  Does not return.
 // An exited process remains in the zombie state
 // until its parent calls wait().
-void
-exit(int status)
-{
-  struct proc *p = myproc();
+void exit(int status) {
+    struct proc *p = myproc();
 
-  if(p == initproc)
-    panic("init exiting");
+    if (p == initproc) panic("init exiting");
 
-  // Close all open files.
-  for(int fd = 0; fd < NOFILE; fd++){
-    if(p->ofile[fd]){
-      struct file *f = p->ofile[fd];
-      get_fops()->close(f);
-      p->ofile[fd] = 0;
+    // Close all open files.
+    for (int fd = 0; fd < NOFILE; fd++) {
+        if (p->ofile[fd]) {
+            struct file *f = p->ofile[fd];
+            get_fops()->close(f);
+            p->ofile[fd] = 0;
+        }
     }
-  }
 
-  // Clean up VMA regions before exiting
-  for(int i = 0; i < NVMA; i++) {
-    if(p->vmas[i].valid) {
-      // Unmap the memory pages
-      if(p->pagetable) {
-        uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
-      }
-      
-      // Close the file if it's a file mapping
-      // Note: We close VMA files here separately from regular file descriptors
-      // because VMA files have their own reference count managed by mmap/munmap
-      if(p->vmas[i].f) {
-        get_fops()->close(p->vmas[i].f);
-      }
-      
-      // Clear the VMA entry
-      memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+    // Clean up VMA regions before exiting
+    for (int i = 0; i < NVMA; i++) {
+        if (p->vmas[i].valid) {
+            // Unmap the memory pages
+            if (p->pagetable) {
+                uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+            }
+
+            // Close the file if it's a file mapping
+            // Note: We close VMA files here separately from regular file descriptors
+            // because VMA files have their own reference count managed by mmap/munmap
+            if (p->vmas[i].f) {
+                get_fops()->close(p->vmas[i].f);
+            }
+
+            // Clear the VMA entry
+            memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+        }
     }
-  }
 
-  memset(&(p->cwd), 0, sizeof(p->cwd));
+    memset(&(p->cwd), 0, sizeof(p->cwd));
 
-  acquire(&wait_lock);
+    acquire(&wait_lock);
 
-  // Give any children to init.
-  reparent(p);
+    // Give any children to init.
+    reparent(p);
 
-  // Parent might be sleeping in wait().
-  wakeup(p->parent);
-  
-  acquire(&p->lock);
+    // Parent might be sleeping in wait().
+    wakeup(p->parent);
 
-  p->xstate = status;
-  p->state = ZOMBIE;
+    acquire(&p->lock);
 
-  release(&wait_lock);
+    p->xstate = status;
+    p->state = ZOMBIE;
 
-  // Jump into the scheduler, never to return.
-  sched();
-  panic("zombie exit");
+    release(&wait_lock);
+
+    // Jump into the scheduler, never to return.
+    sched();
+    panic("zombie exit");
 }
 
 // Wait for a child process to exit and return its pid.
 // Return -1 if this process has no children.
-int
-wait(uint64 addr)
-{
-  struct proc *pp;
-  int havekids, pid;
-  struct proc *p = myproc();
+int wait(uint64 addr) {
+    struct proc *pp;
+    int havekids, pid;
+    struct proc *p = myproc();
 
-  acquire(&wait_lock);
+    acquire(&wait_lock);
 
-  for(;;){
-    // Scan through table looking for exited children.
-    havekids = 0;
-    for(pp = proc; pp < &proc[NPROC]; pp++){
-      if(pp->parent == p){
-        // make sure the child isn't still in exit() or swtch().
-        acquire(&pp->lock);
+    for (;;) {
+        // Scan through table looking for exited children.
+        havekids = 0;
+        for (pp = proc; pp < &proc[NPROC]; pp++) {
+            if (pp->parent == p) {
+                // make sure the child isn't still in exit() or swtch().
+                acquire(&pp->lock);
 
-        havekids = 1;
-        if(pp->state == ZOMBIE){
-          // Found one.
-          pid = pp->pid;
-          if(addr != 0 && copyout(p->pagetable, addr, (char *)&pp->xstate,
-                                  sizeof(pp->xstate)) < 0) {
-            release(&pp->lock);
+                havekids = 1;
+                if (pp->state == ZOMBIE) {
+                    // Found one.
+                    pid = pp->pid;
+                    if (addr != 0 &&
+                        copyout(p->pagetable, addr, (char *)&pp->xstate, sizeof(pp->xstate)) < 0) {
+                        release(&pp->lock);
+                        release(&wait_lock);
+                        return -1;
+                    }
+                    freeproc(pp);
+                    release(&pp->lock);
+                    release(&wait_lock);
+                    return pid;
+                }
+                release(&pp->lock);
+            }
+        }
+
+        // No point waiting if we don't have any children.
+        if (!havekids || killed(p)) {
             release(&wait_lock);
             return -1;
-          }
-          freeproc(pp);
-          release(&pp->lock);
-          release(&wait_lock);
-          return pid;
         }
-        release(&pp->lock);
-      }
-    }
 
-    // No point waiting if we don't have any children.
-    if(!havekids || killed(p)){
-      release(&wait_lock);
-      return -1;
+        // Wait for a child to exit.
+        sleep(p, &wait_lock);  // DOC: wait-sleep
     }
-    
-    // Wait for a child to exit.
-    sleep(p, &wait_lock);  //DOC: wait-sleep
-  }
 }
 
 // Wait for a specific child process to exit, or any child if pid == -1
 // Return the pid of the exited child, or -1 on error
-int
-waitpid(int target_pid, uint64 wstatus_addr, int options)
-{
-  struct proc *pp;
-  int havekids, found_pid;
-  struct proc *p = myproc();
+int waitpid(int target_pid, uint64 wstatus_addr, int options) {
+    struct proc *pp;
+    int havekids, found_pid;
+    struct proc *p = myproc();
 
-  // Handle special cases for pid values
-  if(target_pid < -1) {
-    // In Linux, pid < -1 means wait for any child in process group |pid|
-    // For simplicity, we'll just treat it as wait for any child
-    target_pid = -1;
-  }
+    // Handle special cases for pid values
+    if (target_pid < -1) {
+        // In Linux, pid < -1 means wait for any child in process group |pid|
+        // For simplicity, we'll just treat it as wait for any child
+        target_pid = -1;
+    }
 
-  acquire(&wait_lock);
+    acquire(&wait_lock);
 
-  for(;;){
-    // Scan through table looking for matching children
-    havekids = 0;
-    found_pid = -1;
-    
-    for(pp = proc; pp < &proc[NPROC]; pp++){
-      if(pp->parent == p){
-        havekids = 1;
-        
-        // Check if this child matches our criteria
-        int matches = 0;
-        if(target_pid == -1) {
-          // Wait for any child
-          matches = 1;
-        } else if(target_pid > 0) {
-          // Wait for specific child PID
-          matches = (pp->pid == target_pid);
-        }
-        
-        if(matches) {
-          acquire(&pp->lock);
-          
-          if(pp->state == ZOMBIE){
-            // Found a matching zombie child
-            found_pid = pp->pid;
-            
-            // Copy exit status to user space if requested
-            if(wstatus_addr != 0) {
-              if(copyout(p->pagetable, wstatus_addr, (char *)&pp->xstate, sizeof(pp->xstate)) < 0) {
-                release(&pp->lock);
-                release(&wait_lock);
-                return -1;
-              }
+    for (;;) {
+        // Scan through table looking for matching children
+        havekids = 0;
+        found_pid = -1;
+
+        for (pp = proc; pp < &proc[NPROC]; pp++) {
+            if (pp->parent == p) {
+                havekids = 1;
+
+                // Check if this child matches our criteria
+                int matches = 0;
+                if (target_pid == -1) {
+                    // Wait for any child
+                    matches = 1;
+                } else if (target_pid > 0) {
+                    // Wait for specific child PID
+                    matches = (pp->pid == target_pid);
+                }
+
+                if (matches) {
+                    acquire(&pp->lock);
+
+                    if (pp->state == ZOMBIE) {
+                        // Found a matching zombie child
+                        found_pid = pp->pid;
+
+                        // Copy exit status to user space if requested
+                        if (wstatus_addr != 0) {
+                            if (copyout(p->pagetable, wstatus_addr, (char *)&pp->xstate,
+                                        sizeof(pp->xstate)) < 0) {
+                                release(&pp->lock);
+                                release(&wait_lock);
+                                return -1;
+                            }
+                        }
+
+                        // Clean up the child process
+                        freeproc(pp);
+                        release(&pp->lock);
+                        release(&wait_lock);
+
+                        return found_pid;
+                    }
+
+                    release(&pp->lock);
+                }
             }
-            
-            // Clean up the child process
-            freeproc(pp);
-            release(&pp->lock);
+        }
+
+        // No point waiting if we don't have any children
+        if (!havekids) {
             release(&wait_lock);
-            
-            return found_pid;
-          }
-          
-          release(&pp->lock);
+            return -1;
         }
-      }
-    }
 
-    // No point waiting if we don't have any children
-    if(!havekids) {
-      release(&wait_lock);
-      return -1;
-    }
-
-    // If waiting for a specific PID, verify it exists as our child
-    if(target_pid > 0) {
-      int child_exists = 0;
-      for(pp = proc; pp < &proc[NPROC]; pp++){
-        if(pp->parent == p && pp->pid == target_pid && pp->state != ZOMBIE){
-          child_exists = 1;
-          break;
+        // If waiting for a specific PID, verify it exists as our child
+        if (target_pid > 0) {
+            int child_exists = 0;
+            for (pp = proc; pp < &proc[NPROC]; pp++) {
+                if (pp->parent == p && pp->pid == target_pid && pp->state != ZOMBIE) {
+                    child_exists = 1;
+                    break;
+                }
+            }
+            if (!child_exists) {
+                release(&wait_lock);
+                return -1;  // No such living child
+            }
         }
-      }
-      if(!child_exists) {
-        release(&wait_lock);
-        return -1; // No such living child
-      }
-    }
 
-    // Check if we've been killed while waiting
-    if(killed(p)){
-      release(&wait_lock);
-      return -1;
+        // Check if we've been killed while waiting
+        if (killed(p)) {
+            release(&wait_lock);
+            return -1;
+        }
+
+        // Wait for a child to exit
+        sleep(p, &wait_lock);
     }
-    
-    // Wait for a child to exit
-    sleep(p, &wait_lock);
-  }
 }
 
 // Wait for a specific child process to exit (wait4 implementation)
 // Based on the provided reference implementation
-int
-wait4(int pid, uint64 wstatus_addr, int options)
-{
-  struct proc *pp;
-  int havekids, found_pid;
-  struct proc *p = myproc();
+int wait4(int pid, uint64 wstatus_addr, int options) {
+    struct proc *pp;
+    int havekids, found_pid;
+    struct proc *p = myproc();
 
-  acquire(&wait_lock);
+    acquire(&wait_lock);
 
-  for(;;){
-    havekids = 0;
-    found_pid = 0;
-    for(pp = proc; pp < &proc[NPROC]; pp++){
-      if(pp->parent == p){
-        acquire(&pp->lock);
+    for (;;) {
+        havekids = 0;
+        found_pid = 0;
+        for (pp = proc; pp < &proc[NPROC]; pp++) {
+            if (pp->parent == p) {
+                acquire(&pp->lock);
 
-        havekids = 1;
-        
-        if(pid != -1 && pp->pid != pid){
-          release(&pp->lock);
-          continue;
+                havekids = 1;
+
+                if (pid != -1 && pp->pid != pid) {
+                    release(&pp->lock);
+                    continue;
+                }
+                if ((options & WNOHANG) && pp->state != ZOMBIE) {
+                    found_pid = 0;
+                    release(&pp->lock);
+                    continue;
+                }
+
+                if (pp->state == ZOMBIE) {
+                    found_pid = pp->pid;
+                    pp->xstate = pp->xstate << 8;
+                    if (wstatus_addr != 0 && copyout(p->pagetable, wstatus_addr,
+                                                     (char *)&pp->xstate, sizeof(pp->xstate)) < 0) {
+                        release(&pp->lock);
+                        release(&wait_lock);
+                        return -1;
+                    }
+                    freeproc(pp);
+                    release(&pp->lock);
+                    release(&wait_lock);
+                    return found_pid;
+                }
+                release(&pp->lock);
+            }
         }
-        if((options & WNOHANG) && pp->state != ZOMBIE){
-          found_pid = 0;
-          release(&pp->lock);
-          continue;
-        }
-
-        if(pp->state == ZOMBIE){
-          found_pid = pp->pid;
-          pp->xstate = pp->xstate<<8;
-          if(wstatus_addr != 0 && copyout(p->pagetable, wstatus_addr, 
-            (char *)&pp->xstate, sizeof(pp->xstate)) < 0) 
-          {
-            release(&pp->lock);
+        if (!havekids || killed(p)) {
             release(&wait_lock);
             return -1;
-          }
-          freeproc(pp);
-          release(&pp->lock);
-          release(&wait_lock);
-          return found_pid;
         }
-        release(&pp->lock);
-      }
+
+        sleep(p, &wait_lock);
     }
-    if(!havekids || killed(p)){
-      release(&wait_lock);
-      return -1;
-    }
-    
-    sleep(p, &wait_lock);
-  }
 }
 
 // Per-CPU process scheduler.
@@ -820,34 +769,32 @@ wait4(int pid, uint64 wstatus_addr, int options)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
-void
-scheduler(void)
-{
-  struct proc *p;
-  struct cpu *c = mycpu();
-  
-  c->proc = 0;
-  for(;;){
-    // Avoid deadlock by ensuring that devices can interrupt.
-    intr_on();
+void scheduler(void) {
+    struct proc *p;
+    struct cpu *c = mycpu();
 
-    for(p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
+    c->proc = 0;
+    for (;;) {
+        // Avoid deadlock by ensuring that devices can interrupt.
+        intr_on();
 
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-      }
-      release(&p->lock);
+        for (p = proc; p < &proc[NPROC]; p++) {
+            acquire(&p->lock);
+            if (p->state == RUNNABLE) {
+                // Switch to chosen process.  It is the process's job
+                // to release its lock and then reacquire it
+                // before jumping back to us.
+                p->state = RUNNING;
+                c->proc = p;
+                swtch(&c->context, &p->context);
+
+                // Process is done running for now.
+                // It should have changed its p->state before coming back.
+                c->proc = 0;
+            }
+            release(&p->lock);
+        }
     }
-  }
 }
 
 // Switch to scheduler.  Must hold only p->lock
@@ -857,205 +804,171 @@ scheduler(void)
 // be proc->intena and proc->noff, but that would
 // break in the few places where a lock is held but
 // there's no process.
-void
-sched(void)
-{
-  int intena;
-  struct proc *p = myproc();
-  if(!holding(&p->lock))
-    panic("sched p->lock");
-  if(mycpu()->noff != 1)
-    panic("sched locks");
-  if(p->state == RUNNING)
-    panic("sched running");
-  if(intr_get())
-    panic("sched interruptible");
+void sched(void) {
+    int intena;
+    struct proc *p = myproc();
+    if (!holding(&p->lock)) panic("sched p->lock");
+    if (mycpu()->noff != 1) panic("sched locks");
+    if (p->state == RUNNING) panic("sched running");
+    if (intr_get()) panic("sched interruptible");
 
-  intena = mycpu()->intena;
-  swtch(&p->context, &mycpu()->context);
-  mycpu()->intena = intena;
+    intena = mycpu()->intena;
+    swtch(&p->context, &mycpu()->context);
+    mycpu()->intena = intena;
 }
 
 // Give up the CPU for one scheduling round.
-void
-yield(void)
-{
-  struct proc *p = myproc();
-  acquire(&p->lock);
-  p->state = RUNNABLE;
-  sched();
-  release(&p->lock);
+void yield(void) {
+    struct proc *p = myproc();
+    acquire(&p->lock);
+    p->state = RUNNABLE;
+    sched();
+    release(&p->lock);
 }
 
 // A fork child's very first scheduling by scheduler()
 // will swtch to forkret.
-void
-forkret(void)
-{
-  static int first = 1;
+void forkret(void) {
+    static int first = 1;
 
-  // Still holding p->lock from scheduler.
-  release(&myproc()->lock);
+    // Still holding p->lock from scheduler.
+    release(&myproc()->lock);
 
-  if (first) {
-    // File system initialization must be run in the context of a
-    // regular process (e.g., because it calls sleep), and thus cannot
-    // be run from main().
-    first = 0;
-    filesystem_init();
-  }
+    if (first) {
+        // File system initialization must be run in the context of a
+        // regular process (e.g., because it calls sleep), and thus cannot
+        // be run from main().
+        first = 0;
+        filesystem_init();
+    }
 
-  usertrapret();
+    usertrapret();
 }
 
 // Atomically release lock and sleep on chan.
 // Reacquires lock when awakened.
-void
-sleep(void *chan, struct spinlock *lk)
-{
-  struct proc *p = myproc();
-  
-  // Must acquire p->lock in order to
-  // change p->state and then call sched.
-  // Once we hold p->lock, we can be
-  // guaranteed that we won't miss any wakeup
-  // (wakeup locks p->lock),
-  // so it's okay to release lk.
-  acquire(&p->lock);  //DOC: sleeplock1
-  release(lk);
+void sleep(void *chan, struct spinlock *lk) {
+    struct proc *p = myproc();
 
-  // Go to sleep.
-  p->chan = chan;
-  p->state = SLEEPING;
+    // Must acquire p->lock in order to
+    // change p->state and then call sched.
+    // Once we hold p->lock, we can be
+    // guaranteed that we won't miss any wakeup
+    // (wakeup locks p->lock),
+    // so it's okay to release lk.
+    acquire(&p->lock);  // DOC: sleeplock1
+    release(lk);
 
-  sched();
+    // Go to sleep.
+    p->chan = chan;
+    p->state = SLEEPING;
 
-  // Tidy up.
-  p->chan = 0;
+    sched();
 
-  // Reacquire original lock.
-  release(&p->lock);
-  acquire(lk);
+    // Tidy up.
+    p->chan = 0;
+
+    // Reacquire original lock.
+    release(&p->lock);
+    acquire(lk);
 }
 
 // Wake up all processes sleeping on chan.
 // Must be called without any p->lock.
-void
-wakeup(void *chan)
-{
-  struct proc *p;
+void wakeup(void *chan) {
+    struct proc *p;
 
-  for(p = proc; p < &proc[NPROC]; p++) {
-    if(p != myproc()){
-      acquire(&p->lock);
-      if(p->state == SLEEPING && p->chan == chan) {
-        p->state = RUNNABLE;
-      }
-      release(&p->lock);
+    for (p = proc; p < &proc[NPROC]; p++) {
+        if (p != myproc()) {
+            acquire(&p->lock);
+            if (p->state == SLEEPING && p->chan == chan) {
+                p->state = RUNNABLE;
+            }
+            release(&p->lock);
+        }
     }
-  }
 }
 
 // Kill the process with the given pid.
 // The victim won't exit until it tries to return
 // to user space (see usertrap() in trap.c).
-int
-kill(int pid)
-{
-  struct proc *p;
+int kill(int pid) {
+    struct proc *p;
 
-  for(p = proc; p < &proc[NPROC]; p++){
-    acquire(&p->lock);
-    if(p->pid == pid){
-      p->killed = 1;
-      if(p->state == SLEEPING){
-        // Wake process from sleep().
-        p->state = RUNNABLE;
-      }
-      release(&p->lock);
-      return 0;
+    for (p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if (p->pid == pid) {
+            p->killed = 1;
+            if (p->state == SLEEPING) {
+                // Wake process from sleep().
+                p->state = RUNNABLE;
+            }
+            release(&p->lock);
+            return 0;
+        }
+        release(&p->lock);
     }
+    return -1;
+}
+
+void setkilled(struct proc *p) {
+    acquire(&p->lock);
+    p->killed = 1;
     release(&p->lock);
-  }
-  return -1;
 }
 
-void
-setkilled(struct proc *p)
-{
-  acquire(&p->lock);
-  p->killed = 1;
-  release(&p->lock);
-}
+int killed(struct proc *p) {
+    int k;
 
-int
-killed(struct proc *p)
-{
-  int k;
-  
-  acquire(&p->lock);
-  k = p->killed;
-  release(&p->lock);
-  return k;
+    acquire(&p->lock);
+    k = p->killed;
+    release(&p->lock);
+    return k;
 }
 
 // Copy to either a user address, or kernel address,
 // depending on usr_dst.
 // Returns 0 on success, -1 on error.
-int
-either_copyout(int user_dst, uint64 dst, void *src, uint64 len)
-{
-  struct proc *p = myproc();
-  if(user_dst){
-    return copyout(p->pagetable, dst, src, len);
-  } else {
-    memmove((char *)dst, src, len);
-    return 0;
-  }
+int either_copyout(int user_dst, uint64 dst, void *src, uint64 len) {
+    struct proc *p = myproc();
+    if (user_dst) {
+        return copyout(p->pagetable, dst, src, len);
+    } else {
+        memmove((char *)dst, src, len);
+        return 0;
+    }
 }
 
 // Copy from either a user address, or kernel address,
 // depending on usr_src.
 // Returns 0 on success, -1 on error.
-int
-either_copyin(void *dst, int user_src, uint64 src, uint64 len)
-{
-  struct proc *p = myproc();
-  if(user_src){
-    return copyin(p->pagetable, dst, src, len);
-  } else {
-    memmove(dst, (char*)src, len);
-    return 0;
-  }
+int either_copyin(void *dst, int user_src, uint64 src, uint64 len) {
+    struct proc *p = myproc();
+    if (user_src) {
+        return copyin(p->pagetable, dst, src, len);
+    } else {
+        memmove(dst, (char *)src, len);
+        return 0;
+    }
 }
 
 // Print a process listing to console.  For debugging.
 // Runs when user types ^P on console.
 // No lock to avoid wedging a stuck machine further.
-void
-procdump(void)
-{
-  static char *states[] = {
-  [UNUSED]    "unused",
-  [USED]      "used",
-  [SLEEPING]  "sleep ",
-  [RUNNABLE]  "runble",
-  [RUNNING]   "run   ",
-  [ZOMBIE]    "zombie"
-  };
-  struct proc *p;
-  char *state;
+void procdump(void) {
+    static char *states[] = {[UNUSED] "unused",   [USED] "used",      [SLEEPING] "sleep ",
+                             [RUNNABLE] "runble", [RUNNING] "run   ", [ZOMBIE] "zombie"};
+    struct proc *p;
+    char *state;
 
-  printf("\n");
-  for(p = proc; p < &proc[NPROC]; p++){
-    if(p->state == UNUSED)
-      continue;
-    if(p->state >= 0 && p->state < NELEM(states) && states[p->state])
-      state = states[p->state];
-    else
-      state = "???";
-    printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
-  }
+    for (p = proc; p < &proc[NPROC]; p++) {
+        if (p->state == UNUSED) continue;
+        if (p->state >= 0 && p->state < NELEM(states) && states[p->state])
+            state = states[p->state];
+        else
+            state = "???";
+        printf("%d %s %s", p->pid, state, p->name);
+        printf("\n");
+    }
 }
-

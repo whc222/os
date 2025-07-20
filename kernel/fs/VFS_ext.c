@@ -24,18 +24,6 @@
 
 struct spinlock extlock;
 
-static void ext4_lock() {
-    //acquire(&extlock);
-}
-
-static void ext4_unlock() {
-    //release(&extlock);
-}
-
-static struct ext4_lock ext4_lock_ops = {ext4_lock, ext4_unlock};
-
-// static uint vfs_ext4_filetype(uint filetype);
-
 int vfs_ext4_init(void) {
     initlock(&extlock, "ext4 fs");
     ext4_device_unregister_all();
@@ -57,7 +45,6 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
     } else {
-        ext4_mount_setup_locks(fs->path, &ext4_lock_ops);
         ext4_get_sblock(fs->path, (struct ext4_sblock **)(&(fs->fs_data)));
     }
 out:
@@ -88,13 +75,11 @@ int vfs_ext_statfs(struct filesystem *fs, struct statfs *buf) {
     return err;
 }
 
-
 struct filesystem_op ext4_fs_op = {
     .mount = vfs_ext_mount,
     .umount = vfs_ext_umount,
     .statfs = vfs_ext_statfs,
 };
-
 
 int vfs_ext_umount(struct filesystem *fs) {
     int r = 0;
@@ -116,7 +101,7 @@ int vfs_ext_umount(struct filesystem *fs) {
 
 int vfs_ext_ioctl(struct file *f, int cmd, void *args) {
     int r = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_ioctl: cannot get ext4 file\n");
     }
@@ -124,33 +109,33 @@ int vfs_ext_ioctl(struct file *f, int cmd, void *args) {
     switch (cmd) {
         case FIOCLEX:
             f->f_flags |= O_CLOEXEC;
-        break;
+            break;
         case FIONCLEX:
             f->f_flags &= ~O_CLOEXEC;
-        break;
+            break;
         case FIONREAD:
             r = ext4_fsize(file);
-        break;
+            break;
         case FIONBIO:
             break;
         case FIOASYNC:
             break;
         default:
             r = -EINVAL;
-        break;
+            break;
     }
     return r;
 }
 
 int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
     int r = 0;
     if (user_addr) {
-         char *buf = kalloc();
+        char *buf = kalloc();
         uint64 mread = 0;
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
@@ -175,21 +160,21 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
-    f -> f_pos = file->fpos;
+    f->f_pos = file->fpos;
 
     return byteread;
 }
 
 int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int offset) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
@@ -223,12 +208,12 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
     r = ext4_fseek(file, f->f_pos, SEEK_SET);
     if (r != EOK) {
@@ -239,7 +224,7 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
 
 int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 bytewrite = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_write: cannot get ext4 file\n");
     }
@@ -270,13 +255,13 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fwrite(file, kbuf, n, &bytewrite);
         if (r != EOK) {
             return 0;
         }
     }
-    f -> f_pos = file->fpos;
+    f->f_pos = file->fpos;
     return bytewrite;
 }
 
@@ -291,7 +276,7 @@ int vfs_ext_flush(struct filesystem *fs) {
 
 int vfs_ext_lseek(struct file *f, int offset, int whence) {
     int r = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_lseek: cannot get ext4 file\n");
     }
@@ -307,7 +292,7 @@ int vfs_ext_lseek(struct file *f, int offset, int whence) {
 }
 
 int vfs_ext_dirclose(struct file *f) {
-    struct ext4_dir *dir = (struct ext4_dir *)f -> f_extfile;
+    struct ext4_dir *dir = (struct ext4_dir *)f->f_extfile;
     if (dir == NULL) {
         panic("vfs_ext_dirclose: cannot get ext4 file\n");
     }
@@ -322,7 +307,7 @@ int vfs_ext_dirclose(struct file *f) {
 }
 
 int vfs_ext_fclose(struct file *f) {
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_close: cannot get ext4 file\n");
     }
@@ -396,7 +381,7 @@ int vfs_ext_rm(const char *path) {
     } var;
     r = ext4_dir_open(&(var.dir), path);
     if (r == 0) {
-        (void) ext4_dir_close(&(var.dir));
+        (void)ext4_dir_close(&(var.dir));
         ext4_dir_rm(path);
     } else {
         r = ext4_fremove(path);
@@ -429,7 +414,7 @@ int vfs_ext_stat(const char *path, struct kstat *st) {
     st->st_uid = ext4_inode_get_uid(&inode);
     st->st_gid = ext4_inode_get_gid(&inode);
     st->st_rdev = 0;
-    st->st_size = (uint64) inode.size_lo;
+    st->st_size = (uint64)inode.size_lo;
     st->st_atime_sec = 0;
     st->st_atime_nsec = 0;
     st->st_mtime_sec = 0;
@@ -449,7 +434,7 @@ int vfs_ext_stat(const char *path, struct kstat *st) {
 }
 
 int vfs_ext_fstat(struct file *f, struct kstat *st) {
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     struct ext4_inode_ref ref;
     if (file == NULL) {
         panic("vfs_ext_fstat: cannot get ext4 file\n");
@@ -468,7 +453,7 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     st->st_rdev = 0;
     st->st_size = ref.inode->size_lo;
     st->st_blksize = ref.inode->size_lo / ref.inode->blocks_count_lo;
-    st->st_blocks = (uint64) ref.inode->blocks_count_lo;
+    st->st_blocks = (uint64)ref.inode->blocks_count_lo;
 
     st->st_atime_sec = ext4_inode_get_access_time(ref.inode);
     st->st_ctime_sec = ext4_inode_get_change_inode_time(ref.inode);
@@ -477,7 +462,7 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
 }
 
 int vfs_ext_statx(struct file *f, struct statx *st) {
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     struct ext4_inode_ref ref;
     if (file == NULL) {
         panic("vfs_ext_fstat: cannot get ext4 file\n");
@@ -496,7 +481,7 @@ int vfs_ext_statx(struct file *f, struct statx *st) {
     st->stx_rdev_major = 0;
     st->stx_size = ref.inode->size_lo;
     st->stx_blksize = ref.inode->size_lo / ref.inode->blocks_count_lo;
-    st->stx_blocks = (uint64) ref.inode->blocks_count_lo;
+    st->stx_blocks = (uint64)ref.inode->blocks_count_lo;
 
     st->stx_atime.tv_sec = ext4_inode_get_access_time(ref.inode);
     st->stx_ctime.tv_sec = ext4_inode_get_change_inode_time(ref.inode);
@@ -523,7 +508,8 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         }
 
         int namelen = strlen((const char *)rentry->name);
-        int reclen = sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
+        int reclen =
+            sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
         if (reclen < sizeof(struct linux_dirent64)) {
             reclen = sizeof(struct linux_dirent64);
         }
@@ -549,7 +535,7 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         d->d_reclen = reclen;
         ++index;
         totlen += d->d_reclen;
-        d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
+        d = (struct linux_dirent64 *)((char *)d + d->d_reclen);
     }
 
     return totlen;
@@ -609,7 +595,6 @@ int vfs_ext_mknod(const char *path, uint32 mode, uint32 dev) {
     return -r;
 }
 
-
 int vfs_ext_get_filesize(const char *path, uint64_t *size) {
     struct ext4_inode inode;
     struct ext4_sblock *sb = NULL;
@@ -630,11 +615,9 @@ int vfs_ext_utimens(const char *path, const struct timespec *ts) {
     int resp = EOK;
     if (!ts) {
         resp = ext4_atime_set(path, NS_to_S(TIME2NS(rdtime())));
-        if (resp != EOK)
-            return -resp;
+        if (resp != EOK) return -resp;
         resp = ext4_mtime_set(path, NS_to_S(TIME2NS(rdtime())));
-        if (resp != EOK)
-            return -resp;
+        if (resp != EOK) return -resp;
         return EOK;
     }
 
@@ -643,22 +626,20 @@ int vfs_ext_utimens(const char *path, const struct timespec *ts) {
     } else if (ts[0].tv_nsec != UTIME_OMIT) {
         resp = ext4_atime_set(path, NS_to_S(TIMESEPC2NS(ts[0])));
     }
-    if (resp != EOK)
-        return -resp;
+    if (resp != EOK) return -resp;
 
     if (ts[1].tv_nsec == UTIME_NOW) {
         resp = ext4_mtime_set(path, NS_to_S(TIME2NS(rdtime())));
     } else if (ts[1].tv_nsec != UTIME_OMIT) {
         resp = ext4_mtime_set(path, NS_to_S(TIMESEPC2NS(ts[1])));
     }
-    if (resp != EOK)
-        return -resp;
+    if (resp != EOK) return -resp;
     return EOK;
 }
 
 int vfs_ext_futimens(struct file *f, const struct timespec *ts) {
     int resp = EOK;
-    struct ext4_file *file = (struct ext4_file *) f->f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
 
     if (file == NULL) {
         panic("can't get file");
@@ -666,11 +647,9 @@ int vfs_ext_futimens(struct file *f, const struct timespec *ts) {
 
     if (!ts) {
         resp = ext4_atime_set(f->f_path, NS_to_S(TIME2NS(rdtime())));
-        if (resp != EOK)
-            return -resp;
+        if (resp != EOK) return -resp;
         resp = ext4_mtime_set(f->f_path, NS_to_S(TIME2NS(rdtime())));
-        if (resp != EOK)
-            return -resp;
+        if (resp != EOK) return -resp;
         return EOK;
     }
 
@@ -679,16 +658,14 @@ int vfs_ext_futimens(struct file *f, const struct timespec *ts) {
     } else if (ts[0].tv_nsec != UTIME_OMIT) {
         resp = ext4_atime_set(f->f_path, NS_to_S(TIMESEPC2NS(ts[0])));
     }
-    if (resp != EOK)
-        return -resp;
+    if (resp != EOK) return -resp;
 
     if (ts[1].tv_nsec == UTIME_NOW) {
         resp = ext4_mtime_set(f->f_path, NS_to_S(TIME2NS(rdtime())));
     } else if (ts[1].tv_nsec != UTIME_OMIT) {
         resp = ext4_mtime_set(f->f_path, NS_to_S(TIMESEPC2NS(ts[1])));
     }
-    if (resp != EOK)
-        return -resp;
+    if (resp != EOK) return -resp;
     return EOK;
 }
 
@@ -714,7 +691,6 @@ struct inode *vfs_ext_namei(const char *name) {
 
     return inode;
 }
-
 
 ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, uint n) {
     struct ext4_file file;
@@ -754,12 +730,12 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(&file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
     r = ext4_fseek(&file, oldoff, SEEK_SET);
     if (r != EOK) {
@@ -785,7 +761,3 @@ struct inode_operations ext4_inode_op = {
 };
 
 struct inode_operations *get_ext4_inode_op(void) { return &ext4_inode_op; }
-
-
-
-

@@ -9,8 +9,6 @@
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
 
-
-
 struct inode *find_inode(char *path, int dirfd, char *name) {
     // struct inode *ip;
     // struct proc *p = myproc();
@@ -94,7 +92,6 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
         }
     }
 
-
     while (absolute_path[0] == '/' && absolute_path[1] == '/') {
         strcpy(absolute_path, absolute_path + 1);
     }
@@ -160,9 +157,7 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
 // If parent != 0, return the inode for the parent and copy the final
 // path element into name, which must have room for DIRSIZ bytes.
 // Must be called inside a transaction since it calls iput().
-static struct inode*
-namex(char *path, int nameiparent, char *name)
-{
+static struct inode *namex(char *path, int nameiparent, char *name) {
     // struct inode *ip, *next;
     //
     // // if(*path == '/') {
@@ -197,16 +192,10 @@ namex(char *path, int nameiparent, char *name)
     return NULL;
 }
 
-struct inode*
-namei(char *path)
-{
+struct inode *namei(char *path) {
     char name[EXT4_PATH_LONG_MAX];
     get_absolute_path(path, myproc()->cwd.path, name);
     return vfs_ext_namei(name);
 }
 
-struct inode*
-nameiparent(char *path, char *name)
-{
-    return namex(path, 1, name);
-}
+struct inode *nameiparent(char *path, char *name) { return namex(path, 1, name); }

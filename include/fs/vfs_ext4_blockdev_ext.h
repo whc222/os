@@ -4,9 +4,9 @@
 #include "fs/ext4/ext4_blockdev.h"
 
 struct vfs_ext4_blockdev {
-  int dev;
-  struct ext4_blockdev bd;
-  uint8 ph_bbuf[4096];
+    int dev;
+    struct ext4_blockdev bd;
+    uint8 ph_bbuf[4096];
 };
 
 #define DEV_NAME "virtio_disk"

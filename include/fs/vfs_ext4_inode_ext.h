@@ -8,4 +8,3 @@
 struct vfs_ext4_inode_info {
     char fname[EXT4_PATH_LONG_MAX];
 };
-

@@ -4,9 +4,8 @@
 #include "param.h"
 #include "lock/lock.h"
 
-// Directory is a file containing a sequence of dirent structures.
 #define DIRSIZ 50
-#define ROOTINO  1   // root i-number
+#define ROOTINO 1  // root i-number
 #define BSIZE 512
 #define CONSOLE 1
 
@@ -26,7 +25,7 @@ struct filesystem_op {
 typedef struct filesystem_op filesystem_op_t;
 
 struct filesystem {
-    int dev; //设备号
+    int dev;  /* 设备号 */
     fs_t type;
     struct filesystem_op *fs_op;
     char *path;
@@ -43,21 +42,8 @@ void filesystem_init(void);
 void init_fs_table(void);
 void fs_init(filesystem_t *fs, int dev, fs_t fs_type, const char *path);
 
-filesystem_t *get_fs_from_path(const char *path);
-/*
- *TODO:
- *支持挂载
- */
 int fs_mount(filesystem_t *fs, uint64 rwflag, void *data);
 int fs_umount(filesystem_t *fs);
+filesystem_t *get_fs_from_path(const char *path);
 filesystem_t *get_fs_by_type(fs_t type);
 filesystem_t *get_fs_by_mount_point(const char *path);
-
-
-
-
-
-
-
-
-

@@ -1,12 +1,12 @@
 #pragma once
 
-typedef unsigned int   uint;
+typedef unsigned int uint;
 typedef unsigned short ushort;
-typedef unsigned char  uchar;
+typedef unsigned char uchar;
 
 typedef unsigned char uint8;
 typedef unsigned short uint16;
-typedef unsigned int  uint32;
+typedef unsigned int uint32;
 typedef unsigned long uint64;
 
 typedef long int64;
@@ -22,8 +22,6 @@ typedef long ssize_t;
 typedef long off_t;
 
 typedef unsigned char *byte_pointer;
-
-// typedef int bool;
 
 typedef uint64 uint64_t;
 

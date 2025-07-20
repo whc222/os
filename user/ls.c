@@ -13,14 +13,14 @@ int main(int argc, char *argv[]) {
 
     const char *path = (argc > 1) ? argv[1] : ".";
     fd = openat(AT_FDCWD, argc > 1 ? argv[1] : ".", O_RDONLY | O_DIRECTORY, 0600);
-    
+
     if (fd < 0) {
         printf("ls: cannot open %s\n", path);
         exit(-1);
     }
 
     for (;;) {
-        nread = getdents64(fd, (struct linux_dirent64 *) buf, BUF_SIZE);
+        nread = getdents64(fd, (struct linux_dirent64 *)buf, BUF_SIZE);
 
         if (nread < 0) {
             printf("ls: getdents64 failed\n");
@@ -28,11 +28,11 @@ int main(int argc, char *argv[]) {
         }
 
         if (nread == 0) {
-            break; // 目录读取完毕
+            break;  // 目录读取完毕
         }
 
         for (bpos = 0; bpos < nread;) {
-            d = (struct linux_dirent64 *) (buf + bpos);
+            d = (struct linux_dirent64 *)(buf + bpos);
 
             if (d->d_reclen == 0) {
                 break;
@@ -40,7 +40,6 @@ int main(int argc, char *argv[]) {
 
             // 忽略 . 和 .. 目录，让输出更干净
             if (strcmp(d->d_name, ".") != 0 && strcmp(d->d_name, "..") != 0) {
-                
                 // 【关键修复】使用最简单的 printf 格式！
                 // 不再使用 "%-15s"，而是用 "%s" 加上一个制表符 "\n"。
                 // 这样可以确保任何一个简单的 printf 实现都能处理。
@@ -57,7 +56,7 @@ int main(int argc, char *argv[]) {
                         break;
                 }
             }
-            
+
             bpos += d->d_reclen;
         }
     }

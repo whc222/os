@@ -11,12 +11,11 @@ struct {
     struct inode inode[NINODE];
 } itable;
 
-void inodeinit()
-{
+void inodeinit() {
     int i = 0;
 
     initlock(&itable.lock, "itable");
-    for(i = 0; i < NINODE; i++) {
+    for (i = 0; i < NINODE; i++) {
         initlock(&itable.inode[i].lock, "inode");
         itable.inode[i].i_op = get_ext4_inode_op();
     }
@@ -25,7 +24,7 @@ void inodeinit()
 struct inode *get_inode() {
     int i;
     acquire(&itable.lock);
-    for(i = 0; i < NINODE; i++) {
+    for (i = 0; i < NINODE; i++) {
         if (itable.inode[i].i_valid == 0) {
             itable.inode[i].i_valid = 1;
             break;
@@ -43,35 +42,3 @@ struct inode *free_inode(struct inode *inode) {
     release(&itable.lock);
     return inode;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

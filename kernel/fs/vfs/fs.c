@@ -9,7 +9,6 @@
 #include "defs.h"
 #include "fs/vfs/ops.h"
 
-
 filesystem_t *fs_table[VFS_MAX_FS];
 filesystem_op_t *fs_ops_table[VFS_MAX_FS] = {
     NULL,
@@ -51,8 +50,8 @@ void filesystem_init(void) {
 }
 
 int fs_mount(filesystem_t *fs, uint64 rwflag, void *data) {
-    if (fs -> fs_op -> mount) {
-        int ret = fs -> fs_op -> mount(fs, rwflag, data);
+    if (fs->fs_op->mount) {
+        int ret = fs->fs_op->mount(fs, rwflag, data);
         printf("fs_mount done: %d\n", ret);
         return ret;
     }
@@ -100,14 +99,3 @@ struct filesystem *get_fs_from_path(const char *path) {
 
     return NULL;
 }
-
-
-
-
-
-
-
-
-
-
-

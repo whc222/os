@@ -51,11 +51,12 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         iface->bwrite = blockdev_write;
         iface->close = blockdev_close;
 
-        iface -> ph_bsize = BSIZE;
+        iface->ph_bsize = BSIZE;
         iface->ph_bbuf = ph_bbuf;
-        iface->ph_bcnt = bd->part_size / (uint64) bd->bdif->ph_bsize;
+        iface->ph_bcnt = bd->part_size / (uint64)bd->bdif->ph_bsize;
 
-        printf("vfs_ext4_blockdev_init: ph_bsize=%d, ph_bcnt=%ld\n", iface->ph_bsize, iface->ph_bcnt);
+        printf("vfs_ext4_blockdev_init: ph_bsize=%d, ph_bcnt=%ld\n", iface->ph_bsize,
+               iface->ph_bcnt);
     }
     return EOK;
 }
@@ -79,18 +80,13 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
 }
 
 int vfs_ext4_blockdev_destroy(struct vfs_ext4_blockdev *vbdev) {
-    if (vbdev == NULL)
-        return -EINVAL;
+    if (vbdev == NULL) return -EINVAL;
     return EOK;
 }
 
-static int blockdev_lock(struct ext4_blockdev *bdev) {
-    return EOK;
-}
+static int blockdev_lock(struct ext4_blockdev *bdev) { return EOK; }
 
-static int blockdev_unlock(struct ext4_blockdev *bdev) {
-    return EOK;
-}
+static int blockdev_unlock(struct ext4_blockdev *bdev) { return EOK; }
 
 static int blockdev_open(struct ext4_blockdev *bdev) { return EOK; }
 
@@ -98,36 +94,24 @@ static int blockdev_close(struct ext4_blockdev *bdev) { return EOK; }
 
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt) {
     uint64 buf_ptr = (uint64)buf;
-    for(int i = 0; i < blk_cnt; i++) {
+    for (int i = 0; i < blk_cnt; i++) {
         struct buf *b = bread(0, blk_id + i);
-        memmove((void*)buf_ptr, b->data, BSIZE);
+        memmove((void *)buf_ptr, b->data, BSIZE);
         buf_ptr += BSIZE;
         brelse(b);
     }
     return EOK;
 }
 
-static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id, uint32_t blk_cnt) {
-	uint64 buf_ptr = (uint64)buf;
-	for(int i = 0; i < blk_cnt; i++) {
-		struct buf *b = bget(0, blk_id + i);
-		memmove(b->data, (void*)buf_ptr, BSIZE);
-		bwrite(b);
-		buf_ptr += BSIZE;
-		brelse(b);
-	}
-	return EOK;
+static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id,
+                          uint32_t blk_cnt) {
+    uint64 buf_ptr = (uint64)buf;
+    for (int i = 0; i < blk_cnt; i++) {
+        struct buf *b = bget(0, blk_id + i);
+        memmove(b->data, (void *)buf_ptr, BSIZE);
+        bwrite(b);
+        buf_ptr += BSIZE;
+        brelse(b);
+    }
+    return EOK;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

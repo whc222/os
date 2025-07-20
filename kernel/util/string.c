@@ -4,7 +4,7 @@
 #include "defs.h"
 
 void *memset(void *dst, int c, uint n) {
-    char *cdst = (char *) dst;
+    char *cdst = (char *)dst;
     int i;
     for (i = 0; i < n; i++) {
         cdst[i] = c;
@@ -18,8 +18,7 @@ int memcmp(const void *v1, const void *v2, uint n) {
     s1 = v1;
     s2 = v2;
     while (n-- > 0) {
-        if (*s1 != *s2)
-            return *s1 - *s2;
+        if (*s1 != *s2) return *s1 - *s2;
         s1++, s2++;
     }
 
@@ -30,8 +29,7 @@ void *memmove(void *dst, const void *src, uint n) {
     const char *s;
     char *d;
 
-    if (n == 0)
-        return dst;
+    if (n == 0) return dst;
 
     s = src;
     d = dst;
@@ -44,7 +42,6 @@ void *memmove(void *dst, const void *src, uint n) {
 
     } else
         while (n-- > 0) {
-
             *d++ = *s++;
         }
 
@@ -58,33 +55,27 @@ int memcpy(void *dst, const void *src, uint n) {
 }
 
 int strncmp(const char *p, const char *q, uint n) {
-    while (n > 0 && *p && *p == *q)
-        n--, p++, q++;
-    if (n == 0)
-        return 0;
-    return (uchar) *p - (uchar) *q;
+    while (n > 0 && *p && *p == *q) n--, p++, q++;
+    if (n == 0) return 0;
+    return (uchar)*p - (uchar)*q;
 }
 
 int strcmp(const char *p, const char *q) {
-    while (*p && *p == *q)
-        p++, q++;
-    return (uchar) *p - (uchar) *q;
+    while (*p && *p == *q) p++, q++;
+    return (uchar)*p - (uchar)*q;
 }
 
 char *strcpy(char *s, const char *t) {
     char *os = s;
-    while ((*s++ = *t++) != 0)
-        ;
+    while ((*s++ = *t++) != 0);
     return os;
 }
 
 // Like strncpy but guaranteed to NUL-terminate.
 char *strncpy(char *s, const char *t, int n) {
     char *os = s;
-    if (n <= 0)
-        return os;
-    while (n-- > 0 && (*s++ = *t++) != 0)
-        ;
+    if (n <= 0) return os;
+    while (n-- > 0 && (*s++ = *t++) != 0);
     *s = 0;
     return os;
 }
@@ -92,28 +83,27 @@ char *strncpy(char *s, const char *t, int n) {
 int strlen(const char *s) {
     int n;
 
-    for (n = 0; s[n]; n++)
-        ;
+    for (n = 0; s[n]; n++);
     return n;
 }
 
 size_t strnlen(const char *s, size_t count) {
     const char *sc;
 
-    for (sc = s; *sc != '\0' && count--; ++sc)
-        /* nothing */;
+    for (sc = s; *sc != '\0' && count--; ++sc) /* nothing */
+        ;
     return sc - s;
 }
 
 char *strchr(const char *str, int c) {
     while (*str != '\0') {
-        if (*str == (char) c) {
-            return (char *) str;
+        if (*str == (char)c) {
+            return (char *)str;
         }
         str++;
     }
     if (c == '\0') {
-        return (char *) str;
+        return (char *)str;
     }
     return NULL;
 }
@@ -148,9 +138,8 @@ char *safestrcpy(char *dest, const char *src, int n) {
     char *d = dest;
     const char *s = src;
 
-    while (--n > 0 && (*d++ = *s++) != '\0')
-        ;
+    while (--n > 0 && (*d++ = *s++) != '\0');
 
-    *d = '\0'; // ensure null-termination
+    *d = '\0';  // ensure null-termination
     return dest;
 }

@@ -23,589 +23,516 @@ int execve(char *path, char **argv, char **envp);
 
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
-static int
-argfd(int n, int *pfd, struct file **pf)
-{
-  int fd;
-  struct file *f;
+static int argfd(int n, int *pfd, struct file **pf) {
+    int fd;
+    struct file *f;
 
-  argint(n, &fd);
-  if(fd < 0 || fd >= NOFILE || (f=myproc()->ofile[fd]) == 0)
-    return -1;
-  if(pfd)
-    *pfd = fd;
-  if(pf)
-    *pf = f;
-  return 0;
+    argint(n, &fd);
+    if (fd < 0 || fd >= NOFILE || (f = myproc()->ofile[fd]) == 0) return -1;
+    if (pfd) *pfd = fd;
+    if (pf) *pf = f;
+    return 0;
 }
 
 // Allocate toa file descripr for the given file.
 // Takes over file reference from caller on success.
-static int
-fdalloc(struct file *f)
-{
-  int fd;
-  struct proc *p = myproc();
+static int fdalloc(struct file *f) {
+    int fd;
+    struct proc *p = myproc();
 
-  for(fd = 0; fd < NOFILE; fd++){
-    if(p->ofile[fd] == 0){
-      p->ofile[fd] = f;
-      return fd;
+    for (fd = 0; fd < NOFILE; fd++) {
+        if (p->ofile[fd] == 0) {
+            p->ofile[fd] = f;
+            return fd;
+        }
     }
-  }
-  return -1;
+    return -1;
 }
 
-uint64
-sys_dup(void)
-{
-  struct file *f;
-  int fd;
+uint64 sys_dup(void) {
+    struct file *f;
+    int fd;
 
-  if(argfd(0, 0, &f) < 0)
-    return -1;
-  if((fd=fdalloc(f)) < 0)
-    return -1;
-  get_fops()->dup(f);
-  return fd;
+    if (argfd(0, 0, &f) < 0) return -1;
+    if ((fd = fdalloc(f)) < 0) return -1;
+    get_fops()->dup(f);
+    return fd;
 }
 
-uint64
-sys_read(void)
-{
-  struct file *f;
-  int n;
-  uint64 p;
+uint64 sys_read(void) {
+    struct file *f;
+    int n;
+    uint64 p;
 
-  argaddr(1, &p);
-  argint(2, &n);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
-  return get_fops()->read(f, p, n);
+    argaddr(1, &p);
+    argint(2, &n);
+    if (argfd(0, 0, &f) < 0) return -1;
+    return get_fops()->read(f, p, n);
 }
 
-uint64
-sys_write(void)
-{
-  struct file *f;
-  int n;
-  uint64 p;
-  
-  argaddr(1, &p);
-  argint(2, &n);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
+uint64 sys_write(void) {
+    struct file *f;
+    int n;
+    uint64 p;
 
-  return get_fops()->write(f, p, n);
+    argaddr(1, &p);
+    argint(2, &n);
+    if (argfd(0, 0, &f) < 0) return -1;
+
+    return get_fops()->write(f, p, n);
 }
 
-uint64
-sys_close(void)
-{
-  int fd;
-  struct file *f;
+uint64 sys_close(void) {
+    int fd;
+    struct file *f;
 
-  if(argfd(0, &fd, &f) < 0)
-    return -1;
-  myproc()->ofile[fd] = 0;
-  get_fops()->close(f);
-  return 0;
+    if (argfd(0, &fd, &f) < 0) return -1;
+    myproc()->ofile[fd] = 0;
+    get_fops()->close(f);
+    return 0;
 }
 
-uint64
-sys_fstat(void)
-{
-  struct file *f;
-  uint64 st; // user pointer to struct stat
+uint64 sys_fstat(void) {
+    struct file *f;
+    uint64 st;  // user pointer to struct stat
 
-  argaddr(1, &st);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
-  return get_fops()->fstat(f, st);
+    argaddr(1, &st);
+    if (argfd(0, 0, &f) < 0) return -1;
+    return get_fops()->fstat(f, st);
 }
 
 uint64 sys_statx(void) {
-  struct file *f;
-  uint64 st; // user pointer to struct stat
-  argaddr(4, &st);
-  if(argfd(0, 0, &f) < 0)
-    return -1;
+    struct file *f;
+    uint64 st;  // user pointer to struct stat
+    argaddr(4, &st);
+    if (argfd(0, 0, &f) < 0) return -1;
 
-  return get_fops()->statx(f, st);
+    return get_fops()->statx(f, st);
 }
 
 // Create the path new as a link to the same inode as old.
-uint64
-sys_linkat(void)
-{
-  char newpath[MAXPATH], oldpath[MAXPATH];
-  int olddirfd, newdirfd, flags;
+uint64 sys_linkat(void) {
+    char newpath[MAXPATH], oldpath[MAXPATH];
+    int olddirfd, newdirfd, flags;
 
-  if (argstr(1, oldpath, MAXPATH) < 0 || argstr(3, newpath, MAXPATH) < 0) {
-    return -1;
-  }
-  argint(0, &olddirfd);
-  argint(2, &newdirfd);
-  argint(4, &flags);
-
-  // 检查 dirfd 的有效性
-  if (olddirfd != AT_FDCWD && (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
-    return -1;
-  }
-  if (newdirfd != AT_FDCWD && (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
-    return -1;
-  }
-
-  struct filesystem *fs = get_fs_from_path(oldpath);
-  if (fs == NULL) {
-    return -1;
-  }
-  if (fs->type == EXT4) {
-    const char *old_path = olddirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[olddirfd]->f_path;
-    const char *new_path = newdirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[newdirfd]->f_path;
-    char oldpath_abs[MAXPATH] = {0};
-    char newpath_abs[MAXPATH] = {0};
-    get_absolute_path(oldpath, old_path, oldpath_abs);
-    get_absolute_path(newpath, new_path, newpath_abs);
-    if (vfs_ext_link(oldpath_abs, newpath_abs) < 0) {
-      return -1;
+    if (argstr(1, oldpath, MAXPATH) < 0 || argstr(3, newpath, MAXPATH) < 0) {
+        return -1;
     }
-  }
-  return 0;
+    argint(0, &olddirfd);
+    argint(2, &newdirfd);
+    argint(4, &flags);
+
+    // 检查 dirfd 的有效性
+    if (olddirfd != AT_FDCWD &&
+        (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
+        return -1;
+    }
+    if (newdirfd != AT_FDCWD &&
+        (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
+        return -1;
+    }
+
+    struct filesystem *fs = get_fs_from_path(oldpath);
+    if (fs == NULL) {
+        return -1;
+    }
+    if (fs->type == EXT4) {
+        const char *old_path =
+            olddirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[olddirfd]->f_path;
+        const char *new_path =
+            newdirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[newdirfd]->f_path;
+        char oldpath_abs[MAXPATH] = {0};
+        char newpath_abs[MAXPATH] = {0};
+        get_absolute_path(oldpath, old_path, oldpath_abs);
+        get_absolute_path(newpath, new_path, newpath_abs);
+        if (vfs_ext_link(oldpath_abs, newpath_abs) < 0) {
+            return -1;
+        }
+    }
+    return 0;
 }
 
-//只查找被某个进程打开的文件
+// 只查找被某个进程打开的文件
 static struct file *find_file(const char *path) {
-  extern struct proc proc[NPROC];
-  struct proc *p;
-  for (int i = 0; i < NPROC; i++) {
-    p = &proc[i];
-    for (int j = 0; j < NOFILE; j++) {
-      if (p->ofile[j] && p->ofile[j]->f_count > 0  &&
-          !strcmp(p->ofile[j]->f_path, path)) {
-            return p->ofile[j];
-          }
+    extern struct proc proc[NPROC];
+    struct proc *p;
+    for (int i = 0; i < NPROC; i++) {
+        p = &proc[i];
+        for (int j = 0; j < NOFILE; j++) {
+            if (p->ofile[j] && p->ofile[j]->f_count > 0 && !strcmp(p->ofile[j]->f_path, path)) {
+                return p->ofile[j];
+            }
+        }
     }
-  }
-  return NULL;
+    return NULL;
 }
 
-uint64
-sys_unlinkat(void)
-{
-  char path[MAXPATH];
-  int dirfd, flags;
-  // uint off;
-  argint(0, &dirfd);
-  argint(2, &flags);
-  if (argstr(1, path, MAXPATH) < 0)
-    return -1;
+uint64 sys_unlinkat(void) {
+    char path[MAXPATH];
+    int dirfd, flags;
+    // uint off;
+    argint(0, &dirfd);
+    argint(2, &flags);
+    if (argstr(1, path, MAXPATH) < 0) return -1;
 
-  // 检查 dirfd 的有效性
-  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-    return -1;
-  }
-
-  struct filesystem *fs = get_fs_from_path(path);
-  if (fs == NULL) {
-    return -1;
-  }
-
-  if (fs->type == EXT4) {
-    const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH]={0};
-    get_absolute_path(path, dirpath, absolute_path);
-    struct file *f = find_file(absolute_path);
-    if (f) {
-      f->removed = 1;
-    } else if (vfs_ext_rm(absolute_path) < 0) {
-      return -1;
+    // 检查 dirfd 的有效性
+    if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+        return -1;
     }
-  }
-  return 0;
+
+    struct filesystem *fs = get_fs_from_path(path);
+    if (fs == NULL) {
+        return -1;
+    }
+
+    if (fs->type == EXT4) {
+        const char *dirpath =
+            dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+        char absolute_path[MAXPATH] = {0};
+        get_absolute_path(path, dirpath, absolute_path);
+        struct file *f = find_file(absolute_path);
+        if (f) {
+            f->removed = 1;
+        } else if (vfs_ext_rm(absolute_path) < 0) {
+            return -1;
+        }
+    }
+    return 0;
 }
-
-/*
- *检查文件是否存在
- *不存在则创建
-*/
-// static struct inode*
-// create(int dirfd, char *path, short type, short major, short minor)
-// {
-//   struct inode *ip, *dp;
-//   char name[MAXPATH]={0};
-
-//   if((dp = find_inode(path, dirfd, name)) == 0)
-//    return 0;
-
-//   if (dp->i_op == 0) {
-//     panic("create: no i_op");
-//   }
-
-//   dp->i_op->lock(dp);
-
-//   if ((ip = find_inode(path, dirfd, name)) != 0) {
-//     dp->i_op->unlock(ip);
-//     return 0;
-//   }
-
-//   ip = dp->i_op->create(dp, name, type, major, minor);
-//   return ip;
-// }
 
 uint64 sys_mknod(void) {
-  char path[MAXPATH];
-  int major, minor;
+    char path[MAXPATH];
+    int major, minor;
 
-  argint(1, &major);
-  argint(2, &minor);
+    argint(1, &major);
+    argint(2, &minor);
 
-  if (argstr(0, path, MAXPATH) < 0) {
+    if (argstr(0, path, MAXPATH) < 0) {
+        return -1;
+    }
+
+    struct filesystem *fs = get_fs_from_path(path);
+    if (fs == NULL) {
+        return -1;
+    }
+
+    if (fs->type == EXT4) {
+        char absolute_path[MAXPATH] = {0};
+        get_absolute_path(path, myproc()->cwd.path, absolute_path);
+        uint32 dev = major;
+        if (vfs_ext_mknod(absolute_path, T_CHR, dev) < 0) {
+            return -1;
+        }
+    }
     return -1;
-  }
+}
+uint64 sys_openat(void) {
+    int dirfd, flags;
+    char path[MAXPATH];
+    struct file *f;
 
-  struct filesystem *fs = get_fs_from_path(path);
-  if (fs == NULL) {
+    // Get arguments
+    argint(0, &dirfd);
+    argint(2, &flags);
+
+    // Copy the path string from userspace
+    if (argstr(1, path, MAXPATH) < 0) {
+        return -1;
+    }
+
+    // Convert flags if necessary
+    int converted_flags = flags;
+
+    // 检查 dirfd 的有效性
+    if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+        return -1;
+    }
+
+    struct filesystem *fs = get_fs_from_path(path);
+    if (fs == NULL) {
+        return -1;
+    }
+
+    if (fs->type == EXT4) {
+        const char *dirpath =
+            (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+        char absolute_path[MAXPATH] = {0};
+        get_absolute_path(path, dirpath, absolute_path);
+
+        if ((f = filealloc()) == 0) {
+            return -1;
+        }
+        int fd = -1;
+        if ((fd = fdalloc(f)) < 0) {
+            get_fops()->close(f);
+            return -1;
+        }
+        f->f_flags = converted_flags;
+        f->f_mode = 0;
+        f->f_count = 1;
+        strcpy(f->f_path, absolute_path);
+        if (vfs_ext_openat(f) < 0) {
+            get_fops()->close(f);
+            myproc()->ofile[fd] = 0;
+            return -1;
+        }
+        return fd;
+    }
     return -1;
-  }
+}
 
-  if (fs->type == EXT4) {
+uint64 sys_mkdirat(void) {
+    char path[MAXPATH];
+    int dirfd;
+    // struct inode *ip;
+    int o_mode;
+    argint(0, &dirfd);
+    argint(2, (int *)&o_mode);
+
+    if (argstr(1, path, MAXPATH) < 0) {
+        return -1;
+    }
+
+    if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+        return -1;
+    }
+
+    filesystem_t *fs = get_fs_from_path(path);
+    if (fs == NULL) {
+        return -1;
+    }
+    if (fs->type == EXT4) {
+        const char *dirpath =
+            (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+        char absolute_path[MAXPATH] = {0};
+
+        get_absolute_path(path, dirpath, absolute_path);
+        if (vfs_ext_mkdir(absolute_path, o_mode) < 0) {
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+uint64 sys_chdir(void) {
+    char path[MAXPATH];
+    struct proc *p = myproc();
+
+    if (argstr(0, path, MAXPATH) < 0) {
+        return -1;
+    }
+
+    filesystem_t *fs = get_fs_from_path(path);
+    if (fs == NULL) {
+        return -1;
+    }
+
     char absolute_path[MAXPATH] = {0};
-    get_absolute_path(path, myproc()->cwd.path, absolute_path);
-    uint32 dev = major;
-    if (vfs_ext_mknod(absolute_path, T_CHR, dev) < 0) {
-      return -1;
+    if (fs->type == EXT4) {
+        get_absolute_path(path, p->cwd.path, absolute_path);
+        if (vfs_ext_is_dir(absolute_path) != EOK) {
+            return -1;
+        }
     }
-  }
-  return -1;
-}
-uint64
-sys_openat(void)
-{
-  int dirfd, flags;
-  char path[MAXPATH];
-  struct file *f;
-
-  // Get arguments
-  argint(0, &dirfd);
-  argint(2, &flags);
-
-  // Copy the path string from userspace
-  if (argstr(1, path, MAXPATH) < 0) {
-    return -1;
-  }
-
-  // Convert flags if necessary
-  int converted_flags = flags;
-
-  // 检查 dirfd 的有效性
-  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-    return -1;
-  }
-
-  struct filesystem *fs = get_fs_from_path(path);
-  if (fs == NULL) {
-    return -1;
-  }
-  
-  if (fs->type == EXT4) {
-    const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH] = {0};
-    get_absolute_path(path, dirpath, absolute_path);
-
-    if ((f = filealloc()) == 0) {
-      return -1;
-    }
-    int fd = -1;
-    if ((fd = fdalloc(f)) < 0) {
-      get_fops()->close(f);
-      return -1;
-    }
-    f->f_flags = converted_flags;
-    f->f_mode = 0;
-    f->f_count = 1;
-    strcpy(f->f_path, absolute_path);
-    if (vfs_ext_openat(f) < 0) {
-      get_fops()->close(f);
-      myproc()->ofile[fd] = 0;
-      return -1;
-    }
-    return fd;
-  }
-  return -1;
+    strncpy(p->cwd.path, absolute_path, MAXPATH);
+    return 0;
 }
 
+uint64 sys_execve(void) {
+    char path[MAXPATH], *argv[MAXARG], *envp[MAXENV];
+    int i;
+    uint64 uargv, uarg, uenvp, uenv;
 
-uint64
-sys_mkdirat(void)
-{
-  char path[MAXPATH];
-  int dirfd;
-  // struct inode *ip;
-  int o_mode;
-  argint(0, &dirfd);
-  argint(2, (int *) &o_mode);
-
-  if (argstr(1, path, MAXPATH) < 0) {
-    return -1;
-  }
-
-  if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-    return -1;
-  }
-
-  filesystem_t *fs = get_fs_from_path(path);
-  if (fs == NULL) {
-    return -1;
-  }
-  if (fs->type == EXT4) {
-    const char *dirpath = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH]={0};
-
-    get_absolute_path(path, dirpath, absolute_path);
-    if (vfs_ext_mkdir(absolute_path, o_mode) < 0) {
-      return -1;
+    argaddr(1, &uargv);
+    argaddr(2, &uenvp);
+    if (argstr(0, path, MAXPATH) < 0) {
+        return -1;
     }
-  }
 
-  return 0;
-}
+    // Initialize arrays to track which entries were allocated
+    memset(argv, 0, sizeof(argv));
+    memset(envp, 0, sizeof(envp));
 
-uint64
-sys_chdir(void)
-{
-  char path[MAXPATH];
-  struct proc *p = myproc();
+    // Copy argv strings
+    for (i = 0;; i++) {
+        if (i >= NELEM(argv)) {
+            goto bad;
+        }
+        if (fetchaddr(uargv + sizeof(uint64) * i, (uint64 *)&uarg) < 0) {
+            goto bad;
+        }
+        if (uarg == 0) {
+            argv[i] = 0;
+            break;
+        }
+        argv[i] = kalloc();
+        if (argv[i] == 0) {
+            goto bad;
+        }
+        if (fetchstr(uarg, argv[i], PGSIZE) < 0) {
+            goto bad;
+        }
+    }
 
-  if(argstr(0, path, MAXPATH) < 0){
-    return -1;
-  }
-  
-  filesystem_t *fs = get_fs_from_path(path);
-  if (fs == NULL) {
-    return -1;
-  }
-  
-  char absolute_path[MAXPATH]={0};
-  if (fs->type == EXT4) {
-    get_absolute_path(path, p->cwd.path, absolute_path);
-    if (vfs_ext_is_dir(absolute_path) != EOK) {
-      return -1;
+    // Copy envp strings if provided
+    if (uenvp) {
+        for (i = 0;; i++) {
+            if (i >= NELEM(envp)) {
+                goto bad;
+            }
+            if (fetchaddr(uenvp + sizeof(uint64) * i, (uint64 *)&uenv) < 0) {
+                goto bad;
+            }
+            if (uenv == 0) {
+                envp[i] = 0;
+                break;
+            }
+            envp[i] = kalloc();
+            if (envp[i] == 0) goto bad;
+            if (fetchstr(uenv, envp[i], PGSIZE) < 0) goto bad;
+        }
+    } else {
+        envp[0] = 0;
     }
-  }
-  strncpy(p->cwd.path, absolute_path, MAXPATH);
-  return 0;
-}
 
-uint64
-sys_execve(void)
-{
-  char path[MAXPATH], *argv[MAXARG], *envp[MAXENV];
-  int i;
-  uint64 uargv, uarg, uenvp, uenv;
+    // printf("------------------- before execve ------------------- trapframe->era=%lx
+    // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
+    int ret = execve(path, argv, envp);
+    // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx
+    // r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry()); Clean up
+    // allocated memory - only free non-null pointers
+    for (i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
+        kfree(argv[i]);
+        argv[i] = 0;  // Mark as freed
+    }
+    if (uenvp) {
+        for (i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
+            kfree(envp[i]);
+            envp[i] = 0;  // Mark as freed
+        }
+    }
 
-  argaddr(1, &uargv);
-  argaddr(2, &uenvp);
-  if(argstr(0, path, MAXPATH) < 0) {
-    return -1;
-  }
-  
-  // Initialize arrays to track which entries were allocated
-  memset(argv, 0, sizeof(argv));
-  memset(envp, 0, sizeof(envp));
-  
-  // Copy argv strings
-  for(i=0;; i++){
-    if(i >= NELEM(argv)){
-      goto bad;
-    }
-    if(fetchaddr(uargv+sizeof(uint64)*i, (uint64*)&uarg) < 0){
-      goto bad;
-    }
-    if(uarg == 0){
-      argv[i] = 0;
-      break;
-    }
-    argv[i] = kalloc();
-    if(argv[i] == 0) {
-      goto bad;
-    }
-    if(fetchstr(uarg, argv[i], PGSIZE) < 0) {
-      goto bad;
-    }
-  }
+    return ret;
 
-  // Copy envp strings if provided
-  if (uenvp) {
-    for(i=0;; i++){
-      if(i >= NELEM(envp)){
-        goto bad;
-      }
-      if(fetchaddr(uenvp+sizeof(uint64)*i, (uint64*)&uenv) < 0){
-        goto bad;
-      }
-      if(uenv == 0){
+bad:
+    // Clean up any allocated memory on failure
+    for (i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
+        kfree(argv[i]);
+        argv[i] = 0;
+    }
+    for (i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
+        kfree(envp[i]);
         envp[i] = 0;
-        break;
-      }
-      envp[i] = kalloc();
-      if(envp[i] == 0)
-        goto bad;
-      if(fetchstr(uenv, envp[i], PGSIZE) < 0)
-        goto bad;
     }
-  } else {
-    envp[0] = 0;
-  }
-
-  // printf("------------------- before execve ------------------- trapframe->era=%lx r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
-  int ret = execve(path, argv, envp);
-  // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
-  // Clean up allocated memory - only free non-null pointers
-  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
-    kfree(argv[i]);
-    argv[i] = 0;  // Mark as freed
-  }
-  if (uenvp) {
-    for(i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
-      kfree(envp[i]);
-      envp[i] = 0;  // Mark as freed
-    }
-  }
-
-  return ret;
-
- bad:
-  // Clean up any allocated memory on failure
-  for(i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
-    kfree(argv[i]);
-    argv[i] = 0;
-  }
-  for(i = 0; i < NELEM(envp) && envp[i] != 0; i++) {
-    kfree(envp[i]);
-    envp[i] = 0;
-  }
-  return -1;
+    return -1;
 }
 
 uint64 sys_exec(void) {
-  myproc()->trapframe->a2 = 0;
-  return sys_execve();
+    myproc()->trapframe->a2 = 0;
+    return sys_execve();
 }
 
+uint64 sys_pipe2(void) {
+    uint64 fdarray;
+    struct file *rf, *wf;
+    int fd0, fd1;
+    struct proc *p = myproc();
 
-uint64
-sys_pipe2(void)
-{
-  uint64 fdarray;
-  struct file *rf, *wf;
-  int fd0, fd1;
-  struct proc *p = myproc();
-
-  argaddr(0, &fdarray);
-  if(pipealloc(&rf, &wf) < 0)
-    return -1;
-  fd0 = -1;
-  if((fd0 = fdalloc(rf)) < 0 || (fd1 = fdalloc(wf)) < 0){
-    if(fd0 >= 0)
-      p->ofile[fd0] = 0;
-    get_fops()->close(rf);
-    get_fops()->close(wf);
-    return -1;
-  }
-  if(copyout(p->pagetable, fdarray, (char*)&fd0, sizeof(fd0)) < 0 ||
-     copyout(p->pagetable, fdarray+sizeof(fd0), (char *)&fd1, sizeof(fd1)) < 0){
-    p->ofile[fd0] = 0;
-    p->ofile[fd1] = 0;
-    get_fops()->close(rf);
-    get_fops()->close(wf);
-    return -1;
-  }
-  return 0;
+    argaddr(0, &fdarray);
+    if (pipealloc(&rf, &wf) < 0) return -1;
+    fd0 = -1;
+    if ((fd0 = fdalloc(rf)) < 0 || (fd1 = fdalloc(wf)) < 0) {
+        if (fd0 >= 0) p->ofile[fd0] = 0;
+        get_fops()->close(rf);
+        get_fops()->close(wf);
+        return -1;
+    }
+    if (copyout(p->pagetable, fdarray, (char *)&fd0, sizeof(fd0)) < 0 ||
+        copyout(p->pagetable, fdarray + sizeof(fd0), (char *)&fd1, sizeof(fd1)) < 0) {
+        p->ofile[fd0] = 0;
+        p->ofile[fd1] = 0;
+        get_fops()->close(rf);
+        get_fops()->close(wf);
+        return -1;
+    }
+    return 0;
 }
-
 
 uint64 sys_getcwd(void) {
-  uint64 buf;
-  int size;
-  argint(1, &size);
-  argaddr(0, &buf);
+    uint64 buf;
+    int size;
+    argint(1, &size);
+    argaddr(0, &buf);
 
-  char path[MAXPATH];
-  strncpy(path, myproc()->cwd.path, MAXPATH);
-  if (copyout(myproc()->pagetable, buf, path, strlen(path) + 1) < 0) {
-    return 0;
-  }
-  return buf;
+    char path[MAXPATH];
+    strncpy(path, myproc()->cwd.path, MAXPATH);
+    if (copyout(myproc()->pagetable, buf, path, strlen(path) + 1) < 0) {
+        return 0;
+    }
+    return buf;
 }
 
 uint64 sys_dup3(void) {
-  struct file *f;
-  struct proc *p = myproc();
-  int oldfd, newfd, flags;
+    struct file *f;
+    struct proc *p = myproc();
+    int oldfd, newfd, flags;
 
-  if (argfd(0, &oldfd, &f) < 0) {
-    return -1;
-  }
-  argint(1, &newfd);
-  if (newfd < 0 || newfd >= NOFILE) {
-    return -1;
-  }
-  argint(2, &flags);
-  // 对于基本测试，flags应该为0
-  if (flags != 0) {
-    return -1;
-  }
-  if (oldfd == newfd) {
-    return -1;  // Linux dup3 behavior: old == new should return EINVAL
-  }
+    if (argfd(0, &oldfd, &f) < 0) {
+        return -1;
+    }
+    argint(1, &newfd);
+    if (newfd < 0 || newfd >= NOFILE) {
+        return -1;
+    }
+    argint(2, &flags);
+    // 对于基本测试，flags应该为0
+    if (flags != 0) {
+        return -1;
+    }
+    if (oldfd == newfd) {
+        return -1;  // Linux dup3 behavior: old == new should return EINVAL
+    }
 
-  // If new file descriptor is already open, close it first
-  if (p->ofile[newfd] != 0) {
-    get_fops()->close(p->ofile[newfd]);
-    p->ofile[newfd] = 0;
-  }
+    // If new file descriptor is already open, close it first
+    if (p->ofile[newfd] != 0) {
+        get_fops()->close(p->ofile[newfd]);
+        p->ofile[newfd] = 0;
+    }
 
-  // Duplicate the file descriptor
-  p->ofile[newfd] = f;
-  get_fops()->dup(f);
+    // Duplicate the file descriptor
+    p->ofile[newfd] = f;
+    get_fops()->dup(f);
 
-  return newfd;
+    return newfd;
 }
 
 uint64 sys_getdents64(void) {
-  struct file *f;
-  uint64 buf;
-  int len;
-  argfd(0, 0, &f);
-  argaddr(1, &buf);
-  argint(2, &len);
+    struct file *f;
+    uint64 buf;
+    int len;
+    argfd(0, 0, &f);
+    argaddr(1, &buf);
+    argint(2, &len);
 
-  struct linux_dirent64 *d = kalloc();
-  if (d == NULL) {
-    return -1;
-  }
-  uint64 nread = 0;
-  if ((nread = vfs_ext_getdents(f, d, len)) < 0) {
+    struct linux_dirent64 *d = kalloc();
+    if (d == NULL) {
+        return -1;
+    }
+    uint64 nread = 0;
+    if ((nread = vfs_ext_getdents(f, d, len)) < 0) {
+        kfree(d);
+        return -1;
+    }
+    len = MIN(len, nread);
+    if (copyout(myproc()->pagetable, buf, (char *)d, len) < 0) {
+        kfree(d);
+        return -1;
+    }
     kfree(d);
-    return -1;
-  }
-  len = MIN(len, nread);
-  if (copyout(myproc()->pagetable, buf, (char*)d, len) < 0) {
-    kfree(d);
-    return -1;
-  }
-  kfree(d);
-  return len;
+    return len;
 }
 
+uint64 sys_mount(void) { return 0; }
 
-uint64 sys_mount(void) {
-  return 0;
-}
-
-uint64 sys_umount2(void) {
-  return 0;
-}
-
-
+uint64 sys_umount2(void) { return 0; }
