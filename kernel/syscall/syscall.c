@@ -119,7 +119,17 @@ extern uint64 sys_uname(void);
 extern uint64 sys_mmap(void);
 extern uint64 sys_munmap(void);
 extern uint64 sys_statx(void);
-
+extern uint64 sys_set_tid_address(void);
+extern uint64 sys_getuid(void);
+extern uint64 sys_setuid(void);
+extern uint64 sys_getgid(void);
+extern uint64 sys_setgid(void);
+extern uint64 sys_geteuid(void);
+extern uint64 sys_getegid(void);
+extern uint64 sys_setreuid(void);
+extern uint64 sys_setregid(void);
+extern uint64 sys_fcntl(void);
+extern uint64 sys_exit_group(void);
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
@@ -164,6 +174,17 @@ static uint64 (*syscalls[])(void) = {
     [SYS_mmap] sys_mmap,           
     [SYS_munmap] sys_munmap,
     [SYS_statx] sys_statx,
+    [SYS_set_tid_address] sys_set_tid_address,
+    [SYS_getuid] sys_getuid,
+    [SYS_setuid] sys_setuid,
+    [SYS_getgid] sys_getgid,
+    [SYS_setgid] sys_setgid,
+    [SYS_geteuid] sys_geteuid,
+    [SYS_getegid] sys_getegid,
+    [SYS_setreuid] sys_setreuid,
+    [SYS_setregid] sys_setregid,
+    [SYS_fcntl] sys_fcntl,
+    [SYS_exit_group] sys_exit_group,
 };
 
 void syscall(void) {

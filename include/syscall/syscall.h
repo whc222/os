@@ -11,6 +11,7 @@
 #define SYS_getcwd 17
 #define SYS_dup 23
 #define SYS_dup3 24
+#define SYS_fcntl 25
 #define SYS_mkdirat 34
 #define SYS_unlinkat 35
 #define SYS_linkat 37
@@ -27,6 +28,16 @@
 #define SYS_fstat 80
 #define SYS_shutdown 88
 #define SYS_exit 93
+#define SYS_exit_group 94
+#define SYS_set_tid_address 96
+#define SYS_getuid 174
+#define SYS_setuid 146
+#define SYS_getgid 176
+#define SYS_setgid 144
+#define SYS_geteuid 175
+#define SYS_getegid 177
+#define SYS_setreuid 145
+#define SYS_setregid 143
 #define SYS_nanosleep 101
 #define SYS_sched_yield 124
 #define SYS_times 153

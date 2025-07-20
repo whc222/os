@@ -9,33 +9,6 @@
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
 
-struct inode *find_inode(char *path, int dirfd, char *name) {
-    // struct inode *ip;
-    // struct proc *p = myproc();
-    //
-    // //绝对路径 || 相对路径
-    // if (*path == '/' || dirfd == AT_FDCWD) {
-    //     ip = (name == NULL) ? namei(path) : nameiparent(path, name);
-    //     if (ip == 0) {
-    //         return 0;
-    //     }
-    //     return ip;
-    // }
-    // struct file *f;
-    // if (dirfd < 0 || dirfd >= NOFILE || (f=p->ofile[dirfd]) == 0) {
-    //     return 0;
-    // }
-    // struct inode *oldcwd = p->cwd;
-    // p->cwd = f->f_ip;
-    // ip = (name == NULL) ? namei(path) : nameiparent(path, name);
-    // p->cwd = oldcwd;
-    // if (ip == 0) {
-    //     return 0;
-    // }
-    // return ip;
-    return NULL;
-}
-
 void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     if (path == NULL) {
         strncpy(absolute_path, cwd, strlen(cwd));

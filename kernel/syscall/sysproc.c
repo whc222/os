@@ -10,6 +10,7 @@
 #include "mem.h"
 #include "fs/vfs/file.h"
 #include "fs/vfs_ext4_ext.h"
+#include "fs/fcntl.h"
 
 uint ticks0;
 
@@ -588,3 +589,251 @@ uint64 sys_munmap(void) {
 
     return 0;
 }
+
+uint64
+sys_set_tid_address(void)
+{
+  struct proc *p = myproc();
+  uint64 tidptr;
+
+  argaddr(0, &tidptr);
+
+  p->clear_child_tid = (int*)tidptr;
+
+  return p->pid;
+}
+
+// getuid - 返回real user ID
+uint64
+sys_getuid(void)
+{
+  struct proc *p = myproc();
+  return p->uid;
+}
+
+// setuid - 符合POSIX标准的实现
+uint64
+sys_setuid(void)
+{
+  int uid;
+  struct proc *p = myproc();
+  
+  argint(0, &uid);
+    
+  // 负数uid无效
+  if(uid < 0)
+    return -1;
+  
+  acquire(&p->lock);
+  
+  // 1. 如果进程有超级用户权限（euid == 0）
+  if(p->euid == 0) {
+    // root可以设置任意uid，同时更新所有三个ID
+    p->uid = uid;
+    p->euid = uid;
+    p->suid = uid;
+    release(&p->lock);
+    return 0;
+  }
+  
+  // 2. 非特权进程
+  // 只能设置euid为: real uid 或 saved set-user-ID
+  if(uid == p->uid || uid == p->suid) {
+    p->euid = uid;
+    release(&p->lock);
+    return 0;
+  }
+  
+  release(&p->lock);
+  return -1;  // EPERM
+}
+
+// getgid - 返回real group ID
+uint64
+sys_getgid(void)
+{
+  struct proc *p = myproc();
+  return p->gid;
+}
+
+// setgid - 符合POSIX标准的实现
+uint64
+sys_setgid(void)
+{
+  int gid;
+  struct proc *p = myproc();
+  
+  argint(0, &gid);
+    
+  if(gid < 0)
+    return -1;
+  
+  acquire(&p->lock);
+  
+  // 1. 超级用户权限
+  if(p->euid == 0) {
+    p->gid = gid;
+    p->egid = gid;
+    p->sgid = gid;
+    release(&p->lock);
+    return 0;
+  }
+  
+  // 2. 非特权进程
+  if(gid == p->gid || gid == p->sgid) {
+    p->egid = gid;
+    release(&p->lock);
+    return 0;
+  }
+  
+  release(&p->lock);
+  return -1;  // EPERM
+}
+
+// geteuid - 获取effective user ID
+uint64
+sys_geteuid(void)
+{
+  struct proc *p = myproc();
+  return p->euid;
+}
+
+// getegid - 获取effective group ID  
+uint64
+sys_getegid(void)
+{
+  struct proc *p = myproc();
+  return p->egid;
+}
+
+// setreuid - 设置real和effective user ID
+uint64
+sys_setreuid(void)
+{
+  int ruid, euid;
+  struct proc *p = myproc();
+  
+  argint(0, &ruid);
+  argint(1, &euid);
+  
+  acquire(&p->lock);
+  
+  // -1 表示不改变对应的ID
+  int new_ruid = (ruid == -1) ? p->uid : ruid;
+  int new_euid = (euid == -1) ? p->euid : euid;
+  
+  // 权限检查
+  if(p->euid == 0) {
+    // root可以设置任意值
+    if(ruid != -1) p->uid = new_ruid;
+    if(euid != -1) {
+      p->euid = new_euid;
+      p->suid = new_euid;  // POSIX: 当euid改变时更新suid
+    }
+  } else {
+    // 非root只能在当前real/effective/saved之间切换
+    if((ruid != -1 && ruid != p->uid && ruid != p->euid) ||
+       (euid != -1 && euid != p->uid && euid != p->euid && euid != p->suid)) {
+      release(&p->lock);
+      return -1;
+    }
+    if(ruid != -1) p->uid = new_ruid;
+    if(euid != -1) p->euid = new_euid;
+  }
+  
+  release(&p->lock);
+  return 0;
+}
+
+// setregid - 设置real和effective group ID
+uint64
+sys_setregid(void)
+{
+  int rgid, egid;
+  struct proc *p = myproc();
+  
+  argint(0, &rgid);
+  argint(1, &egid);
+  
+  acquire(&p->lock);
+  
+  int new_rgid = (rgid == -1) ? p->gid : rgid;
+  int new_egid = (egid == -1) ? p->egid : egid;
+  
+  if(p->euid == 0) {
+    if(rgid != -1) p->gid = new_rgid;
+    if(egid != -1) {
+      p->egid = new_egid;
+      p->sgid = new_egid;
+    }
+  } else {
+    if((rgid != -1 && rgid != p->gid && rgid != p->egid) ||
+       (egid != -1 && egid != p->gid && egid != p->egid && egid != p->sgid)) {
+      release(&p->lock);
+      return -1;
+    }
+    if(rgid != -1) p->gid = new_rgid;
+    if(egid != -1) p->egid = new_egid;
+  }
+  
+  release(&p->lock);
+  return 0;
+}
+
+int
+sys_exit_group(void)
+{
+    int status;
+    
+    argint(0, &status);
+
+    exit(status);
+    return 0;
+}
+
+uint64 sys_fcntl(void) {
+    int fd, cmd, arg, ret=0;
+    int new_fd;
+    struct file *f;
+    if (argfd(0, &fd, &f) < 0) {
+      return -1;
+    }
+    argint(1, &cmd);
+    argint(2, &arg);
+    switch (cmd) {
+      case F_DUPFD:
+        if ((fd = fdalloc2(f, arg)) < 0) {
+          return -1;
+        }
+        get_fops()->dup(f);
+        ret = fd;
+        break;
+      case F_DUPFD_CLOEXEC:
+  
+        if ((new_fd = fdalloc2(f, arg)) > 0) {
+          get_fops()->dup(f);
+        }
+        ret = new_fd;
+        break;
+      case F_GETFD:
+        ret = 0;
+        break;
+      case F_SETFD:
+        ret = 0;
+        break;
+      case F_GETFL:
+        ret = f->f_flags;
+        break;
+      case F_SETFL:
+        if ((((arg & O_NONBLOCK) == O_NONBLOCK) || ((arg & O_APPEND) == O_APPEND))) {
+          f->f_flags |= arg;
+          vfs_ext_lseek(f, 0, SEEK_END);
+          ret = 0;
+        }
+        ret = 0;
+        break;
+      default:
+        return 0;
+    }
+    return ret;
+  }

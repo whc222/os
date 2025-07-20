@@ -35,22 +35,6 @@ int flags2perm(int flags) {
 
 static int loadseg(pde_t *, uint64, struct inode *, uint, uint);
 
-struct commit {
-    char *path;
-    uint64 last_bss;
-    uint64 elf_bss;
-    uint64 size;
-    uint64 interp;
-    uint64 phoff;
-    uint64 phentsize;
-    uint64 phnum;
-
-    uint64 entry; /* epc */
-    uint64 a1;
-    uint64 a2;
-    uint64 sp;
-};
-
 #ifdef RISCV
 int execve(char *path, char **argv, char **envp) {
     char *s, *last;
@@ -61,11 +45,23 @@ int execve(char *path, char **argv, char **envp) {
     struct proghdr ph;
     pagetable_t pagetable = 0, oldpagetable;
     struct proc *p = myproc();
+    int has_setuid = 0, has_setgid = 0;
+    uint file_uid = 0, file_gid = 0;
 
     if ((ip = namei(path)) == 0) {
         return 0;
     }
     ip->i_op->lock(ip);
+
+    // 检查文件的setuid/setgid位
+    if (ip->i_mode & S_ISUID) {
+        has_setuid = 1;
+        file_uid = ip->i_uid;
+    }
+    if (ip->i_mode & S_ISGID) {
+        has_setgid = 1;
+        file_gid = ip->i_gid;
+    }
 
     // Check ELF header
     if (ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) goto bad;
@@ -148,11 +144,11 @@ int execve(char *path, char **argv, char **envp) {
     AUXV(AT_PHNUM, elf.phnum);
     AUXV(AT_BASE, 0);  // Remain for dynamic linking
     AUXV(AT_ENTRY, elf.entry);
-    AUXV(AT_UID, 0);
-    AUXV(AT_EUID, 0);
-    AUXV(AT_GID, 0);
-    AUXV(AT_EGID, 0);
-    AUXV(AT_SECURE, 0);
+    AUXV(AT_UID, p->uid);
+    AUXV(AT_EUID, has_setuid ? file_uid : p->euid);
+    AUXV(AT_GID, p->gid);
+    AUXV(AT_EGID, has_setgid ? file_gid : p->egid);
+    AUXV(AT_SECURE, (has_setuid || has_setgid) ? 1 : 0);
     AUXV(AT_RANDOM, sp);
     AUXV(AT_NULL, 0);
 
@@ -191,12 +187,28 @@ int execve(char *path, char **argv, char **envp) {
         if (*s == '/') last = s + 1;
     safestrcpy(p->name, last, sizeof(p->name));
 
+    // 获取进程锁
+    acquire(&p->lock);
+
+    // 处理setuid/setgid
+    if (has_setuid) {
+        p->euid = file_uid;
+        p->suid = file_uid;
+    }
+    if (has_setgid) {
+        p->egid = file_gid;
+        p->sgid = file_gid;
+    }
+
     // Commit to the user image.
     oldpagetable = p->pagetable;
     p->pagetable = pagetable;
     p->sz = sz;
     p->trapframe->epc = elf.entry;  // initial program counter = main
     p->trapframe->sp = sp;          // initial stack pointer
+
+    release(&p->lock);
+
     proc_freepagetable(oldpagetable, oldsz);
     return argc;  // this ends up in a0, the first argument to main(argc, argv)
 
@@ -252,7 +264,6 @@ enum redir {
 };
 
 int execve(char *path, char **argv, char **envp) {
-    // Keep ALL variable declarations and initialization exactly the same.
     char *s, *last;
     int i, off;
     uint64 argc, sz = 0, sp, ustack[MAXARG], stackbase;
@@ -261,18 +272,27 @@ int execve(char *path, char **argv, char **envp) {
     struct proghdr ph;
     pagetable_t pagetable = 0, oldpagetable;
     struct proc *p = myproc();
-
-    // --- STAGE 1 & 2: ELF Loading and Memory Allocation ---
-    // --- KEEP THIS ENTIRE SECTION UNCHANGED ---
-    // --- The strange uvmalloc logic might be essential for your setup. ---
+    int has_setuid = 0, has_setgid = 0;
+    uint file_uid = 0, file_gid = 0;
 
     if ((ip = namei(path)) == 0) return -1;
     ip->i_op->lock(ip);
+
+    // 检查文件的setuid/setgid位
+    if (ip->i_mode & S_ISUID) {
+        has_setuid = 1;
+        file_uid = ip->i_uid;
+    }
+    if (ip->i_mode & S_ISGID) {
+        has_setgid = 1;
+        file_gid = ip->i_gid;
+    }
+
     if (ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) goto bad;
     if (elf.magic != ELF_MAGIC) goto bad;
     if ((pagetable = proc_pagetable(p)) == 0) goto bad;
 
-    uint64 start_vaddr = 0;  // Keep local variables for this section
+    uint64 start_vaddr = 0;
     for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
         if (ip->i_op->read(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph)) goto bad;
         if (ph.type == ELF_PROG_LOAD) {
@@ -281,7 +301,6 @@ int execve(char *path, char **argv, char **envp) {
             if (start_vaddr == 0) start_vaddr = ph.vaddr;
 
             uint64 sz1;
-            // Use the exact uvmalloc call from the working version
             if ((sz1 = uvmalloc(pagetable, PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz),
                                 PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) == 0)
                 goto bad;
@@ -304,10 +323,6 @@ int execve(char *path, char **argv, char **envp) {
     uint64 oldsz = p->sz;
     sz = PGROUNDUP(sz);
 
-    // --- STAGE 3: Stack Setup ---
-    // --- KEEP THIS ENTIRE SECTION UNCHANGED ---
-    // --- The weird envp handling might be essential. ---
-
     sp = USTACK_TOP;
     stackbase = USTACK;
     uint64 sz1;
@@ -316,16 +331,14 @@ int execve(char *path, char **argv, char **envp) {
         goto bad;
     uvmclear(pagetable, USTACK);
 
-    // Use the exact same logic for envp, argv, auxv as the working version.
+    // 准备环境变量
     uint64 envp2[33];
     envp2[0] = 0;
     sp = user_push(pagetable, envp2, "UB_BINDIR=.", sp);
 
-    // (We don't use the original envp, so envc is implicitly 1)
-
+    // 推送参数字符串
     for (argc = 0; argv[argc]; argc++) {
         if (argc >= MAXARG) goto bad;
-        // We don't use user_push here, but follow the original logic
         sp -= strlen(argv[argc]) + 1;
         sp -= sp % 16;
         if (sp < stackbase) goto bad;
@@ -336,57 +349,70 @@ int execve(char *path, char **argv, char **envp) {
 
     sp -= sp % 16;
 
+    // 准备辅助向量，包含setuid/setgid信息
     uint64 aux[MAXARG * 2 + 3] = {0, 0, 0};
     alloc_aux(aux, AT_PAGESZ, PGSIZE);
     alloc_aux(aux, AT_ENTRY, elf.entry);
-    // ... add other necessary aux values if needed ...
+    alloc_aux(aux, AT_UID, p->uid);
+    alloc_aux(aux, AT_EUID, has_setuid ? file_uid : p->euid);
+    alloc_aux(aux, AT_GID, p->gid);
+    alloc_aux(aux, AT_EGID, has_setgid ? file_gid : p->egid);
+    alloc_aux(aux, AT_SECURE, (has_setuid || has_setgid) ? 1 : 0);
     sp = loadaux(pagetable, sp, aux);
 
-    // Push the custom envp pointers (envp2)
+    // 推送环境变量指针
     int tmp = envp2[0];
     sp -= (tmp + 1) * sizeof(uint64);
     sp -= sp % 16;
     if (copyout(pagetable, sp, (char *)(envp2 + 1), (tmp + 1) * sizeof(uint64)) < 0) goto bad;
-    uint64 envp_ptr = sp;  // Store the correct envp pointer
+    uint64 envp_ptr = sp;
 
-    // Push the argv pointers
+    // 推送参数指针
     sp -= (argc + 1) * sizeof(uint64);
     sp -= sp % 16;
     if (sp < stackbase) goto bad;
     if (copyout(pagetable, sp, (char *)ustack, (argc + 1) * sizeof(uint64)) < 0) goto bad;
-    uint64 argv_ptr = sp;  // Store the correct argv pointer
+    uint64 argv_ptr = sp;
 
-    // Push argc
+    // 推送argc
     sp -= sizeof(uint64);
     if (copyout(pagetable, sp, (char *)&argc, sizeof(uint64)) < 0) goto bad;
 
     uint64 final_sp = sp;
 
-    // --- STAGE 4: Commit ---
-    // --- THIS IS THE ONLY PART WE ARE FIXING ---
-
+    // 保存程序名
     for (last = s = path; *s; s++)
         if (*s == '/') last = s + 1;
     safestrcpy(p->name, last, sizeof(p->name));
+
+    // 获取进程锁
+    acquire(&p->lock);
+
+    // 处理setuid/setgid
+    if (has_setuid) {
+        p->euid = file_uid;
+        p->suid = file_uid;
+    }
+    if (has_setgid) {
+        p->egid = file_gid;
+        p->sgid = file_gid;
+    }
 
     oldpagetable = p->pagetable;
     p->pagetable = pagetable;
     p->sz = sz;
 
-    // ** THE FIX **
-    // Clear the trapframe and set ONLY the registers required by the ABI.
-    // memset(p->trapframe, 0, sizeof(*p->trapframe));
+    // 设置寄存器
     p->trapframe->era = elf.entry;
     p->trapframe->sp = final_sp;
-
-    // Correctly set a4, a5, a6 for main(argc, argv, envp)
     p->trapframe->a4 = argc;
     p->trapframe->a5 = argv_ptr;
     p->trapframe->a6 = envp_ptr;
 
-    proc_freepagetable(oldpagetable, oldsz);
+    release(&p->lock);
 
-    return 0;  // Success
+    proc_freepagetable(oldpagetable, oldsz);
+    return 0;
 
 bad:
     printf("execve: Failed for path %s\n", path);
@@ -394,6 +420,7 @@ bad:
     if (ip) ip->i_op->unlock(ip);
     return -1;
 }
+
 #endif
 
 // Load a program segment into pagetable at virtual address va.

@@ -3,6 +3,9 @@
 #include "fs/vfs/file.h"
 #include "time.h"
 
+#define S_ISUID  04000  // set-user-ID bit
+#define S_ISGID  02000  // set-group-ID bit
+
 // Saved registers for kernel context switches.
 #ifdef RISCV
 struct context {
@@ -181,6 +184,11 @@ struct proc {
     struct file_vnode cwd;        // Current directory
     char name[16];                // Process name (debugging)
     struct vma vmas[NVMA];        // Virtual Memory Areas for mmap
-
-    struct sighand *sig;          // Signal handling
+    int *clear_child_tid;         // Clear child tid
+    int uid;                 // Real user ID
+    int euid;                // Effective user ID
+    int suid;                // Saved set-user-ID
+    int gid;                 // Real group ID
+    int egid;                // Effective group ID
+    int sgid;                // Saved set-group-ID
 };

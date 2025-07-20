@@ -23,7 +23,7 @@ int execve(char *path, char **argv, char **envp);
 
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
-static int argfd(int n, int *pfd, struct file **pf) {
+int argfd(int n, int *pfd, struct file **pf) {
     int fd;
     struct file *f;
 
@@ -36,7 +36,7 @@ static int argfd(int n, int *pfd, struct file **pf) {
 
 // Allocate toa file descripr for the given file.
 // Takes over file reference from caller on success.
-static int fdalloc(struct file *f) {
+int fdalloc(struct file *f) {
     int fd;
     struct proc *p = myproc();
 
@@ -47,6 +47,21 @@ static int fdalloc(struct file *f) {
         }
     }
     return -1;
+}
+
+int
+fdalloc2(struct file *f, int start)
+{
+  int fd;
+  struct proc *p = myproc();
+
+  for(fd = start; fd < NOFILE; fd++){
+    if(p->ofile[fd] == 0){
+      p->ofile[fd] = f;
+      return fd;
+    }
+  }
+  return -1;
 }
 
 uint64 sys_dup(void) {

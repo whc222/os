@@ -125,6 +125,13 @@ static struct proc *allocproc(void) {
 found:
     p->pid = allocpid();
     p->state = USED;
+    p->clear_child_tid = 0;
+    p->uid = 0;
+    p->euid = 0;
+    p->suid = 0;
+    p->gid = 0;
+    p->egid = 0;
+    p->sgid = 0;
 
     // Allocate a trapframe page.
     if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -364,6 +371,13 @@ int fork(void) {
 
     // Cause fork to return 0 in the child.
     np->trapframe->a0 = 0;
+    np->clear_child_tid = 0;
+    np->uid = p->uid;
+    np->euid = p->euid;
+    np->suid = p->suid;
+    np->gid = p->gid;
+    np->egid = p->egid;
+    np->sgid = p->sgid;
 
     // increment reference counts on open file descriptors.
     for (i = 0; i < NOFILE; i++)
@@ -553,6 +567,21 @@ void exit(int status) {
     wakeup(p->parent);
 
     acquire(&p->lock);
+
+    if(p->clear_child_tid != 0) {
+        // 验证地址是否仍然有效（因为可能已经被unmapped）
+        uint64 va = (uint64)p->clear_child_tid;
+        uint64 pa = walkaddr(p->pagetable, va);
+        
+        if(pa != 0) {
+            // 直接写入物理地址，因为用户空间可能已经被清理
+            *(int*)pa = 0;
+            
+            // 唤醒可能在等待这个地址的进程
+            // 注意：这里使用的是虚拟地址作为channel
+            wakeup(p->clear_child_tid);
+        }
+    }
 
     p->xstate = status;
     p->state = ZOMBIE;

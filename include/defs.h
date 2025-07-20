@@ -140,6 +140,12 @@ int fetchstr(uint64, char *, int);
 int fetchaddr(uint64, uint64 *);
 void syscall();
 
+// sysfile.c
+int argfd(int, int *, struct file **);
+int fdalloc(struct file *);
+int fdalloc2(struct file *, int);
+int copyfd(struct file *, struct file *);
+
 // trap.c
 extern uint ticks;
 void trapinit(void);

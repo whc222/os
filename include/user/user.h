@@ -98,6 +98,17 @@ long times(struct tms *);
 int uname(struct utsname *);
 void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset);
 int munmap(void *addr, size_t length);
+int set_tid_address(int *tidptr);
+int getuid(void);
+int setuid(int uid);
+int getgid(void);
+int setgid(int gid);
+int geteuid(void);
+int getegid(void);
+int setreuid(int ruid, int euid);
+int setregid(int rgid, int egid);
+int fcntl(int fd, int cmd, int arg);
+int exit_group(int status);
 
 #define O_RDONLY 0x000
 #define O_WRONLY 0x001

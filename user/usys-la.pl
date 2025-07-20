@@ -56,6 +56,17 @@ entry("wait4");
 entry("shutdown");
 entry("clone");
 entry("getppid");
+entry("set_tid_address");
+entry("getuid");
+entry("setuid");
+entry("getgid");
+entry("setgid");
+entry("geteuid");
+entry("getegid");
+entry("setreuid");
+entry("setregid");
+entry("fcntl");
+entry("exit_group");
 # Note: Signal-related syscalls not implemented yet
 # entry("rt_sigaction");
 # entry("rt_sigprocmask");

@@ -39,6 +39,7 @@ int vfs_ext_is_dir(const char *path);
 int vfs_ext_dirclose(struct file *f);
 int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count);
 int vfs_ext_statx(struct file *f, struct statx *st);
+int vfs_ext_lseek(struct file *f, int offset, int whence);
 
 // inode operations
 struct inode *vfs_ext_namei(const char *name);
