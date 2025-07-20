@@ -35,56 +35,56 @@ int main() {
     }
     dup(0);  // stdout
     dup(0);  // stderr
-    // int basic_testcases = 32;
+    int basic_testcases = 32;
 
-    // printf("before chdir basic-glibc\n");
-    // chdir(basic_path_glibc);
-    // printf("after chdir basic-glibc\n");
-    // printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
-    // for (int i = 0; i < basic_testcases; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(basic_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
-
-    // chdir(basic_path_musl);
-    // printf("#### OS COMP TEST GROUP START basic-musl ####\n");
-    // for (int i = 0; i < basic_testcases; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(basic_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END basic-musl ####\n");
-
-    printf("before chdir busybox\n");
-    chdir(bb_path_musl);
-    printf("after chdir busybox\n");
-    pid = fork();
-    if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
+    printf("before chdir basic-glibc\n");
+    chdir(basic_path_glibc);
+    printf("after chdir basic-glibc\n");
+    printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
+    for (int i = 0; i < basic_testcases; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(basic_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
     }
-    if(pid == 0) {
-        execve("busybox", bb_testcode, NULL);
-        printf("init: exec busybox_testcode failed\n");
-        exit(1);
+    printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
+
+    chdir(basic_path_musl);
+    printf("#### OS COMP TEST GROUP START basic-musl ####\n");
+    for (int i = 0; i < basic_testcases; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(basic_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
     }
-    wait(0);
+    printf("#### OS COMP TEST GROUP END basic-musl ####\n");
+
+    // printf("before chdir busybox\n");
+    // chdir(bb_path_musl);
+    // printf("after chdir busybox\n");
+    // pid = fork();
+    // if (pid < 0) {
+    //   printf("init: fork failed\n");
+    //   exit(1);
+    // }
+    // if(pid == 0) {
+    //     execve("busybox", bb_testcode, NULL);
+    //     printf("init: exec busybox_testcode failed\n");
+    //     exit(1);
+    // }
+    // wait(0);
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

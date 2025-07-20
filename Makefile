@@ -34,6 +34,27 @@ OBJS_LA = \
   $(K_SRC_LA:.c=-la.o) \
   $(K_ASM_LA:.S=-la.o)
 
+# RISC-V specific objects for sh variant
+OBJS_RV_SH = \
+  boot/rv/entry.o \
+  boot/start-rv.o \
+  boot/main-rv.o \
+  boot/rv/initcode-sh.o \
+  $(K_SRC_COMMON:.c=-rv.o) \
+  $(K_ASM_COMMON:.S=-rv.o) \
+  $(K_SRC_RV:.c=-rv.o) \
+  $(K_ASM_RV:.S=-rv.o)
+
+# LoongArch specific objects for sh variant  
+OBJS_LA_SH = \
+  boot/la/entry.o \
+  boot/main-la.o \
+  boot/la/initcode-sh.o \
+  $(K_SRC_COMMON:.c=-la.o) \
+  $(K_ASM_COMMON:.S=-la.o) \
+  $(K_SRC_LA:.c=-la.o) \
+  $(K_ASM_LA:.S=-la.o)
+
 # RISC-V toolchain
 TOOLPREFIX_RV = riscv64-linux-gnu-
 QEMU_RV = qemu-system-riscv64
@@ -123,6 +144,18 @@ kernel-la: $U/initcode-la $(OBJS_LA) $K/la/kernel.ld
 	$(OBJDUMP_LA) -S kernel-la > kernel-la.asm
 	$(OBJDUMP_LA) -t kernel-la | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la.sym
 
+# RISC-V kernel build for sh variant
+kernel-rv-sh: $U/initcode-rv-sh $(OBJS_RV_SH) $K/rv/kernel.ld
+	$(LD_RV) $(LDFLAGS_RV) -T $K/rv/kernel.ld -o kernel-rv-sh $(OBJS_RV_SH) 
+	$(OBJDUMP_RV) -S kernel-rv-sh > kernel-rv-sh.asm
+	$(OBJDUMP_RV) -t kernel-rv-sh | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-rv-sh.sym
+
+# LoongArch kernel build for sh variant
+kernel-la-sh: $U/initcode-la-sh $(OBJS_LA_SH) $K/la/kernel.ld
+	$(LD_LA) $(LDFLAGS_LA) -T $K/la/kernel.ld -o kernel-la-sh $(OBJS_LA_SH) 
+	$(OBJDUMP_LA) -S kernel-la-sh > kernel-la-sh.asm
+	$(OBJDUMP_LA) -t kernel-la-sh | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la-sh.sym
+
 # RISC-V initcode build
 $U/initcode-rv: $U/initcode.S $U/init-rv.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_RV)
 	@echo "--- Building RISC-V initcode and its dependencies ---"
@@ -161,6 +194,44 @@ $U/initcode-la: $U/initcode-la.S $U/init-la.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES
 	$(OBJDUMP_LA) -S $U/initcode-la.out > $U/initcode-la.asm
 	rm -f $U/initcode-la.out
 
+# RISC-V initcode build for sh variant (using init-sh.c)
+$U/initcode-rv-sh: $U/initcode.S $U/init-sh.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_RV)
+	@echo "--- Building RISC-V initcode-sh and its dependencies ---"
+	# Step 1: Compile all necessary C source files
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/initcode-rv-sh.o $U/initcode.S
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/init-sh-rv.o $U/init-sh.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/ulib-rv.o $U/ulib.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/printf-rv.o $U/printf.c
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/umalloc-rv.o $U/umalloc.c
+	# Step 2: Generate and compile usys.S (re-using existing usys-rv.S/o)
+	# Note: usys-rv.S is already handled by $U/usys-rv.S target
+	$(CC_RV) $(CFLAGS_RV) -c -o $U/usys-rv.o $U/usys-rv.S
+	# Step 3: Link everything together
+	@echo "--- Linking RISC-V initcode-sh ---"
+	$(LD_RV) $(LDFLAGS_RV) -N -e start -Ttext 0 -o $U/initcode-rv-sh.out $U/initcode-rv-sh.o $U/init-sh-rv.o $(ULIB_O_FILES_RV)
+	$(OBJCOPY_RV) -S -O binary $U/initcode-rv-sh.out $@
+	$(OBJDUMP_RV) -S $U/initcode-rv-sh.out > $U/initcode-rv-sh.asm
+	rm -f $U/initcode-rv-sh.out
+
+# LoongArch initcode build for sh variant (using init-sh.c)
+$U/initcode-la-sh: $U/initcode-la.S $U/init-sh.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_LA)
+	@echo "--- Building LoongArch initcode-sh and its dependencies ---"
+	# Step 1: Compile all necessary C source files
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/initcode-la-sh.o $U/initcode-la.S
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/init-sh-la.o $U/init-sh.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/ulib-la.o $U/ulib.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/printf-la.o $U/printf.c
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/umalloc-la.o $U/umalloc.c
+	# Step 2: Generate and compile usys.S (re-using existing usys-la.S/o)
+	# Note: usys-la.S is already handled by $U/usys-la.S target
+	$(CC_LA) $(CFLAGS_LA) -c -o $U/usys-la.o $U/usys-la.S
+	# Step 3: Link everything together
+	@echo "--- Linking LoongArch initcode-sh ---"
+	$(LD_LA) $(LDFLAGS_LA) -N -e start -Ttext 0 -o $U/initcode-la-sh.out $U/initcode-la-sh.o $U/init-sh-la.o $(ULIB_O_FILES_LA)
+	$(OBJCOPY_LA) -S -O binary $U/initcode-la-sh.out $@
+	$(OBJDUMP_LA) -S $U/initcode-la-sh.out > $U/initcode-la-sh.asm
+	rm -f $U/initcode-la-sh.out
+
 tags: $(OBJS_RV) $(OBJS_LA) _init
 	etags *.S *.c
 
@@ -173,7 +244,7 @@ _%-rv: %-rv.o $(ULIB_RV)
 	$(OBJDUMP_RV) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-rv.sym
 
 _%-la: %-la.o $(ULIB_LA)
-	$(LD_LA) $(LDFLAGS_LA) -T $U/user.ld -o $@ $^
+	$(LD_LA) $(LDFLAGS_LA) -T $U/user-la.ld -o $@ $^
 	$(OBJDUMP_LA) -S $@ > $*-la.asm
 	$(OBJDUMP_LA) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-la.sym
 
@@ -192,13 +263,13 @@ $U/usys-la.o : $U/usys-la.S
 $U/_forktest-rv: $U/forktest-rv.o $(ULIB_RV)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
-	$(LD_RV) $(LDFLAGS_RV) -N -e main -Ttext 0 -o $U/_forktest-rv $U/forktest-rv.o $U/ulib-rv.o $U/usys-rv.o
+	$(LD_RV) $(LDFLAGS_RV) -N -e main -Ttext 0 -o $U/_forktest-rv $U/forktest-rv.o $(ULIB_RV)
 	$(OBJDUMP_RV) -S $U/_forktest-rv > $U/forktest-rv.asm
 
 $U/_forktest-la: $U/forktest-la.o $(ULIB_LA)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
-	$(LD_LA) $(LDFLAGS_LA) -N -e main -Ttext 0 -o $U/_forktest-la $U/forktest-la.o $U/ulib-la.o $U/usys-la.o
+	$(LD_LA) $(LDFLAGS_LA) -N -e main -Ttext 0 -o $U/_forktest-la $U/forktest-la.o $(ULIB_LA)
 	$(OBJDUMP_LA) -S $U/_forktest-la > $U/forktest-la.asm
 
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
@@ -213,7 +284,6 @@ UPROGS_RV=\
 	$U/_echo-rv\
 	$U/_forktest-rv\
 	$U/_grep-rv\
-	$U/_init-rv\
 	$U/_kill-rv\
 	$U/_mkdir-rv\
 	$U/_rm-rv\
@@ -227,7 +297,6 @@ UPROGS_LA=\
 	$U/_echo-la\
 	$U/_forktest-la\
 	$U/_grep-la\
-	$U/_init-la\
 	$U/_kill-la\
 	$U/_mkdir-la\
 	$U/_rm-la\
@@ -256,7 +325,7 @@ MNT_DIR := fs_mnt
 # Define image size in Megabytes (feel free to adjust)
 IMG_SIZE_MB := 256
 
-fs.img: $(UPROGS_RV) README
+fs-rv.img: $(UPROGS_RV) README
 	@echo "--- Creating filesystem image (fs.img) ---"
 	# Clean up any previous mounts or directories to be safe
 	@-umount $(MNT_DIR) 2>/dev/null || true
@@ -283,6 +352,36 @@ fs.img: $(UPROGS_RV) README
 	# 6. Clean up the temporary mount point directory
 	@rm -rf $(MNT_DIR)
 	@echo "--- Filesystem image created successfully ---"
+
+
+fs-la.img: $(UPROGS_LA) README
+	@echo "--- Creating filesystem image (fs.img) ---"
+	# Clean up any previous mounts or directories to be safe
+	@-umount $(MNT_DIR) 2>/dev/null || true
+	@rm -rf $(MNT_DIR)
+	# 1. Create a zero-filled image file
+	@echo "Creating a $(IMG_SIZE_MB)MB disk image..."
+	@dd if=/dev/zero of=fs.img bs=1M count=$(IMG_SIZE_MB)
+	# 2. Format the image with an ext4 filesystem using compatible options
+	@echo "Formatting with ext4 (disabling metadata_csum for lwext4 compatibility)..."
+	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs.img
+	# 3. Create a mount point and mount the image
+	@echo "Mounting the image..."
+	@mkdir -p $(MNT_DIR)
+	@mount fs.img $(MNT_DIR)
+	# 4. Copy README and all user programs into the image's root
+	@echo "Copying user programs..."
+	@cp README $(MNT_DIR)/
+	@for prog in $(UPROGS_LA); do \
+		cp $$prog $(MNT_DIR)/`basename $$prog | sed 's/^_//' | sed 's/-la$$//'`; \
+	done
+	# 5. Unmount the image
+	@echo "Unmounting the image..."
+	@umount $(MNT_DIR)
+	# 6. Clean up the temporary mount point directory
+	@rm -rf $(MNT_DIR)
+	@echo "--- Filesystem image created successfully ---"
+
 
 -include kernel/*.d user/*.d
 
@@ -321,6 +420,13 @@ boot/rv/initcode.o: boot/rv/initcode.S $U/initcode-rv
 boot/la/initcode.o: boot/la/initcode.S $U/initcode-la
 	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
 
+# New initcode object files for sh variant
+boot/rv/initcode-sh.o: boot/rv/initcode-sh.S $U/initcode-rv-sh
+	$(CC_RV) $(CFLAGS_RV) -c -o $@ $< 
+
+boot/la/initcode-sh.o: boot/la/initcode-sh.S $U/initcode-la-sh
+	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
+
 all: kernel-rv kernel-la
 
 clean: 
@@ -332,6 +438,10 @@ clean:
 	fs.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	$(UPROGS_RV) $(UPROGS_LA)
+
+# New clean rules for sh variant
+	rm -f $U/initcode-rv-sh $U/initcode-la-sh $U/initcode-rv-sh.out $U/initcode-la-sh.out \
+	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm kernel-rv-sh.sym kernel-la-sh.sym
 
 # try to generate a unique GDB port
 GDBPORT = $(shell expr `id -u` % 5000 + 26000)
@@ -360,11 +470,31 @@ QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
 
+# RISC-V QEMU options for sh variant (using fs.img)
+QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_SH_RV += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+QEMUOPTS_SH_RV += -rtc base=utc
+
+# LoongArch QEMU options for sh variant (using fs.img)
+QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -nographic -smp 1
+QEMUOPTS_SH_LA += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
+QEMUOPTS_SH_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
+QEMUOPTS_SH_LA += -rtc base=utc
+
 qemu: kernel-rv sdcard-rv.img
 	$(QEMU_RV) $(QEMUOPTS_RV)
 
 qemu-la: kernel-la sdcard-la.img
 	$(QEMU_LA) $(QEMUOPTS_LA)
+
+# New qemu targets for sh variant
+qemu-sh: kernel-rv-sh fs-rv.img
+	$(QEMU_RV) $(QEMUOPTS_SH_RV)
+
+qemu-la-sh: kernel-la-sh fs-la.img
+	$(QEMU_LA) $(QEMUOPTS_SH_LA)
 
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@
@@ -377,4 +507,4 @@ qemu-gdb-la: kernel-la .gdbinit
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU_LA) $(QEMUOPTS_LA) -S $(QEMUGDB_LA)
 
-.PHONY: all qemu qemu-la qemu-gdb qemu-gdb-la clean tags
+.PHONY: all qemu qemu-la qemu-gdb qemu-gdb-la clean tags qemu-sh qemu-la-sh
