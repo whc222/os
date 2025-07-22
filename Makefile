@@ -291,6 +291,7 @@ UPROGS_RV=\
 	$U/_wc-rv\
 	$U/_ls-rv\
 	$U/_zombie-rv\
+	$U/_sigtest-rv\
 
 UPROGS_LA=\
 	$U/_cat-la\
@@ -304,6 +305,7 @@ UPROGS_LA=\
 	$U/_wc-la\
 	$U/_ls-la\
 	$U/_zombie-la\
+	$U/_sigtest-la\
 
 #
 # === MODIFIED SECTION: Building the ext4 Filesystem Image ===

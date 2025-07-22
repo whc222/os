@@ -130,6 +130,14 @@ extern uint64 sys_setreuid(void);
 extern uint64 sys_setregid(void);
 extern uint64 sys_fcntl(void);
 extern uint64 sys_exit_group(void);
+extern uint64 sys_kills(void);
+extern uint64 sys_tkill(void);
+extern uint64 sys_tgkill(void);
+extern uint64 sys_rt_sigaction(void);
+extern uint64 sys_rt_sigprocmask(void);
+extern uint64 sys_rt_sigtimedwait(void);
+extern uint64 sys_rt_sigreturn(void);
+
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
@@ -185,6 +193,13 @@ static uint64 (*syscalls[])(void) = {
     [SYS_setregid] sys_setregid,
     [SYS_fcntl] sys_fcntl,
     [SYS_exit_group] sys_exit_group,
+    [SYS_kills] sys_kills,
+    [SYS_tkill] sys_tkill,
+    [SYS_tgkill] sys_tgkill,
+    [SYS_rt_sigaction] sys_rt_sigaction,
+    [SYS_rt_sigprocmask] sys_rt_sigprocmask,
+    [SYS_rt_sigtimedwait] sys_rt_sigtimedwait,
+    [SYS_rt_sigreturn] sys_rt_sigreturn,
 };
 
 void syscall(void) {

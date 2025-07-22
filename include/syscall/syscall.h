@@ -53,3 +53,11 @@
 #define SYS_waitpid 247
 #define SYS_wait4 260
 #define SYS_statx 291
+
+#define SYS_kills            129
+#define SYS_tkill           130
+#define SYS_tgkill          131
+#define SYS_rt_sigaction    134
+#define SYS_rt_sigprocmask  135
+#define SYS_rt_sigtimedwait 137
+#define SYS_rt_sigreturn    139

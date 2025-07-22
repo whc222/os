@@ -147,6 +147,8 @@ struct trapframe {
 };
 #endif
 
+#include "signal.h"
+
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
 // Virtual Memory Area for mmap
@@ -191,4 +193,10 @@ struct proc {
     int gid;                 // Real group ID
     int egid;                // Effective group ID
     int sgid;                // Saved set-group-ID
+
+    // 信号相关
+    sigset_t sig_blocked;              // 信号屏蔽字
+    uint64 sig_pending;                // 待处理信号位图
+    struct sig_handlers *sig_handlers;  // 信号处理器表
+    struct sig_context *sig_context;    // 信号处理上下文栈
 };

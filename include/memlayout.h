@@ -63,6 +63,8 @@
 // each surrounded by invalid guard pages.
 #define KSTACK(p) (TRAMPOLINE - ((p) + 1) * 2 * PGSIZE)
 
+#define SIG_TRAMPOLINE   (TRAMPOLINE - PGSIZE)
+
 // User memory layout.
 // Address zero first:
 //   text
@@ -72,7 +74,7 @@
 //   ...
 //   TRAPFRAME (p->trapframe, used by the trampoline)
 //   TRAMPOLINE (the same page as in the kernel)
-#define TRAPFRAME (TRAMPOLINE - PGSIZE)
+#define TRAPFRAME (SIG_TRAMPOLINE - PGSIZE)
 
 #elif defined(LOONGARCH)
 // Physical memory layout
@@ -130,6 +132,7 @@
 //   KSRACK (used for kernel thread)
 //   TRAPFRAME (p->trapframe, used by the uservec)
 #define TRAPFRAME (MAXVA - PGSIZE)
+#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
 
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
 

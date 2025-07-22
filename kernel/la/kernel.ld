@@ -23,6 +23,11 @@ SECTIONS
     . = ALIGN(0x1000);
     _merrentry = .;
     *(merrentry)
+    . = ALIGN(0x1000);
+    _sig_trampoline = .;
+    *(sigtrampsec)
+    . = ALIGN(0x1000);
+    ASSERT(. - _sig_trampoline == 0x1000, "error: signal trampoline larger than one page");
     PROVIDE(etext = .);
   }
 

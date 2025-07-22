@@ -67,8 +67,11 @@ entry("setreuid");
 entry("setregid");
 entry("fcntl");
 entry("exit_group");
-# Note: Signal-related syscalls not implemented yet
-# entry("rt_sigaction");
-# entry("rt_sigprocmask");
-# entry("tkill");
 
+entry("kills");
+entry("tkill");
+entry("tgkill");
+entry("rt_sigaction");
+entry("rt_sigprocmask");
+entry("rt_sigtimedwait");
+entry("rt_sigreturn");

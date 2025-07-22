@@ -133,6 +133,8 @@ found:
     p->egid = 0;
     p->sgid = 0;
 
+    sig_init(p);
+
     // Allocate a trapframe page.
     if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
         freeproc(p);
@@ -192,6 +194,8 @@ static void freeproc(struct proc *p) {
         uvmunmap(p->pagetable, 0, PGROUNDUP(p->sz) / PGSIZE, 1);
     }
 
+    sig_cleanup(p);
+
     if (p->pagetable)
         proc_freepagetable(p->pagetable, 0);  // Pass 0 since we already freed user pages
     p->pagetable = 0;
@@ -207,53 +211,81 @@ static void freeproc(struct proc *p) {
 
 // Create a user page table for a given process, with no user memory,
 // but with trampoline and trapframe pages.
-pagetable_t proc_pagetable(struct proc *p) {
-    pagetable_t pagetable;
+pagetable_t
+proc_pagetable(struct proc *p)
+{
+  pagetable_t pagetable;
 
-    // An empty page table.
-    pagetable = uvmcreate();
-    if (pagetable == 0) return 0;
+  // An empty page table.
+  pagetable = uvmcreate();
+  if(pagetable == 0)
+    return 0;
 #ifdef RISCV
-    // map the trampoline code (for system call return)
-    // at the highest user virtual address.
-    // only the supervisor uses it, on the way
-    // to/from user space, so not PTE_U.
-    if (mappages(pagetable, TRAMPOLINE, PGSIZE, (uint64)trampoline, PTE_R | PTE_X) < 0) {
-        uvmfree(pagetable, 0);
-        return 0;
-    }
-    // map the trapframe page just below the trampoline page, for
-    // trampoline.S.
-    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe), PTE_R | PTE_W) < 0) {
-        uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-        uvmfree(pagetable, 0);
-        return 0;
-    }
+  // map the trampoline code (for system call return)
+  // at the highest user virtual address.
+  // only the supervisor uses it, on the way
+  // to/from user space, so not PTE_U.
+  if(mappages(pagetable, TRAMPOLINE, PGSIZE,
+              (uint64)trampoline, PTE_R | PTE_X) < 0){
+    uvmfree(pagetable, 0);
+    return 0;
+  }
+
+  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
+            (uint64)sig_trampoline, PTE_R | PTE_X | PTE_U) < 0) {
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+            }
+
+  // map the trapframe page just below the trampoline page, for
+  // trampoline.S.
+  if(mappages(pagetable, TRAPFRAME, PGSIZE,
+              (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+  }
 #elif defined(LOONGARCH)
-    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe),
-                 PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0) {
-        uvmfree(pagetable, 0);
-        return 0;
-    }
+  if(mappages(pagetable, TRAPFRAME, PGSIZE,
+              (uint64)(p->trapframe), PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0){
+    uvmfree(pagetable, 0);
+    return 0;
+              }
+
+
+  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
+          (uint64)sig_trampoline, PTE_P | PTE_MAT | PTE_D | PTE_U) < 0) {
+    printf("Fail to map sig_trampoline\n");
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+          }
+
 
 #endif
-    static int first = 0;
-    if (!first) {
-        first = 1;
-    }
-    return pagetable;
+  static int first = 0;
+  if (!first) {
+    printf("sig_trampoline: %p %p\n",sig_trampoline, walk(pagetable, SIG_TRAMPOLINE, 0));
+    first = 1;
+  }
+  return pagetable;
 }
 
 // Free a process's page table, and free the
 // physical memory it refers to.
-void proc_freepagetable(pagetable_t pagetable, uint64 sz) {
+void
+proc_freepagetable(pagetable_t pagetable, uint64 sz)
+{
 #ifdef RISCV
-    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmunmap(pagetable, TRAPFRAME, 1, 0);
-#elif defined(LOONGARCH)
-    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, TRAMPOLINE, 1, 0);
 #endif
-    uvmfree(pagetable, sz);
+  uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+
+
+  uvmfree(pagetable, sz);
 }
 
 // a user program that calls exec("/init")
