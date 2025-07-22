@@ -147,6 +147,12 @@ struct trapframe {
 };
 #endif
 
+struct sysinfo{
+    uint64 uptime; //系统运行时间
+    uint64 freeram; //空闲内存
+    uint64 procs; //进程数
+};
+
 #include "signal.h"
 
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };

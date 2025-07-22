@@ -61,3 +61,22 @@
 #define SYS_rt_sigprocmask  135
 #define SYS_rt_sigtimedwait 137
 #define SYS_rt_sigreturn    139
+
+#define SYS_sendfile 71
+#define SYS_ppoll 73
+#define SYS_gettid 178
+
+#define SYS_writev 66
+#define SYS_set_robust_list 99
+
+#define SYS_readlinkat 78
+#define SYS_clock_gettime 113
+#define SYS_prlimit64 261
+#define SYS_getrandom 278
+#define SYS_fstatat 79
+#define SYS_ioctl 29
+#define SYS_syslog 116
+
+#define SYS_faccessat 48
+#define SYS_sysinfo 179
+#define SYS_clock_nanosleep 115

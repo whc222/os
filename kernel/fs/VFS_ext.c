@@ -761,3 +761,17 @@ struct inode_operations ext4_inode_op = {
 };
 
 struct inode_operations *get_ext4_inode_op(void) { return &ext4_inode_op; }
+
+
+int vfs_ext_readlink(const char *path, uint64 ubuf, size_t bufsize) {
+    uint64 readbytes = 0;
+    char linkpath[MAXPATH];
+    int r = ext4_readlink(path, linkpath, bufsize, &readbytes);
+    if (r != EOK) {
+        return -r;
+    }
+    if (copyout(myproc()->pagetable, ubuf, linkpath, readbytes) != 0) {
+        return -1;
+    }
+    return EOK;
+}

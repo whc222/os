@@ -52,6 +52,13 @@ struct devsw {
 
 extern struct devsw devsw[];
 
+struct iovec {
+    void *iov_base;   // 缓冲区起始地址
+    int iov_len;   // 缓冲区长度
+};
+
+#define IOV_MAX 1024
+
 void    fileinit(void);
 struct  ext4_dir *alloc_ext4_dir(void);
 struct  ext4_file *alloc_ext4_file(void);

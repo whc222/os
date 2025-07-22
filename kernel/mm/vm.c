@@ -234,7 +234,11 @@ int mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 pe
     // printf("mappages: va: %lx, size: %lx, pa: %lx, perm: %lx\n", va, size, pa, perm);
     for (;;) {
         if ((pte = walk(pagetable, a, 1)) == 0) return -1;
-        if (*pte & PTE_V) panic("mappages: remap");
+        if (*pte & PTE_V) {
+            // printf("mappages remap panic: va=%lx, pte=%lx, pa=%lx, perm=%lx, DMWIN_MASK=%lx\n",
+            //        a, *pte, PTE2PA(*pte), perm, DMWIN_MASK);
+            panic("mappages: remap");
+        }
         *pte = PA2PTE(pa) | perm | PTE_V;
         if (a == last) break;
         a += PGSIZE;

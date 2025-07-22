@@ -70,10 +70,14 @@ int execve(char *path, char **argv, char **envp) {
 
     if ((pagetable = proc_pagetable(p)) == 0) goto bad;
 
+    // printf("execve: Loading %s, ELF entry point: 0x%lx\n", path, elf.entry);
+
     // Load program into memory.
     for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
         if (ip->i_op->read(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph)) goto bad;
         if (ph.type != ELF_PROG_LOAD) continue;
+        // printf("execve: Loading segment vaddr=0x%lx, filesz=0x%lx, memsz=0x%lx, off=0x%lx, flags=0x%x\n",
+               // ph.vaddr, ph.filesz, ph.memsz, ph.off, ph.flags);
         if (ph.memsz < ph.filesz) goto bad;
         if (ph.vaddr + ph.memsz < ph.vaddr) goto bad;
         uint64 sz1;

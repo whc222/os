@@ -137,6 +137,21 @@ extern uint64 sys_rt_sigaction(void);
 extern uint64 sys_rt_sigprocmask(void);
 extern uint64 sys_rt_sigtimedwait(void);
 extern uint64 sys_rt_sigreturn(void);
+extern uint64 sys_sendfile(void);
+extern uint64 sys_ppoll(void);
+extern uint64 sys_gettid(void);
+extern uint64 sys_writev(void);
+extern uint64 sys_set_robust_list(void);
+extern uint64 sys_readlinkat(void);
+extern uint64 sys_clock_gettime(void);
+extern uint64 sys_prlimit64(void);
+extern uint64 sys_getrandom(void);
+extern uint64 sys_fstatat(void);
+extern uint64 sys_ioctl(void);
+extern uint64 sys_syslog(void);
+extern uint64 sys_faccessat(void);
+extern uint64 sys_sysinfo(void);
+extern uint64 sys_clock_nanosleep(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -200,6 +215,21 @@ static uint64 (*syscalls[])(void) = {
     [SYS_rt_sigprocmask] sys_rt_sigprocmask,
     [SYS_rt_sigtimedwait] sys_rt_sigtimedwait,
     [SYS_rt_sigreturn] sys_rt_sigreturn,
+    [SYS_sendfile] sys_sendfile,
+    [SYS_ppoll] sys_ppoll,
+    [SYS_gettid] sys_gettid,
+    [SYS_writev] sys_writev,
+    [SYS_set_robust_list] sys_set_robust_list,
+    [SYS_readlinkat] sys_readlinkat,
+    [SYS_clock_gettime] sys_clock_gettime,
+    [SYS_prlimit64] sys_prlimit64,
+    [SYS_getrandom] sys_getrandom,
+    [SYS_fstatat] sys_fstatat,
+    [SYS_ioctl] sys_ioctl,
+    [SYS_syslog] sys_syslog,
+    [SYS_faccessat] sys_faccessat,
+    [SYS_sysinfo] sys_sysinfo,
+    [SYS_clock_nanosleep] sys_clock_nanosleep,
 };
 
 void syscall(void) {

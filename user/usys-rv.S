@@ -285,3 +285,78 @@ rt_sigreturn:
  li a7, SYS_rt_sigreturn
  ecall
  ret
+.global sendfile
+sendfile:
+ li a7, SYS_sendfile
+ ecall
+ ret
+.global ppoll
+ppoll:
+ li a7, SYS_ppoll
+ ecall
+ ret
+.global gettid
+gettid:
+ li a7, SYS_gettid
+ ecall
+ ret
+.global writev
+writev:
+ li a7, SYS_writev
+ ecall
+ ret
+.global set_robust_list
+set_robust_list:
+ li a7, SYS_set_robust_list
+ ecall
+ ret
+.global readlinkat
+readlinkat:
+ li a7, SYS_readlinkat
+ ecall
+ ret
+.global clock_gettime
+clock_gettime:
+ li a7, SYS_clock_gettime
+ ecall
+ ret
+.global prlimit64
+prlimit64:
+ li a7, SYS_prlimit64
+ ecall
+ ret
+.global getrandom
+getrandom:
+ li a7, SYS_getrandom
+ ecall
+ ret
+.global fstatat
+fstatat:
+ li a7, SYS_fstatat
+ ecall
+ ret
+.global ioctl
+ioctl:
+ li a7, SYS_ioctl
+ ecall
+ ret
+.global syslog
+syslog:
+ li a7, SYS_syslog
+ ecall
+ ret
+.global faccessat
+faccessat:
+ li a7, SYS_faccessat
+ ecall
+ ret
+.global sysinfo
+sysinfo:
+ li a7, SYS_sysinfo
+ ecall
+ ret
+.global clock_nanosleep
+clock_nanosleep:
+ li a7, SYS_clock_nanosleep
+ ecall
+ ret

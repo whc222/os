@@ -19,6 +19,8 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/ops.h"
 #include "fs/vfs_ext4_ext.h"
+#include "ioctl.h"
+
 int execve(char *path, char **argv, char **envp);
 
 // Fetch the nth word-sized system call argument as a file descriptor
@@ -551,3 +553,68 @@ uint64 sys_getdents64(void) {
 uint64 sys_mount(void) { return 0; }
 
 uint64 sys_umount2(void) { return 0; }
+
+uint64 sys_readlinkat(void) {
+    char path[MAXPATH];
+    int dirfd;
+    uint64 ubuf;
+    int bufsize;
+    argint(0, &dirfd);
+    argaddr(2, &ubuf);
+    argint(3, &bufsize);
+    if (argstr(1, path, MAXPATH) < 0) {
+      return -1;
+    }
+    const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+    char absolute_path[MAXPATH]={0};
+    get_absolute_path(path, dirpath, absolute_path);
+    // printf("%s\n", absolute_path);
+    if (vfs_ext_readlink(absolute_path, ubuf, bufsize) < 0) {
+      return -1;
+    }
+    return 0;
+  }
+
+  uint64 sys_ioctl(void) {
+    int fd;
+    struct file *f;
+    int request;
+    uint64 arg;
+    if (argfd(0, &fd, &f) < 0) {
+      return -1;
+    }
+    argint(1, &request);
+    argaddr(2, &arg);
+    switch (request) {
+      case TIOCGWINSZ:
+        {
+          struct winsize ws;
+          ws.ws_col = 80;
+          ws.ws_row = 24;
+          if (copyout(myproc()->pagetable, arg, (char*)&ws, sizeof(ws)) < 0)
+            return -1;
+        }
+        break;
+      default:
+        return 0;
+    }
+    return 0;
+  }
+
+  uint64 sys_faccessat(void) {
+    int dirfd, mode, flags;
+    char path[MAXPATH];
+    argint(0, &dirfd);
+    argint(2, &mode);
+    argint(3, &flags);
+    if (argstr(1, path, MAXPATH) < 0) {
+      return -1;
+    }
+    const char *dirpath = dirfd == AT_FDCWD ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
+    char absolute_path[MAXPATH] = {0};
+    get_absolute_path(path, dirpath, absolute_path);
+    // if (vfs_ext_faccessat(absolute_path, mode) < 0) {
+    //   return -1;
+    // }
+    return 0;
+  }

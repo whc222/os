@@ -11,8 +11,20 @@
 #include "fs/vfs/file.h"
 #include "fs/vfs_ext4_ext.h"
 #include "fs/fcntl.h"
+#include "pipe.h"
+#include "poll.h"
+#include "fs/vfs/ops.h"
 
 uint ticks0;
+
+char syslogbuffer[1024];
+int bufferlength = 0;
+
+void initlogbuffer() {
+    bufferlength = 0;
+    strncpy(syslogbuffer, "[log]init done\n", 1024);
+    bufferlength += strlen(syslogbuffer);
+}
 
 uint64 sys_exit(void) {
     int n;
@@ -349,11 +361,16 @@ uint64 sys_uname(void) {
     memset(&uts, 0, sizeof(uts));
 
     // Set system information
-    strncpy(uts.sysname, "xv6", sizeof(uts.sysname) - 1);
-    strncpy(uts.nodename, "xv6-node", sizeof(uts.nodename) - 1);
-    strncpy(uts.release, "1.0", sizeof(uts.release) - 1);
-    strncpy(uts.version, "xv6-riscv", sizeof(uts.version) - 1);
+    strncpy(uts.sysname, "SpringOS", sizeof(uts.sysname) - 1);
+    strncpy(uts.nodename, "SpringOS-node", sizeof(uts.nodename) - 1);
+    strncpy(uts.release, "4.19.0", sizeof(uts.release) - 1);
+#ifdef RISCV
+    strncpy(uts.version, "SpringOS-riscv", sizeof(uts.version) - 1);
     strncpy(uts.machine, "riscv64", sizeof(uts.machine) - 1);
+#elif defined(LOONGARCH)
+    strncpy(uts.version, "SpringOS-loongarch", sizeof(uts.version) - 1);
+    strncpy(uts.machine, "loongarch64", sizeof(uts.machine) - 1);
+#endif
 
     // Copy the result to user space
     if (copyout(myproc()->pagetable, utsname_addr, (char *)&uts, sizeof(uts)) < 0) {
@@ -386,8 +403,8 @@ static int find_vma_by_addr(struct proc *p, uint64 addr) {
 
 // Find a suitable virtual address for mmap
 static uint64 find_mmap_addr(struct proc *p, uint64 length) {
-    // Start searching from TRAPFRAME downwards
-    uint64 start = TRAPFRAME;
+    // Start searching from SIG_TRAMPOLINE downwards to avoid conflicts with trapframe and signal trampoline
+    uint64 start = SIG_TRAMPOLINE - PGSIZE; // TODO
 
     // Round down to page boundary
     start = PGROUNDDOWN(start);
@@ -837,3 +854,550 @@ uint64 sys_fcntl(void) {
     }
     return ret;
   }
+
+  uint64 sys_gettid(void) {
+    return myproc()->pid;
+  }
+
+  uint64 sys_sendfile(void) {
+    int out_fd, in_fd;
+    uint64 offset_addr;
+    size_t count;
+    struct file *in_file, *out_file;
+    
+    // 获取参数
+    argint(0, &out_fd);
+    argint(1, &in_fd);
+    argaddr(2, &offset_addr);
+    argaddr(3, (uint64*)&count);
+    
+    printf("sendfile: out_fd=%d, in_fd=%d, count=%lu\n", out_fd, in_fd, count);
+    
+    // 基本检查
+    if (in_fd < 0 || in_fd >= NOFILE || myproc()->ofile[in_fd] == 0) {
+        printf("sendfile: invalid in_fd %d\n", in_fd);
+        return -1;
+    }
+    if (out_fd < 0 || out_fd >= NOFILE || myproc()->ofile[out_fd] == 0) {
+        printf("sendfile: invalid out_fd %d\n", out_fd);
+        return -1;
+    }
+    
+    if (count == 0) {
+        printf("sendfile: count is 0, returning 0\n");
+        return 0;
+    }
+    
+    in_file = myproc()->ofile[in_fd];
+    out_file = myproc()->ofile[out_fd];
+    
+    printf("sendfile: files opened, types: in=%d, out=%d\n", 
+           in_file->f_type, out_file->f_type);
+    
+    // 处理offset参数
+    off_t original_offset = in_file->f_pos;
+    if (offset_addr != 0) {
+        off_t offset;
+        if (copyin(myproc()->pagetable, (char*)&offset, offset_addr, sizeof(offset)) < 0) {
+            return -1;
+        }
+        printf("sendfile: seeking to offset %ld\n", offset);
+        vfs_ext_lseek(in_file, offset, SEEK_SET);
+    } else {
+        // 关键修复：明确地seeking到文件开始
+        printf("sendfile: seeking to start of file\n");
+        vfs_ext_lseek(in_file, 0, SEEK_SET);
+    }
+    
+    printf("sendfile: after seek, file position is %ld\n", in_file->f_pos);
+    
+    // 限制传输大小
+    if (count > PGSIZE) {
+        count = PGSIZE;
+        printf("sendfile: limiting count to %lu\n", count);
+    }
+    
+    // 分配缓冲区
+    char *buffer = kalloc();
+    if (!buffer) {
+        printf("sendfile: kalloc failed\n");
+        return -1;
+    }
+    
+    // 关键修复：直接使用vfs_ext_read而不是通过函数指针
+    printf("sendfile: calling vfs_ext_read directly\n");
+    ssize_t bytes_read = vfs_ext_read(in_file, 0, (uint64)buffer, count);
+    
+    printf("sendfile: vfs_ext_read returned %ld bytes\n", bytes_read);
+    
+    if (bytes_read <= 0) {
+        printf("sendfile: read failed or EOF\n");
+        kfree(buffer);
+        
+        // 恢复原始位置
+        if (offset_addr == 0) {
+            vfs_ext_lseek(in_file, original_offset, SEEK_SET);
+        }
+        return bytes_read;
+    }
+    
+    // 调试：打印读取的数据的前几个字节
+    printf("sendfile: read data preview: ");
+    for (int i = 0; i < (bytes_read > 10 ? 10 : bytes_read); i++) {
+        if (buffer[i] >= 32 && buffer[i] <= 126) {
+            printf("%c", buffer[i]);
+        } else {
+            printf("\\x%02x", (unsigned char)buffer[i]);
+        }
+    }
+    printf("\n");
+    
+    // 写入输出文件
+    printf("sendfile: writing to output file\n");
+    ssize_t bytes_written = vfs_ext_write(out_file, 0, (uint64)buffer, bytes_read);
+    
+    printf("sendfile: vfs_ext_write returned %ld bytes\n", bytes_written);
+    
+    kfree(buffer);
+    
+    // 更新offset（如果需要）
+    if (offset_addr != 0) {
+        off_t new_offset = in_file->f_pos;
+        copyout(myproc()->pagetable, offset_addr, (char*)&new_offset, sizeof(new_offset));
+        printf("sendfile: updated offset to %ld\n", new_offset);
+    }
+    
+    printf("sendfile: completed, transferred %ld bytes\n", bytes_written);
+    return bytes_written;
+}
+
+
+// 增强的ppoll实现，支持更好的文件描述符检测
+uint64 sys_ppoll(void) {
+    uint64 fds_addr;
+    nfds_t nfds;
+    uint64 timeout_addr;
+    uint64 sigmask_addr;
+    
+    // 获取参数
+    argaddr(0, &fds_addr);
+    argaddr(1, (uint64*)&nfds);
+    argaddr(2, &timeout_addr);
+    argaddr(3, &sigmask_addr);
+    
+    printf("ppoll: fds_addr=0x%lx, nfds=%lu, timeout_addr=0x%lx\n", 
+           fds_addr, nfds, timeout_addr);
+    
+    // 检查参数有效性
+    if (nfds > NOFILE) {
+        printf("ppoll: nfds too large (%lu)\n", nfds);
+        return -1;
+    }
+    
+    if (nfds == 0) {
+        printf("ppoll: nfds is 0\n");
+        // 如果没有文件描述符，只是睡眠
+        if (timeout_addr != 0) {
+            struct timespec timeout;
+            if (copyin(myproc()->pagetable, (char*)&timeout, timeout_addr, sizeof(timeout)) == 0) {
+                // 简单的睡眠实现
+                uint64 sleep_ticks = timeout.tv_sec * 100;  // 假设100 ticks/秒
+                if (sleep_ticks > 0) {
+                    printf("ppoll: sleeping for %ld ticks\n", sleep_ticks);
+                    acquire(&tickslock);
+                    uint64 start_ticks = ticks;
+                    while (ticks - start_ticks < sleep_ticks) {
+                        if (killed(myproc())) {
+                            release(&tickslock);
+                            return -1;
+                        }
+                        sleep(&ticks, &tickslock);
+                    }
+                    release(&tickslock);
+                }
+            }
+        }
+        return 0;
+    }
+    
+    // 分配内核空间的pollfd数组
+    struct pollfd *fds = kalloc();
+    if (!fds) {
+        printf("ppoll: failed to allocate fds array\n");
+        return -1;
+    }
+    
+    // 从用户空间复制pollfd数组
+    size_t fds_size = nfds * sizeof(struct pollfd);
+    if (fds_size > PGSIZE) {
+        printf("ppoll: fds array too large (%lu bytes)\n", fds_size);
+        kfree(fds);
+        return -1;
+    }
+    
+    if (copyin(myproc()->pagetable, (char*)fds, fds_addr, fds_size) < 0) {
+        printf("ppoll: failed to copy fds from user space\n");
+        kfree(fds);
+        return -1;
+    }
+    
+    // 处理超时参数
+    struct timespec timeout = {0, 0};
+    int has_timeout = 0;
+    uint64 timeout_ticks = 0;
+    
+    if (timeout_addr != 0) {
+        if (copyin(myproc()->pagetable, (char*)&timeout, timeout_addr, sizeof(timeout)) < 0) {
+            printf("ppoll: failed to copy timeout from user space\n");
+            kfree(fds);
+            return -1;
+        }
+        has_timeout = 1;
+        timeout_ticks = ticks + timeout.tv_sec * 100 + timeout.tv_nsec / 10000000;
+        printf("ppoll: timeout set to %ld.%09ld seconds (ticks=%ld)\n", 
+               timeout.tv_sec, timeout.tv_nsec, timeout_ticks);
+    }
+    
+    int ready_count = 0;
+    int max_loops = 1000;  // 防止无限循环
+    int loop_count = 0;
+    
+    // 主轮询循环
+    while (loop_count++ < max_loops) {
+        ready_count = 0;
+        
+        // 检查每个文件描述符
+        for (nfds_t i = 0; i < nfds; i++) {
+            struct pollfd *pfd = &fds[i];
+            pfd->revents = 0;
+            
+            printf("ppoll: checking fd=%d, events=0x%x\n", pfd->fd, pfd->events);
+            
+            // 检查fd有效性
+            if (pfd->fd < 0 || pfd->fd >= NOFILE || myproc()->ofile[pfd->fd] == 0) {
+                pfd->revents |= POLLNVAL;
+                ready_count++;
+                printf("ppoll: fd=%d is invalid\n", pfd->fd);
+                continue;
+            }
+            
+            struct file *f = myproc()->ofile[pfd->fd];
+            
+            // 检查可读性
+            if (pfd->events & POLLIN) {
+                int can_read = 0;
+                
+                if (f->f_type == FD_PIPE) {
+                    struct pipe *pi = f->f_pipe;
+                    acquire(&pi->lock);
+                    can_read = (pi->nread != pi->nwrite) || !pi->writeopen;
+                    release(&pi->lock);
+                } else if (f->f_type == FD_REG) {
+                    // 对于常规文件，检查是否还有数据可读
+                    // 简化实现：假设总是可读的
+                    can_read = 1;
+                } else if (f->f_type == FD_DEVICE) {
+                    // 对于设备文件，假设可读
+                    can_read = 1;
+                }
+                
+                if (can_read) {
+                    pfd->revents |= POLLIN;
+                    printf("ppoll: fd=%d is readable\n", pfd->fd);
+                }
+            }
+            
+            // 检查可写性
+            if (pfd->events & POLLOUT) {
+                int can_write = 0;
+                
+                if (f->f_type == FD_PIPE) {
+                    struct pipe *pi = f->f_pipe;
+                    acquire(&pi->lock);
+                    can_write = (pi->nwrite < pi->nread + PIPESIZE) && pi->readopen;
+                    release(&pi->lock);
+                } else if (f->f_type == FD_REG) {
+                    // 对于常规文件，通常总是可写的
+                    can_write = 1;
+                } else if (f->f_type == FD_DEVICE) {
+                    // 对于设备文件，假设可写
+                    can_write = 1;
+                }
+                
+                if (can_write) {
+                    pfd->revents |= POLLOUT;
+                    printf("ppoll: fd=%d is writable\n", pfd->fd);
+                }
+            }
+            
+            if (pfd->revents != 0) {
+                ready_count++;
+            }
+        }
+        
+        printf("ppoll: loop %d, ready_count=%d\n", loop_count, ready_count);
+        
+        // 如果有就绪的文件描述符，返回
+        if (ready_count > 0) {
+            break;
+        }
+        
+        // 检查超时
+        if (has_timeout && ticks >= timeout_ticks) {
+            printf("ppoll: timeout reached\n");
+            break;
+        }
+        
+        // 检查进程是否被杀死
+        if (killed(myproc())) {
+            kfree(fds);
+            return -1;
+        }
+        
+        // 短暂睡眠，避免忙等待
+        acquire(&tickslock);
+        uint start_ticks = ticks;
+        while (ticks == start_ticks && !killed(myproc())) {
+            sleep(&ticks, &tickslock);
+        }
+        release(&tickslock);
+    }
+    
+    printf("ppoll: finished, ready_count=%d\n", ready_count);
+    
+    // 将结果复制回用户空间
+    if (copyout(myproc()->pagetable, fds_addr, (char*)fds, fds_size) < 0) {
+        printf("ppoll: failed to copy fds back to user space\n");
+        kfree(fds);
+        return -1;
+    }
+    
+    kfree(fds);
+    return ready_count;
+}
+
+
+uint64 sys_writev(void) {
+    struct file *f;
+    uint64 iov_addr;
+    int iovcnt;
+    int fd;
+    
+    // 获取参数：fd, iovec数组地址, iovec数组长度
+    argint(0, &fd);
+    argaddr(1, &iov_addr);
+    argint(2, &iovcnt);
+    
+    // 检查参数有效性
+    if (fd < 0 || fd >= NOFILE || (f = myproc()->ofile[fd]) == 0) {
+        return -1;
+    }
+    
+    if (iovcnt <= 0 || iovcnt > IOV_MAX) {  // IOV_MAX 通常为 1024
+        return -1;
+    }
+    
+    if (!get_fops()->writable(f)) {
+        return -1;
+    }
+    
+    // 分配内核缓冲区来存储 iovec 数组
+    struct iovec *iov = kalloc();
+    if (!iov) {
+        return -1;
+    }
+    
+    // 从用户空间复制 iovec 数组
+    int iov_size = iovcnt * sizeof(struct iovec);
+    if (iov_size > PGSIZE) {
+        kfree(iov);
+        return -1;
+    }
+    
+    if (copyin(myproc()->pagetable, (char*)iov, iov_addr, iov_size) < 0) {
+        kfree(iov);
+        return -1;
+    }
+    
+    // 逐个处理每个 iovec 并写入
+    uint64 total_written = 0;
+    for (int i = 0; i < iovcnt; i++) {
+        if (iov[i].iov_len == 0) {
+            continue;  // 跳过长度为0的缓冲区
+        }
+        
+        if (iov[i].iov_base == 0) {
+            kfree(iov);
+            return -1;  // 无效的缓冲区指针
+        }
+        
+        // 写入当前缓冲区
+        int written = get_fops()->write(f, (uint64)iov[i].iov_base, iov[i].iov_len);
+        if (written < 0) {
+            kfree(iov);
+            return total_written > 0 ? total_written : -1;
+        }
+        
+        total_written += written;
+        
+        // 如果写入的字节数少于请求的，说明遇到了问题，应该停止
+        if (written < iov[i].iov_len) {
+            break;
+        }
+    }
+    
+    kfree(iov);
+    return total_written;
+}
+
+uint64 sys_set_robust_list(void) {
+    uint64 head;
+    size_t len;
+
+    argaddr(0, &head);
+    argaddr(1, (uint64*)&len);
+    
+    if (len != sizeof(void*)) {
+        return -1;  // EINVAL
+    }
+    return 0;
+}
+
+uint64 sys_prlimit64(void) {    
+    return 0;
+}
+
+uint64 sys_getrandom(void) {
+    uint64 ubuf;
+    int bufsize;
+    argaddr(0, &ubuf);
+    argint(1, &bufsize);
+    char *randombuf = (char *)kalloc();
+    for (int i=0;i<bufsize;i++) {
+        randombuf[i] = rdtime() & 0xFF;
+    }
+    if (copyout(myproc()->pagetable, ubuf, (char*)randombuf, bufsize) < 0) {
+        return -1;
+    }
+    kfree(randombuf);
+    return 0;
+}
+
+uint64 sys_clock_gettime(void) {
+    uint64 addr;
+    int clockid;
+    argint(0, &clockid);
+    argaddr(1, &addr);
+    if(clockid == CLOCK_REALTIME){
+        struct timespec ts;
+        uint64 timestamp = rdtime();
+        // printf("[sys_clock_gettime] timestamp: %p, ticks: %p\n", timestamp, ticks);
+        ts.tv_sec = timestamp / FREQUENCY;
+        ts.tv_nsec = (timestamp % FREQUENCY) * 1000000000 / FREQUENCY;
+        // printf("[sys_clock_gettime] sec: %d, nsec: %d\n", ts.sec, ts.nsec);
+
+        if(copyout(myproc()->pagetable, (uint64)addr, (char*)&ts, sizeof(ts)) < 0)
+            return -1;
+    }
+    return 0;
+}
+
+uint64
+sys_fstatat(void)
+{
+  char pathname[MAXPATH];
+  int dirfd, flags;
+  uint64 st;
+  argint(0, &dirfd);
+  if (argstr(1, pathname, MAXPATH) < 0) {
+    return -1;
+  }
+  // if (strcmp(pathname, "./basicx") == 0) {
+  //   printf("-----------------\n");
+  // }
+  argaddr(2, &st);
+  argint(3, &flags);
+  struct filesystem *fs = get_fs_from_path(pathname);
+  if (fs->type == EXT4) {
+    struct kstat kbuf;
+    const char *dirfd_path = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+    char absolute_path[MAXPATH];
+    get_absolute_path(pathname, dirfd_path, absolute_path);
+    // printf("%s\n", absolute_path);
+    int r = vfs_ext_stat(absolute_path, &kbuf);
+    if (r < 0) {
+      absolute_path[strlen(absolute_path) - 1] = '\0';
+      // printf("%s\n", absolute_path);
+      r = vfs_ext_stat(absolute_path, &kbuf);
+      if (r < 0) {
+        return r;
+      }
+    }
+    if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {
+      return -1;
+    }
+  }
+  return 0;
+}
+
+uint64 sys_syslog(void) {
+    int type, len;
+    uint64 buf;
+    argint(0, &type);
+    argint(2, &len);
+    argaddr(1, &buf);
+
+    if (type == 3) {
+        if (either_copyout(1, buf, syslogbuffer, bufferlength) < 0)
+            return -1;
+        return bufferlength;
+    } else if (type == 3)
+        return sizeof(syslogbuffer);
+
+    return 0;
+}
+
+uint64
+sys_sysinfo(void)
+{
+  struct sysinfo info;
+  struct proc *p = myproc();
+  uint64 addr;
+  argaddr(0, &addr);
+  info.uptime = ticks;
+  info.procs = countprocs();
+  info.freeram = 0;
+  if(copyout(p->pagetable, addr, (char *)&info, sizeof(info)) < 0)
+    return -1;
+  return 0;
+}
+
+uint64
+sys_clock_nanosleep(void)
+{
+    uint64 req_addr, rem_addr;
+    argaddr(1, &req_addr);
+    argaddr(2, &rem_addr);
+    struct timespec req, rem;
+    if (copyin(myproc()->pagetable, (char*)(&req), req_addr, sizeof(req)) < 0) {
+        return -1;
+    }
+    if (copyin(myproc()->pagetable, (char*)(&rem), rem_addr, sizeof(rem)) < 0) {
+        return -1;
+    }
+    uint64 n = req.tv_sec;
+    acquire(&tickslock);
+    uint ticks0;  
+    ticks0 = ticks;
+    while(ticks - ticks0 < n){
+        if(killed(myproc())){
+            release(&tickslock);
+            return -1;
+        }
+        sleep(&ticks, &tickslock);
+    }
+    struct timespec remp = {0, 0};
+    copyout(myproc()->pagetable, (uint64)rem_addr, (char*)&remp, sizeof(remp));
+    release(&tickslock);
+    return 0;
+}
