@@ -58,7 +58,10 @@ void usertrap(void) {
         intr_on();
 
         syscall();
-    } else if ((which_dev = devintr()) != 0) {
+    } else if (r_scause() == 2) {
+        setkilled(p);
+    }
+    else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
         printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
@@ -147,12 +150,10 @@ void kerneltrap() {
 }
 
 void clockintr() {
-    if (cpuid() == 0) {
-        acquire(&tickslock);
-        ticks++;
-        wakeup(&ticks);
-        release(&tickslock);
-    }
+    acquire(&tickslock);
+    ticks++;
+    wakeup(&ticks);
+    release(&tickslock);
 
     // 使用SBI调用设置下一次时钟中断
     // 1000000是约0.1秒

@@ -3,8 +3,8 @@ struct kstat;
 
 // Time structures
 struct timeval {
-    long tv_sec;  /* seconds */
-    long tv_usec; /* microseconds */
+    int64 tv_sec;  /* seconds */
+    int64 tv_usec; /* microseconds */
 };
 
 struct timezone {
@@ -13,8 +13,8 @@ struct timezone {
 };
 
 struct timespec {
-    long tv_sec;  /* seconds */
-    long tv_nsec; /* nanoseconds */
+    int64 tv_sec;  /* seconds */
+    int64 tv_nsec; /* nanoseconds */
 };
 
 struct tms {

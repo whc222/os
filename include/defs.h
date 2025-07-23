@@ -72,6 +72,11 @@ int     pipewrite(struct pipe *, uint64, int);
 int printf(char *, ...) __attribute__((format(printf, 1, 2)));
 void panic(char *) __attribute__((noreturn));
 void printfinit(void);
+void set_text_color(const char *color);
+void reset_text_color(void);
+int printf_color(const char *color, char *fmt, ...);
+int printf_bold(char *fmt, ...);
+int printf_highlight(const char *color, char *fmt, ...);
 
 // proc.c
 int cpuid(void);

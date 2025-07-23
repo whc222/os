@@ -1375,29 +1375,5 @@ sys_sysinfo(void)
 uint64
 sys_clock_nanosleep(void)
 {
-    uint64 req_addr, rem_addr;
-    argaddr(1, &req_addr);
-    argaddr(2, &rem_addr);
-    struct timespec req, rem;
-    if (copyin(myproc()->pagetable, (char*)(&req), req_addr, sizeof(req)) < 0) {
-        return -1;
-    }
-    if (copyin(myproc()->pagetable, (char*)(&rem), rem_addr, sizeof(rem)) < 0) {
-        return -1;
-    }
-    uint64 n = req.tv_sec;
-    acquire(&tickslock);
-    uint ticks0;  
-    ticks0 = ticks;
-    while(ticks - ticks0 < n){
-        if(killed(myproc())){
-            release(&tickslock);
-            return -1;
-        }
-        sleep(&ticks, &tickslock);
-    }
-    struct timespec remp = {0, 0};
-    copyout(myproc()->pagetable, (uint64)rem_addr, (char*)&remp, sizeof(remp));
-    release(&tickslock);
     return 0;
 }

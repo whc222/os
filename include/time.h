@@ -23,15 +23,15 @@
 
 #ifndef _SYS__TIMESPEC_H_  // <-- 使用从系统头文件中找到的宏
 struct timespec {
-    long tv_sec;
-    long tv_nsec;
+    int64 tv_sec;
+    int64 tv_nsec;
 };
 #endif
 
 #ifndef _SYS__TIMESPEC_H_
 struct timeval {
-    long tv_sec;  /* Seconds */
-    long tv_usec; /* Microseconds */
+    int64 tv_sec;  /* Seconds */
+    int64 tv_usec; /* Microseconds */
 };
 
 struct timezone {
