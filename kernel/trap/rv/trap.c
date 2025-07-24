@@ -60,6 +60,39 @@ void usertrap(void) {
         syscall();
     } else if (r_scause() == 2) {
         setkilled(p);
+    } else if (r_scause() == 13 || r_scause() == 15) {
+        // Page fault: Load page fault (13) or Store/AMO page fault (15)
+        uint64 va = r_stval();
+        
+        // Allow reasonable expansion beyond current size (up to 1MB additional)
+        uint64 max_allowed = p->sz + 0x100000; // 1MB buffer
+        
+        if (va < PGSIZE || va >= max_allowed) {
+            // Access in null page or way beyond reasonable range
+            printf("usertrap(): page fault outside reasonable range va=0x%lx pid=%d\n", va, p->pid);
+            printf("            process size=0x%lx max_allowed=0x%lx sepc=0x%lx\n", p->sz, max_allowed, r_sepc());
+            setkilled(p);
+        } else {
+            // Try to allocate the missing page - this supports lazy allocation
+            uint64 ka = (uint64)kalloc();
+            if (ka == 0) {
+                printf("usertrap(): out of memory for page fault va=0x%lx pid=%d\n", va, p->pid);
+                setkilled(p);
+            } else {
+                memset((void*)ka, 0, PGSIZE);
+                uint64 aligned_va = PGROUNDDOWN(va);
+                if (mappages(p->pagetable, aligned_va, PGSIZE, ka, PTE_W | PTE_R | PTE_U) != 0) {
+                    printf("usertrap(): failed to map page va=0x%lx pid=%d\n", aligned_va, p->pid);
+                    kfree((void*)ka);
+                    setkilled(p);
+                } else {
+                    // Optionally update process size if we allocated beyond current size
+                    if (aligned_va + PGSIZE > p->sz) {
+                        p->sz = aligned_va + PGSIZE;
+                    }
+                }
+            }
+        }
     }
     else if ((which_dev = devintr()) != 0) {
         // ok

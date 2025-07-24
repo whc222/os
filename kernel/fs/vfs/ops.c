@@ -11,7 +11,7 @@
 
 void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     if (path == NULL) {
-        strncpy(absolute_path, cwd, strlen(cwd));
+        strcpy(absolute_path, cwd);
     } else if (path[0] == '/') {
         strcpy(absolute_path, path);
     } else {
@@ -22,9 +22,9 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     // handle ./ and ../
     char *p = absolute_path;
     while (*p != '\0') {
-        if (*p == '.' && *(p + 1) == '/') {
+        if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '/') {
             strcpy(p, p + 2);
-        } else if (*p == '.' && *(p + 1) == '.' && *(p + 2) == '/') {
+        } else if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '.' && *(p + 2) != '\0' && *(p + 2) == '/') {
             char *q = p - 2;
             while (q >= absolute_path && *q != '/') {
                 q--;
@@ -42,34 +42,39 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     }
 
     /* handle trailing . and .. */
-    p = absolute_path + strlen(absolute_path) - 2;
-    if ((*p == '/' || *p == '.') && *(p + 1) == '.' && *(p + 2) == '\0') {
-        *p = *(p + 1) = *(p + 2) = '\0';
+    size_t path_len = strlen(absolute_path);
+    if (path_len >= 3) {
+        p = absolute_path + path_len - 2;
+        if ((*p == '/' || *p == '.') && *(p + 1) == '.' && *(p + 2) == '\0') {
+            *p = '\0';
+        }
     }
-    p--;
-    if (*p == '/' && *(p + 1) == '.' && *(p + 2) == '.' && *(p + 3) == '\0') {
-        if (p == absolute_path) {
-            *(p + 1) = *(p + 2) = *(p + 3) = '\0';
-            return;
-        }
-        char *q = p - 1;
-        while (q >= absolute_path && *q != '/') {
-            q--;
-        }
-        if (q >= absolute_path) {
-            *q = '\0';
-            p = q;
-        } else {
-            strcpy(absolute_path, p + 4);
-            p = absolute_path;
+    
+    path_len = strlen(absolute_path);
+    if (path_len >= 4) {
+        p = absolute_path + path_len - 3;
+        if (*p == '/' && *(p + 1) == '.' && *(p + 2) == '.' && *(p + 3) == '\0') {
+            if (p == absolute_path) {
+                strcpy(absolute_path, "/");
+                return;
+            }
+            char *q = p - 1;
+            while (q >= absolute_path && *q != '/') {
+                q--;
+            }
+            if (q >= absolute_path) {
+                *(q + 1) = '\0';
+            } else {
+                strcpy(absolute_path, "/");
+            }
         }
     }
 
-    while (absolute_path[0] == '/' && absolute_path[1] == '/') {
+    while (strlen(absolute_path) >= 2 && absolute_path[0] == '/' && absolute_path[1] == '/') {
         strcpy(absolute_path, absolute_path + 1);
     }
     size_t len = strlen(absolute_path);
-    if (absolute_path[len - 1] == '/') {
+    if (len > 1 && absolute_path[len - 1] == '/') {
         absolute_path[len - 1] = '\0';
         --len;
     }

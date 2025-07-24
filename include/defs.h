@@ -39,6 +39,7 @@ int     filewrite(struct file *, uint64, int n);
 
 // fs.c
 void    fsinit(int);
+void futex_init(void);
 int     dirlink(struct inode *, char *, uint);
 struct  inode *dirlookup(struct inode *, char *, uint *);
 struct  inode *ialloc(uint, short);

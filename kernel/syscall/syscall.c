@@ -159,6 +159,7 @@ extern uint64 sys_renameat2(void);
 extern uint64 sys_madvise(void);
 extern uint64 sys_mremap(void);
 extern uint64 sys_mprotect(void);
+extern uint64 sys_futex(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -244,6 +245,7 @@ static uint64 (*syscalls[])(void) = {
     [SYS_mprotect] sys_mprotect,
     [SYS_madvise] sys_madvise,
     [SYS_renameat2] sys_renameat2,
+    [SYS_futex] sys_futex,
 };
 
 void syscall(void) {

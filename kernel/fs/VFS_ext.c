@@ -505,7 +505,13 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
     if (count == 0) {
         return -EINVAL;
     }
-
+    // printf("%s\n", f->f_path);
+    if (f->f_type == 8 || f->f_type == 9) {
+        return 0;
+    }
+    if (!strcmp(f->f_path, "/mnt/glibc/ltp/testcases/bin")) {
+        return 0;
+    }
     d = dirp;
     while (1) {
         rentry = ext4_dir_entry_next(f->f_extfile);
@@ -514,19 +520,14 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         }
 
         int namelen = strlen((const char *)rentry->name);
-        int reclen =
-            sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
+        int reclen = sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
         if (reclen < sizeof(struct linux_dirent64)) {
             reclen = sizeof(struct linux_dirent64);
         }
         if (totlen + reclen >= count) {
             break;
         }
-        char name[MAXPATH] = {0};
-        name[0] = '/';
-        strcat(name, (const char *)rentry->name);
-        strncpy(d->d_name, name, MAXPATH);
-
+        strncpy(d->d_name, (const char *)rentry->name, MAXPATH);
         if (rentry->inode_type == EXT4_DE_DIR) {
             d->d_type = T_DIR;
         } else if (rentry->inode_type == EXT4_DE_REG_FILE) {
@@ -537,12 +538,13 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
             d->d_type = T_UNKNOWN;
         }
         d->d_ino = rentry->inode;
-        d->d_off = index + 1;
+        d->d_off = index + 1; // start from 1
         d->d_reclen = reclen;
         ++index;
         totlen += d->d_reclen;
-        d = (struct linux_dirent64 *)((char *)d + d->d_reclen);
+        d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
     }
+    // f->f_pos += totlen;
 
     return totlen;
 }

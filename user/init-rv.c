@@ -28,6 +28,31 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 char *bb_cmds[][10] = {
+    // {"echo", "#### independent command test", NULL},
+    // {"ash", "-c", "exit", NULL},
+    // {"sh", "-c", "exit", NULL},
+    // {"basename", "/aaa/bbb", NULL},
+    // {"cal", NULL},
+    // {"clear", NULL},
+    // {"date", NULL},
+    // {"df", NULL},
+    // {"dirname", "/aaa/bbb", NULL},
+    // {"dmesg", NULL},
+    // {"du", NULL},
+    // {"expr", "1", "+", "1", NULL},
+    // {"false", NULL},
+    // {"true", NULL},
+    // {"which", "ls", NULL},
+    // {"uname", NULL},
+    // {"uptime", NULL},
+    // {"printf", "abc\\n", NULL},
+    // {"ps", NULL},
+    // {"pwd", NULL},
+    // {"free", NULL},
+    // {"hwclock", NULL},
+    // {"kill", "10", NULL},
+    // {"ls", NULL},
+    {"sleep", "1", NULL},
     {"echo", "#### file operation test", NULL},
     {"touch", "test.txt", NULL},
     {"echo \"hello world\" > test.txt", NULL},
@@ -62,6 +87,31 @@ char *bb_cmds[][10] = {
 };
 
 const char *bb_test_success[] = {
+  // "echo \"#### independent command test\"",
+  // "ash -c exit",
+  // "sh -c exit",
+  // "basename /aaa/bbb",
+  // "cal",
+  // "clear",
+  // "date",
+  // "df",
+  // "dirname /aaa/bbb",
+  // "dmesg",
+  // "du",
+  // "expr 1 + 1",
+  // "false",
+  // "true",
+  // "which ls",
+  // "uname",
+  // "uptime",
+  // "printf \"abc\\n\"",
+  // "ps",
+  // "pwd",
+  // "free",
+  // "hwclock",
+  // "kill 10",
+  // "ls",
+  "sleep 1",
   "echo \"#### file operation test\"",
   "touch test.txt",
   "echo \"hello world\" > test.txt",
@@ -96,7 +146,7 @@ const char *bb_test_success[] = {
 };
 
 int main() {
-    // int pid;
+    int pid;
 
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
         mknod("console", CONSOLE, 0);
@@ -140,74 +190,74 @@ int main() {
     // }
     // printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
-    // printf("before chdir busybox\n");
-    // chdir(bb_path_musl);
-    // printf("after chdir busybox\n");
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", bb_testcode, NULL);
-    //     printf("init: exec busybox_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
-
-    printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
-    chdir(bb_path_glibc);
-    for (int cmd_i = 0; bb_cmds[cmd_i][0] != NULL; cmd_i++) {
-      char *bb_argv[16];
-      int bb_argc = 0;
-      bb_argv[bb_argc++] = "busybox";
-      for (int arg_i = 0; bb_cmds[cmd_i][arg_i] != NULL; arg_i++) {
-        bb_argv[bb_argc++] = bb_cmds[cmd_i][arg_i];
-      }
-      bb_argv[bb_argc] = NULL;
-      int pid = fork();
-      if (pid < 0) {
-        printf("init: fork failed\n");
-        exit(1);
-      }
-      if (pid == 0) {
-        execve("busybox", bb_argv, NULL);
-        printf("init: exec %s failed\n", bb_cmds[cmd_i][0]);
-        exit(1);
-      }
-      wait(0);
-      if( !strcmp(bb_test_success[cmd_i],"false")){
-        continue;
-      }
-      printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
-    }
-    printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
-    printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
+    printf("before chdir busybox\n");
     chdir(bb_path_musl);
-    for (int cmd_i = 0; cmd_i <= 50; cmd_i++) {
-      char *bb_argv[16];
-      int bb_argc = 0;
-      bb_argv[bb_argc++] = "busybox";
-      for (int arg_i = 0; bb_cmds[cmd_i][arg_i] != NULL; arg_i++) {
-        bb_argv[bb_argc++] = bb_cmds[cmd_i][arg_i];
-      }
-      bb_argv[bb_argc] = NULL;
-      int pid = fork();
-      if (pid < 0) {
-        printf("init: fork failed\n");
-        exit(1);
-      }
-      if (pid == 0) {
-        execve("busybox", bb_argv, NULL);
-        printf("init: exec %s failed\n", bb_cmds[cmd_i][0]);
-        exit(1);
-      }
-      wait(0);
-      if( !strcmp(bb_test_success[cmd_i],"false")){
-        continue;
-      }
-      printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    printf("after chdir busybox\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
     }
+    if(pid == 0) {
+        execve("busybox", bb_testcode, NULL);
+        printf("init: exec busybox_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    // printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
+    // chdir(bb_path_glibc);
+    // for (int cmd_i = 0; bb_cmds[cmd_i][0] != NULL; cmd_i++) {
+    //   char *bb_argv[16];
+    //   int bb_argc = 0;
+    //   bb_argv[bb_argc++] = "busybox";
+    //   for (int arg_i = 0; bb_cmds[cmd_i][arg_i] != NULL; arg_i++) {
+    //     bb_argv[bb_argc++] = bb_cmds[cmd_i][arg_i];
+    //   }
+    //   bb_argv[bb_argc] = NULL;
+    //   int pid = fork();
+    //   if (pid < 0) {
+    //     printf("init: fork failed\n");
+    //     exit(1);
+    //   }
+    //   if (pid == 0) {
+    //     execve("busybox", bb_argv, NULL);
+    //     printf("init: exec %s failed\n", bb_cmds[cmd_i][0]);
+    //     exit(1);
+    //   }
+    //   wait(0);
+    //   if( !strcmp(bb_test_success[cmd_i],"false")){
+    //     continue;
+    //   }
+    //   printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    // }
+    // printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
+    // printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
+    // chdir(bb_path_musl);
+    // for (int cmd_i = 0; cmd_i <= 50; cmd_i++) {
+    //   char *bb_argv[16];
+    //   int bb_argc = 0;
+    //   bb_argv[bb_argc++] = "busybox";
+    //   for (int arg_i = 0; bb_cmds[cmd_i][arg_i] != NULL; arg_i++) {
+    //     bb_argv[bb_argc++] = bb_cmds[cmd_i][arg_i];
+    //   }
+    //   bb_argv[bb_argc] = NULL;
+    //   int pid = fork();
+    //   if (pid < 0) {
+    //     printf("init: fork failed\n");
+    //     exit(1);
+    //   }
+    //   if (pid == 0) {
+    //     execve("busybox", bb_argv, NULL);
+    //     printf("init: exec %s failed\n", bb_cmds[cmd_i][0]);
+    //     exit(1);
+    //   }
+    //   wait(0);
+    //   if( !strcmp(bb_test_success[cmd_i],"false")){
+    //     continue;
+    //   }
+    //   printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    // }
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

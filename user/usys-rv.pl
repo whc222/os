@@ -79,6 +79,7 @@ entry("ppoll");
 entry("gettid");
 entry("writev");
 entry("set_robust_list");
+entry("futex");
 entry("readlinkat");
 entry("clock_gettime");
 entry("prlimit64");

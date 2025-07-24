@@ -310,6 +310,11 @@ set_robust_list:
  li a7, SYS_set_robust_list
  ecall
  ret
+.global futex
+futex:
+ li a7, SYS_futex
+ ecall
+ ret
 .global readlinkat
 readlinkat:
  li a7, SYS_readlinkat

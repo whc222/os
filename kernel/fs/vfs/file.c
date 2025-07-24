@@ -115,19 +115,28 @@ int filestatx(struct file *f, uint64 addr) {
 
 /* Read from file f. */
 /* addr is a user virtual address. */
-int fileread(struct file *f, uint64 addr, int n) {
+int fileread(struct file *f, uint64 addr, int n)
+{
     int r = 0;
 
-    if (get_fops()->readable(f) == 0) return -1;
+    if(get_fops()->readable(f) == 0)
+        return -1;
 
-    if (f->f_type == FD_PIPE) {
+    if(f->f_type == FD_PIPE){
         r = piperead(f->f_pipe, addr, n);
-    } else if (f->f_type == FD_DEVICE) {
-        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read) return -1;
+    } else if(f->f_type == FD_DEVICE){
+        if(f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read)
+            return -1;
         r = devsw[f->f_major].read(1, addr, n);
-    } else if (f->f_type == FD_REG) {
+    } else if(f->f_type == FD_REG){
         r = vfs_ext_read(f, 1, addr, n);
-    } else {
+    } else if (f->f_type == 9) {
+        char a = 0;
+        copyout(myproc()->pagetable, addr, (char*)&a, sizeof(char));
+        return 0;
+    } else if (f->f_type == 8) {
+        return 0;
+    } else{
         panic("fileread");
     }
 
@@ -136,38 +145,21 @@ int fileread(struct file *f, uint64 addr, int n) {
 
 /* Write to file f. */
 /* addr is a user virtual address. */
-int filewrite(struct file *f, uint64 addr, int n) {
-    int r, ret = 0;
+int filewrite(struct file *f, uint64 addr, int n)
+{
+    int ret = 0;
 
-    if (get_fops()->writable(f) == 0) return -1;
+    if(get_fops()->writable(f) == 0)
+        return -1;
 
-    if (f->f_type == FD_PIPE) {
+    if(f->f_type == FD_PIPE){
         ret = pipewrite(f->f_pipe, addr, n);
-    } else if (f->f_type == FD_DEVICE) {
-        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].write) return -1;
+    } else if(f->f_type == FD_DEVICE){
+        if(f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].write)
+            return -1;
         ret = devsw[f->f_major].write(1, addr, n);
-    } else if (f->f_type == FD_REG) {
-        // write a few blocks at a time to avoid exceeding
-        // the maximum log transaction size, including
-        // i-node, indirect block, allocation blocks,
-        // and 2 blocks of slop for non-aligned writes.
-        // this really belongs lower down, since writei()
-        // might be writing a device like the console.
-        int max = ((MAXOPBLOCKS - 1 - 1 - 2) / 2) * BSIZE;
-        int i = 0;
-        while (i < n) {
-            int n1 = n - i;
-            if (n1 > max) n1 = max;
-
-            r = vfs_ext_write(f, 1, addr + i, n1);
-
-            if (r != n1) {
-                // error from writei
-                break;
-            }
-            i += r;
-        }
-        ret = (i == n ? n : -1);
+    } else if(f->f_type == FD_REG){
+       ret = vfs_ext_write(f, 1, addr, n);
     } else {
         panic("filewrite");
     }

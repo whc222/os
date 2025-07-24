@@ -75,6 +75,7 @@
 
 #define SYS_writev 66
 #define SYS_set_robust_list 99
+#define SYS_futex 98
 
 #define SYS_readlinkat 78
 #define SYS_clock_gettime 113
