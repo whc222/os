@@ -28,7 +28,7 @@ void test_basic_sendfile() {
     }
     
     ssize_t result = sendfile(out_fd, in_fd, NULL, 1024);
-    printf("sendfile result: %ld bytes\n", result);
+    // printf("sendfile result: %ld bytes\n", result);
     
     close(in_fd);
     close(out_fd);
@@ -81,7 +81,7 @@ void test_sendfile_with_offset() {
         printf("Using offset: %ld\n", offset);
         
         ssize_t result = sendfile(out_fd, in_fd, &offset, 100);
-        printf("sendfile with offset result: %ld bytes, new offset: %ld\n", result, offset);
+        // printf("sendfile with offset result: %ld bytes, new offset: %ld\n", result, offset);
         
         close(in_fd);
         close(out_fd);
@@ -134,6 +134,6 @@ int main() {
     test_sendfile_with_offset();
     test_sendfile_errors();
     
-    printf("sendfile tests completed.\n");
+    // printf("sendfile tests completed.\n");
     return 0;
 }

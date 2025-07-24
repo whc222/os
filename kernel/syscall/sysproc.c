@@ -235,10 +235,17 @@ uint64 sys_brk(void) {
         uint64 new_sz = uvmdealloc(p->pagetable, old_sz, addr);
         if (new_sz != addr) {
             release(&p->lock);
-            return -1;
+            return old_sz; // Return old break instead of -1 for compatibility
         }
         p->sz = new_sz;
     } else if (addr > old_sz) {
+        // Check for reasonable limit to prevent excessive allocation
+        uint64 max_growth = 64 * 1024 * 1024; // 64MB limit per brk call
+        if (addr - old_sz > max_growth) {
+            release(&p->lock);
+            return old_sz; // Return old break, don't fail completely
+        }
+        
         // Growing - allocate memory
         uint64 new_sz;
 #ifdef RISCV
@@ -247,10 +254,29 @@ uint64 sys_brk(void) {
         new_sz = uvmalloc(p->pagetable, old_sz, addr, PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D);
 #endif
         if (new_sz == 0) {
-            release(&p->lock);
-            return -1;
+            // Instead of failing completely, try smaller increments
+            uint64 increment = PGSIZE;
+            uint64 target = old_sz + increment;
+            while (target <= addr && increment <= (addr - old_sz)) {
+#ifdef RISCV
+                new_sz = uvmalloc(p->pagetable, old_sz, target, PTE_W);
+#elif defined(LOONGARCH)
+                new_sz = uvmalloc(p->pagetable, old_sz, target, PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D);
+#endif
+                if (new_sz != 0) {
+                    p->sz = new_sz;
+                    break;
+                }
+                increment += PGSIZE;
+                target = old_sz + increment;
+            }
+            if (new_sz == 0) {
+                release(&p->lock);
+                return old_sz; // Return current break instead of -1
+            }
+        } else {
+            p->sz = new_sz;
         }
-        p->sz = new_sz;
     }
 
     uint64 result = p->sz;
@@ -455,6 +481,8 @@ uint64 sys_mmap(void)
     return (uint64)MAP_FAILED;
   }
   
+  // printf("mmap: addr=0x%lx, length=0x%lx, prot=%d, flags=%d, fd=%d, offset=0x%lx, pid=%d\n", addr, length, prot, flags, fd, offset, p->pid);
+  
   // Round up length to next page boundary
   length = PGROUNDUP(length);
   
@@ -512,21 +540,28 @@ uint64 sys_mmap(void)
   if(prot & PROT_WRITE) pte_flags |= PTE_W;
   if(prot & PROT_EXEC) pte_flags |= PTE_X;
   
-  // Allocate and map pages manually
+  // Allocate and map pages manually with better error handling
   char *mem;
+  uint64 allocated_pages = 0;
   for(uint64 va = addr; va < addr + length; va += PGSIZE) {
     mem = kalloc();
     if(mem == 0) {
+      // printf("mmap: kalloc failed for va=0x%lx, allocated %ld pages, pid=%d\n", va, allocated_pages, p->pid);
       // Clean up previously allocated pages
-      uvmunmap(p->pagetable, addr, (va - addr) / PGSIZE, 1);
+      if (allocated_pages > 0) {
+        uvmunmap(p->pagetable, addr, allocated_pages, 1);
+      }
       return (uint64)MAP_FAILED;
     }
     memset(mem, 0, PGSIZE);
     if(mappages(p->pagetable, va, PGSIZE, (uint64)mem, pte_flags) != 0) {
       kfree(mem);
-      uvmunmap(p->pagetable, addr, (va - addr) / PGSIZE, 1);
+      if (allocated_pages > 0) {
+        uvmunmap(p->pagetable, addr, allocated_pages, 1);
+      }
       return (uint64)MAP_FAILED;
     }
+    allocated_pages++;
   }
   
   // If mapping a file, duplicate the file descriptor for the VMA
@@ -538,12 +573,15 @@ uint64 sys_mmap(void)
     }
     
     // Read file content into mapped memory
-    // Use vfs_ext_readat to read from the specified offset
-    // This function correctly handles file positioning internally
-    int bytes_read = vfs_ext_readat(f, 1, addr, PGSIZE, offset);
-    
-    if(bytes_read < 0) {
-      // Continue anyway as mmap can succeed even with read failure
+    // Only read the first page for now to avoid excessive memory usage
+    if (length > 0) {
+      int bytes_to_read = length > PGSIZE ? PGSIZE : length;
+      int bytes_read = vfs_ext_readat(f, 1, addr, bytes_to_read, offset);
+      
+      if(bytes_read < 0) {
+        // printf("mmap: file read failed, but continuing anyway\n");
+        // Continue anyway as mmap can succeed even with read failure
+      }
     }
   }
   
@@ -873,28 +911,27 @@ uint64 sys_fcntl(void) {
     argaddr(2, &offset_addr);
     argaddr(3, (uint64*)&count);
     
-    printf("sendfile: out_fd=%d, in_fd=%d, count=%lu\n", out_fd, in_fd, count);
+    // printf("sendfile: out_fd=%d, in_fd=%d, count=%lu\n", out_fd, in_fd, count);
     
     // 基本检查
     if (in_fd < 0 || in_fd >= NOFILE || myproc()->ofile[in_fd] == 0) {
-        printf("sendfile: invalid in_fd %d\n", in_fd);
+        // printf("sendfile: invalid in_fd %d\n", in_fd);
         return -1;
     }
     if (out_fd < 0 || out_fd >= NOFILE || myproc()->ofile[out_fd] == 0) {
-        printf("sendfile: invalid out_fd %d\n", out_fd);
+        // printf("sendfile: invalid out_fd %d\n", out_fd);
         return -1;
     }
     
     if (count == 0) {
-        printf("sendfile: count is 0, returning 0\n");
+        // printf("sendfile: count is 0, returning 0\n");
         return 0;
     }
     
     in_file = myproc()->ofile[in_fd];
     out_file = myproc()->ofile[out_fd];
     
-    printf("sendfile: files opened, types: in=%d, out=%d\n", 
-           in_file->f_type, out_file->f_type);
+    // printf("sendfile: files opened, types: in=%d, out=%d\n", in_file->f_type, out_file->f_type);
     
     // 处理offset参数
     off_t original_offset = in_file->f_pos;
@@ -903,37 +940,37 @@ uint64 sys_fcntl(void) {
         if (copyin(myproc()->pagetable, (char*)&offset, offset_addr, sizeof(offset)) < 0) {
             return -1;
         }
-        printf("sendfile: seeking to offset %ld\n", offset);
+        // printf("sendfile: seeking to offset %ld\n", offset);
         vfs_ext_lseek(in_file, offset, SEEK_SET);
     } else {
         // 关键修复：不要重新定位到文件开始，让文件位置自然推进
-        printf("sendfile: using current file position %ld\n", in_file->f_pos);
+        // printf("sendfile: using current file position %ld\n", in_file->f_pos);
         // vfs_ext_lseek(in_file, 0, SEEK_SET);  // 移除这行，这是导致无限循环的根本原因
     }
     
-    printf("sendfile: after seek, file position is %ld\n", in_file->f_pos);
+    // printf("sendfile: after seek, file position is %ld\n", in_file->f_pos);
     
     // 限制传输大小
     if (count > PGSIZE) {
         count = PGSIZE;
-        printf("sendfile: limiting count to %lu\n", count);
+        // printf("sendfile: limiting count to %lu\n", count);
     }
     
     // 分配缓冲区
     char *buffer = kalloc();
     if (!buffer) {
-        printf("sendfile: kalloc failed\n");
+        // printf("sendfile: kalloc failed\n");
         return -1;
     }
     
     // 关键修复：直接使用vfs_ext_read而不是通过函数指针
-    printf("sendfile: calling vfs_ext_read directly\n");
+    // printf("sendfile: calling vfs_ext_read directly\n");
     ssize_t bytes_read = vfs_ext_read(in_file, 0, (uint64)buffer, count);
     
-    printf("sendfile: vfs_ext_read returned %ld bytes\n", bytes_read);
+    // printf("sendfile: vfs_ext_read returned %ld bytes\n", bytes_read);
     
     if (bytes_read <= 0) {
-        printf("sendfile: read failed or EOF, bytes_read=%ld\n", bytes_read);
+        // printf("sendfile: read failed or EOF, bytes_read=%ld\n", bytes_read);
         kfree(buffer);
         
         // 恢复原始位置（仅当使用偏移时）
@@ -946,7 +983,7 @@ uint64 sys_fcntl(void) {
     }
     
     // 调试：打印读取的数据的前几个字节
-    printf("sendfile: read data preview: ");
+    // printf("sendfile: read data preview: ");
     for (int i = 0; i < (bytes_read > 10 ? 10 : bytes_read); i++) {
         if (buffer[i] >= 32 && buffer[i] <= 126) {
             printf("%c", buffer[i]);
@@ -957,16 +994,52 @@ uint64 sys_fcntl(void) {
     printf("\n");
     
     // 写入输出文件
-    printf("sendfile: writing to output file\n");
-    ssize_t bytes_written = vfs_ext_write(out_file, 0, (uint64)buffer, bytes_read);
+    // printf("sendfile: writing to output file\n");
+    // printf("sendfile: out_file type=%d, flags=0x%x, writable=%d, major=%d\n", out_file->f_type, out_file->f_flags, get_fops()->writable(out_file), out_file->f_major);
     
-    printf("sendfile: vfs_ext_write returned %ld bytes\n", bytes_written);
+    // Check if output file is writable
+    if (!get_fops()->writable(out_file)) {
+        // printf("sendfile: output file is not writable!\n");
+        kfree(buffer);
+        return -1;
+    }
+    
+    // Special handling for sendfile: we need to copy kernel buffer to user space first
+    // because the normal write path expects user addresses
+    // printf("sendfile: allocating user space for buffer copy\n");
+    
+    // Allocate user space to copy our kernel buffer
+    uint64 user_buf = myproc()->sz;
+    if (growproc(PGROUNDUP(bytes_read)) < 0) {
+        // printf("sendfile: failed to allocate user space\n");
+        kfree(buffer);
+        return -1;
+    }
+    
+    // Copy kernel buffer to user space
+    if (copyout(myproc()->pagetable, user_buf, buffer, bytes_read) < 0) {
+        // printf("sendfile: failed to copy to user space\n");
+        kfree(buffer);
+        return -1;
+    }
+    
+    // printf("sendfile: copied %ld bytes to user space at 0x%lx\n", bytes_read, user_buf);
+    
+    // Now use the normal write path which expects user addresses
+    ssize_t bytes_written = get_fops()->write(out_file, user_buf, bytes_read);
+    
+    // Clean up the user space allocation
+    if (growproc(-PGROUNDUP(bytes_read)) < 0) {
+        // printf("sendfile: warning - failed to deallocate user space\n");
+    }
+    
+    // printf("sendfile: write operation returned %ld bytes\n", bytes_written);
     
     kfree(buffer);
     
     // 检查写入错误
     if (bytes_written <= 0) {
-        printf("sendfile: write failed, bytes_written=%ld\n", bytes_written);
+        // printf("sendfile: write failed, bytes_written=%ld\n", bytes_written);
         // 恢复原始位置（仅当使用偏移时）
         if (offset_addr != 0) {
             vfs_ext_lseek(in_file, original_offset, SEEK_SET);
@@ -978,10 +1051,10 @@ uint64 sys_fcntl(void) {
     if (offset_addr != 0) {
         off_t new_offset = in_file->f_pos;
         copyout(myproc()->pagetable, offset_addr, (char*)&new_offset, sizeof(new_offset));
-        printf("sendfile: updated offset to %ld\n", new_offset);
+        // printf("sendfile: updated offset to %ld\n", new_offset);
     }
     
-    printf("sendfile: completed, transferred %ld bytes\n", bytes_written);
+    // printf("sendfile: completed, transferred %ld bytes\n", bytes_written);
     return bytes_written;
 }
 
@@ -999,17 +1072,16 @@ uint64 sys_ppoll(void) {
     argaddr(2, &timeout_addr);
     argaddr(3, &sigmask_addr);
     
-    printf("ppoll: fds_addr=0x%lx, nfds=%lu, timeout_addr=0x%lx\n", 
-           fds_addr, nfds, timeout_addr);
+    // printf("ppoll: fds_addr=0x%lx, nfds=%lu, timeout_addr=0x%lx\n", fds_addr, nfds, timeout_addr);
     
     // 检查参数有效性
     if (nfds > NOFILE) {
-        printf("ppoll: nfds too large (%lu)\n", nfds);
+        // printf("ppoll: nfds too large (%lu)\n", nfds);
         return -1;
     }
     
     if (nfds == 0) {
-        printf("ppoll: nfds is 0\n");
+        // printf("ppoll: nfds is 0\n");
         // 如果没有文件描述符，只是睡眠
         if (timeout_addr != 0) {
             struct timespec timeout;
@@ -1017,7 +1089,7 @@ uint64 sys_ppoll(void) {
                 // 简单的睡眠实现
                 uint64 sleep_ticks = timeout.tv_sec * 100;  // 假设100 ticks/秒
                 if (sleep_ticks > 0) {
-                    printf("ppoll: sleeping for %ld ticks\n", sleep_ticks);
+                    // printf("ppoll: sleeping for %ld ticks\n", sleep_ticks);
                     acquire(&tickslock);
                     uint64 start_ticks = ticks;
                     while (ticks - start_ticks < sleep_ticks) {
@@ -1037,20 +1109,20 @@ uint64 sys_ppoll(void) {
     // 分配内核空间的pollfd数组
     struct pollfd *fds = kalloc();
     if (!fds) {
-        printf("ppoll: failed to allocate fds array\n");
+        // printf("ppoll: failed to allocate fds array\n");
         return -1;
     }
     
     // 从用户空间复制pollfd数组
     size_t fds_size = nfds * sizeof(struct pollfd);
     if (fds_size > PGSIZE) {
-        printf("ppoll: fds array too large (%lu bytes)\n", fds_size);
+        // printf("ppoll: fds array too large (%lu bytes)\n", fds_size);
         kfree(fds);
         return -1;
     }
     
     if (copyin(myproc()->pagetable, (char*)fds, fds_addr, fds_size) < 0) {
-        printf("ppoll: failed to copy fds from user space\n");
+        // printf("ppoll: failed to copy fds from user space\n");
         kfree(fds);
         return -1;
     }
@@ -1062,14 +1134,13 @@ uint64 sys_ppoll(void) {
     
     if (timeout_addr != 0) {
         if (copyin(myproc()->pagetable, (char*)&timeout, timeout_addr, sizeof(timeout)) < 0) {
-            printf("ppoll: failed to copy timeout from user space\n");
+            // printf("ppoll: failed to copy timeout from user space\n");
             kfree(fds);
             return -1;
         }
         has_timeout = 1;
         timeout_ticks = ticks + timeout.tv_sec * 100 + timeout.tv_nsec / 10000000;
-        printf("ppoll: timeout set to %ld.%09ld seconds (ticks=%ld)\n", 
-               timeout.tv_sec, timeout.tv_nsec, timeout_ticks);
+        // printf("ppoll: timeout set to %ld.%09ld seconds (ticks=%ld)\n", timeout.tv_sec, timeout.tv_nsec, timeout_ticks);
     }
     
     int ready_count = 0;
@@ -1085,13 +1156,13 @@ uint64 sys_ppoll(void) {
             struct pollfd *pfd = &fds[i];
             pfd->revents = 0;
             
-            printf("ppoll: checking fd=%d, events=0x%x\n", pfd->fd, pfd->events);
+            // printf("ppoll: checking fd=%d, events=0x%x\n", pfd->fd, pfd->events);
             
             // 检查fd有效性
             if (pfd->fd < 0 || pfd->fd >= NOFILE || myproc()->ofile[pfd->fd] == 0) {
                 pfd->revents |= POLLNVAL;
                 ready_count++;
-                printf("ppoll: fd=%d is invalid\n", pfd->fd);
+                // printf("ppoll: fd=%d is invalid\n", pfd->fd);
                 continue;
             }
             
@@ -1117,7 +1188,7 @@ uint64 sys_ppoll(void) {
                 
                 if (can_read) {
                     pfd->revents |= POLLIN;
-                    printf("ppoll: fd=%d is readable\n", pfd->fd);
+                    // printf("ppoll: fd=%d is readable\n", pfd->fd);
                 }
             }
             
@@ -1140,7 +1211,7 @@ uint64 sys_ppoll(void) {
                 
                 if (can_write) {
                     pfd->revents |= POLLOUT;
-                    printf("ppoll: fd=%d is writable\n", pfd->fd);
+                    // printf("ppoll: fd=%d is writable\n", pfd->fd);
                 }
             }
             
@@ -1149,7 +1220,7 @@ uint64 sys_ppoll(void) {
             }
         }
         
-        printf("ppoll: loop %d, ready_count=%d\n", loop_count, ready_count);
+        // printf("ppoll: loop %d, ready_count=%d\n", loop_count, ready_count);
         
         // 如果有就绪的文件描述符，返回
         if (ready_count > 0) {
@@ -1158,7 +1229,7 @@ uint64 sys_ppoll(void) {
         
         // 检查超时
         if (has_timeout && ticks >= timeout_ticks) {
-            printf("ppoll: timeout reached\n");
+            // printf("ppoll: timeout reached\n");
             break;
         }
         
@@ -1177,11 +1248,11 @@ uint64 sys_ppoll(void) {
         release(&tickslock);
     }
     
-    printf("ppoll: finished, ready_count=%d\n", ready_count);
+    // printf("ppoll: finished, ready_count=%d\n", ready_count);
     
     // 将结果复制回用户空间
     if (copyout(myproc()->pagetable, fds_addr, (char*)fds, fds_size) < 0) {
-        printf("ppoll: failed to copy fds back to user space\n");
+        // printf("ppoll: failed to copy fds back to user space\n");
         kfree(fds);
         return -1;
     }

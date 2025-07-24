@@ -265,6 +265,27 @@ uint64 sys_openat(void) {
         return -1;
     }
 
+    // 对busybox需要的特殊系统路径进行特判处理
+    if(!strcmp(path, "/etc/localtime") || !strcmp(path, "/etc/adjtime") || !strcmp(path, "/proc/mounts") || !strcmp(path, "/proc/meminfo")
+         || !strcmp(path, "/dev/rtc") || !strcmp(path, "/dev/rtc0") || !strcmp(path, "/dev/misc/rtc") || !strcmp(path, "/dev/null")) {
+        // 对于这些系统路径，返回一个虚拟的文件描述符，避免实际文件系统操作
+        if ((f = filealloc()) == 0) {
+            return -1;
+        }
+        int fd = -1;
+        if ((fd = fdalloc(f)) < 0) {
+            get_fops()->close(f);
+            return -1;
+        }
+        f->f_flags = converted_flags;
+        f->f_mode = 0;
+        f->f_count = 1;
+        strcpy(f->f_path, path);
+        f->f_type = FD_REG;  // 设置为普通文件类型
+        f->f_pos = 0;
+        return fd;
+    }
+
     struct filesystem *fs = get_fs_from_path(path);
     if (fs == NULL) {
         return -1;

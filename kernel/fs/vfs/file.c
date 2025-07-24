@@ -95,7 +95,26 @@ int filestat(struct file *f, uint64 addr) {
     struct proc *p = myproc();
     struct kstat st;
     if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
-        vfs_ext_fstat(f, &st);
+        // Check if this is a special system file without ext4 backing
+        if (f->f_extfile == NULL) {
+            // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
+            memset(&st, 0, sizeof(st));
+            st.st_dev = 0;
+            st.st_ino = 1;  // Use a fake inode number
+            st.st_mode = 0x81A4;  // Regular file with 644 permissions
+            st.st_nlink = 1;
+            st.st_uid = 0;
+            st.st_gid = 0;
+            st.st_rdev = 0;
+            st.st_size = 0;  // These are typically empty or virtual files
+            st.st_blksize = 4096;
+            st.st_blocks = 1;
+            st.st_atime_sec = 0;
+            st.st_ctime_sec = 0; 
+            st.st_mtime_sec = 0;
+        } else {
+            vfs_ext_fstat(f, &st);
+        }
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
         return 0;
     }
@@ -106,7 +125,36 @@ int filestatx(struct file *f, uint64 addr) {
     struct proc *p = myproc();
     struct statx st;
     if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
-        vfs_ext_statx(f, &st);
+        // Check if this is a special system file without ext4 backing
+        if (f->f_extfile == NULL) {
+            // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
+            memset(&st, 0, sizeof(st));
+            st.stx_mask = 0;
+            st.stx_blksize = 4096;
+            st.stx_attributes = 0;
+            st.stx_nlink = 1;
+            st.stx_uid = 0;
+            st.stx_gid = 0;
+            st.stx_mode = 0x81A4;  // Regular file with 644 permissions
+            st.stx_ino = 1;  // Use a fake inode number
+            st.stx_size = 0;
+            st.stx_blocks = 1;
+            st.stx_attributes_mask = 0;
+            st.stx_atime.tv_sec = 0;
+            st.stx_atime.tv_nsec = 0;
+            st.stx_btime.tv_sec = 0;
+            st.stx_btime.tv_nsec = 0;
+            st.stx_ctime.tv_sec = 0;
+            st.stx_ctime.tv_nsec = 0;
+            st.stx_mtime.tv_sec = 0;
+            st.stx_mtime.tv_nsec = 0;
+            st.stx_rdev_major = 0;
+            st.stx_rdev_minor = 0;
+            st.stx_dev_major = 0;
+            st.stx_dev_minor = 0;
+        } else {
+            vfs_ext_statx(f, &st);
+        }
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
         return 0;
     }
@@ -155,9 +203,18 @@ int filewrite(struct file *f, uint64 addr, int n)
     if(f->f_type == FD_PIPE){
         ret = pipewrite(f->f_pipe, addr, n);
     } else if(f->f_type == FD_DEVICE){
-        if(f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].write)
+        // printf("filewrite: device write, major=%d, NDEV=%d\n", f->f_major, NDEV);
+        if(f->f_major < 0 || f->f_major >= NDEV) {
+            // printf("filewrite: invalid major number %d\n", f->f_major);
             return -1;
+        }
+        if(!devsw[f->f_major].write) {
+            // printf("filewrite: no write function for device %d\n", f->f_major);
+            return -1;
+        }
+        // printf("filewrite: calling device write function\n");
         ret = devsw[f->f_major].write(1, addr, n);
+        // printf("filewrite: device write returned %d\n", ret);
     } else if(f->f_type == FD_REG){
        ret = vfs_ext_write(f, 1, addr, n);
     } else {

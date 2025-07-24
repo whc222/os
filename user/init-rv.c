@@ -156,6 +156,8 @@ int main() {
     dup(0);  // stderr
     // int basic_testcases = 32;
 
+    // basic测试，目前是正确的
+    
     // printf("before chdir basic-glibc\n");
     // chdir(basic_path_glibc);
     // printf("after chdir basic-glibc\n");
@@ -190,6 +192,8 @@ int main() {
     // }
     // printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
+    // 实际应该使用的正确busybox测试命令，但是目前存在内存问题
+    
     printf("before chdir busybox\n");
     chdir(bb_path_musl);
     printf("after chdir busybox\n");
@@ -204,6 +208,8 @@ int main() {
         exit(1);
     }
     wait(0);
+
+    // 内嵌命令，属于刚开始实现busybox时进行的测试
 
     // printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
     // chdir(bb_path_glibc);

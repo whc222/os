@@ -154,6 +154,35 @@ void *kalloc(void) {
     pop_off();
 
     if (r) memset((char *)r, 5, PGSIZE);  // fill with junk
+    else {
+        // Try to collect memory from other CPUs one more time
+        int retry_count = 0;
+        while (retry_count < 2 && !r) {
+            acquire(&kmem[id].lock);
+            for (int i = 0; i < NCPU; i++) {
+                if (i == id) continue;
+                acquire(&kmem[i].lock);
+                if (kmem[i].freelist && is_valid_ptr(kmem[i].freelist)) {
+                    r = kmem[i].freelist;
+                    kmem[i].freelist = r->next;
+                    r->next = 0;
+                    release(&kmem[i].lock);
+                    break;
+                }
+                release(&kmem[i].lock);
+            }
+            release(&kmem[id].lock);
+            if (r) {
+                memset((char *)r, 5, PGSIZE);
+                break;
+            }
+            retry_count++;
+        }
+        
+        if (!r) {
+            printf("kalloc: failed to allocate page after retry, freelist empty, cpu=%d\n", id);
+        }
+    }
     return (void *)r;
 }
 

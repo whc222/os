@@ -294,7 +294,8 @@ int vfs_ext_lseek(struct file *f, int offset, int whence) {
 int vfs_ext_dirclose(struct file *f) {
     struct ext4_dir *dir = (struct ext4_dir *)f->f_extfile;
     if (dir == NULL) {
-        panic("vfs_ext_dirclose: cannot get ext4 file\n");
+        // Handle special system files without ext4 backing
+        return 0;
     }
     int r = ext4_dir_close(dir);
     if (r != EOK) {
@@ -309,7 +310,8 @@ int vfs_ext_dirclose(struct file *f) {
 int vfs_ext_fclose(struct file *f) {
     struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
-        panic("vfs_ext_close: cannot get ext4 file\n");
+        // Handle special system files without ext4 backing
+        return 0;
     }
     int r = ext4_fclose(file);
     if (r != EOK) {

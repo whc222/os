@@ -181,45 +181,104 @@ fs_mount done: 0
 before chdir busybox
 after chdir busybox
 echo: out of memory
-ppoll: fds_addr=0x185338, nfds=1, timeout_addr=0x0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 1, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 2, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 3, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 4, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 5, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 6, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 7, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 8, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 9, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 10, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 11, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 12, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 13, ready_count=0
-ppoll: checking fd=0, events=0x1
-ppoll: loop 14, ready_count=0
-sendfile: out_fd=1, in_fd=3, count=16777216
-sendfile: files opened, types: in=2, out=1
-sendfile: using current file position 0
-sendfile: after seek, file position is 0
-sendfile: limiting count to 4096
-sendfile: calling vfs_ext_read directly
-sendfile: vfs_ext_read returned 868 bytes
-sendfile: read data preview: %c%c%c%c%c%c%c%c%c%c
-sendfile: writing to output file
-panic: vfs_ext_write: cannot get ext4 file
-
-QEMU: Terminated
-
+%c%c%c%c%c%c%c%c%c%c
+echo: out of memory
+testcase busybox echo "#### independent command test" fail
+ash: out of memory
+testcase busybox ash -c exit fail
+sh: out of memory
+testcase busybox sh -c exit fail
+bbb
+testcase busybox basename /aaa/bbb success
+cal: out of memory
+testcase busybox cal fail
+[H[Jtestcase busybox clear success
+Thu Jan  1 00:00:13 UTC 1970
+testcase busybox date success
+df: out of memory
+testcase busybox df fail
+/aaa
+testcase busybox dirname /aaa/bbb success
+dmesg: out of memory
+testcase busybox dmesg fail
+du: out of memory
+testcase busybox du fail
+expr: out of memory
+testcase busybox expr 1 + 1 fail
+testcase busybox false success
+testcase busybox true success
+which: out of memory
+testcase busybox which ls fail
+SpringOS
+testcase busybox uname success
+ 00:00:26 up 4 min,  0 users,  load average: 0.00, 0.00, 0.00
+testcase busybox uptime success
+abcntestcase busybox printf "abcn" success
+ps: out of memory
+testcase busybox ps fail
+pwd: out of memory
+testcase busybox pwd fail
+              total        used        free      shared  buff/cache   available
+Mem:   free: can't open '/proc/meminfo': Out of memory
+testcase busybox free fail
+Sun Dec 31 00:00:00 1899  0.000000 seconds
+testcase busybox hwclock success
+testcase busybox sh -c 'sleep 5' & ./busybox kill $! success
+ls: out of memory
+testcase busybox ls fail
+testcase busybox sleep 1 success
+echo: out of memory
+testcase busybox echo "#### file opration test" fail
+testcase busybox touch test.txt success
+echo: out of memory
+testcase busybox echo "hello world" > test.txt fail
+testcase busybox cat test.txt success
+cut: out of memory
+testcase busybox cut -c 3 test.txt fail
+od: out of memory
+testcase busybox od test.txt fail
+head: test.txt: Out of memory
+testcase busybox head test.txt fail
+tail: out of memory
+testcase busybox tail test.txt fail
+hexdump: out of memory
+testcase busybox hexdump -C test.txt fail
+md5sum: out of memory
+testcase busybox md5sum test.txt fail
+echo: out of memory
+testcase busybox echo "ccccccc" >> test.txt fail
+echo: out of memory
+testcase busybox echo "bbbbbbb" >> test.txt fail
+echo: out of memory
+testcase busybox echo "aaaaaaa" >> test.txt fail
+echo: out of memory
+testcase busybox echo "2222222" >> test.txt fail
+echo: out of memory
+testcase busybox echo "1111111" >> test.txt fail
+echo: out of memory
+testcase busybox echo "bbbbbbb" >> test.txt fail
+sort: test.txt: Out of memory
+testcase busybox sort test.txt | ./busybox uniq success
+stat: out of memory
+testcase busybox stat test.txt fail
+strings: out of memory
+testcase busybox strings test.txt fail
+wc: test.txt: Out of memory
+testcase busybox wc test.txt fail
+[: out of memory
+testcase busybox [ -f test.txt ] fail
+testcase busybox more test.txt success
+testcase busybox rm test.txt success
+testcase busybox mkdir test_dir success
+testcase busybox mv test_dir test success
+testcase busybox rmdir test success
+grep: out of memory
+testcase busybox grep hello busybox_cmd.txt fail
+%c%c%c%c%c%c%c%c%c%c
+testcase busybox cp busybox_cmd.txt busybox_cmd.bak success
+testcase busybox rm busybox_cmd.bak success
+find: out of memory
+testcase busybox find -name "busybox_cmd.txt" fail
+echo: out of memory
+All tests completed, shutting down system...
+Shutdown system call invoked, shutting down xv6...
