@@ -23,10 +23,13 @@
 #define SYS_close 57
 #define SYS_pipe2 59
 #define SYS_getdents64 61
+#define SYS_lseek 62
 #define SYS_read 63
 #define SYS_write 64
+#define SYS_readv 65
 #define SYS_fstat 80
-#define SYS_shutdown 88
+#define SYS_utimensat 88
+#define SYS_shutdown 300
 #define SYS_exit 93
 #define SYS_exit_group 94
 #define SYS_set_tid_address 96
@@ -47,11 +50,15 @@
 #define SYS_getppid 173
 #define SYS_brk 214
 #define SYS_munmap 215
+#define SYS_mremap 216
 #define SYS_clone 220
 #define SYS_execve 221
 #define SYS_mmap 222
+#define SYS_mprotect 226
+#define SYS_madvise 233
 #define SYS_waitpid 247
 #define SYS_wait4 260
+#define SYS_renameat2 276
 #define SYS_statx 291
 
 #define SYS_kills            129

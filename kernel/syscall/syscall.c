@@ -152,6 +152,13 @@ extern uint64 sys_syslog(void);
 extern uint64 sys_faccessat(void);
 extern uint64 sys_sysinfo(void);
 extern uint64 sys_clock_nanosleep(void);
+extern uint64 sys_utimensat(void);
+extern uint64 sys_readv(void);
+extern uint64 sys_lseek(void);
+extern uint64 sys_renameat2(void);
+extern uint64 sys_madvise(void);
+extern uint64 sys_mremap(void);
+extern uint64 sys_mprotect(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -230,6 +237,13 @@ static uint64 (*syscalls[])(void) = {
     [SYS_faccessat] sys_faccessat,
     [SYS_sysinfo] sys_sysinfo,
     [SYS_clock_nanosleep] sys_clock_nanosleep,
+    [SYS_lseek] sys_lseek,
+    [SYS_readv] sys_readv,
+    [SYS_utimensat] sys_utimensat,
+    [SYS_mremap] sys_mremap,
+    [SYS_mprotect] sys_mprotect,
+    [SYS_madvise] sys_madvise,
+    [SYS_renameat2] sys_renameat2,
 };
 
 void syscall(void) {
@@ -240,7 +254,7 @@ void syscall(void) {
     if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
         // Use num to lookup the system call function for num, call it,
         // and store its return value in p->trapframe->a0
-        printf("%d %s: syscall %d\n", p->pid, p->name, num);
+        // printf("%d %s: syscall %d\n", p->pid, p->name, num);
         p->trapframe->a0 = syscalls[num]();
     } else {
         printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);

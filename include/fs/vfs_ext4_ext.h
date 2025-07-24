@@ -41,6 +41,7 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count);
 int vfs_ext_statx(struct file *f, struct statx *st);
 int vfs_ext_lseek(struct file *f, int offset, int whence);
 int vfs_ext_readlink(const char *path, uint64 ubuf, size_t bufsize);
+int vfs_ext_frename(const char *oldpath, const char *newpath);
 
 // inode operations
 struct inode *vfs_ext_namei(const char *name);

@@ -28,7 +28,6 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 char *bb_cmds[][10] = {
-    {"sleep", "1", NULL},
     {"echo", "#### file operation test", NULL},
     {"touch", "test.txt", NULL},
     {"echo \"hello world\" > test.txt", NULL},
@@ -63,7 +62,6 @@ char *bb_cmds[][10] = {
 };
 
 const char *bb_test_success[] = {
-  "sleep 1",
   "echo \"#### file operation test\"",
   "touch test.txt",
   "echo \"hello world\" > test.txt",

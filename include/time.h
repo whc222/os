@@ -69,4 +69,7 @@ struct utsname {
 #define CLOCK_BOOTTIME_ALARM 9
 #define CLOCK_TAI 11
 
+// Flags for clock_nanosleep
+#define TIMER_ABSTIME 1
+
 #endif

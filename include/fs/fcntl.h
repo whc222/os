@@ -12,6 +12,9 @@
 #define AT_FDCWD -100
 #define AT_REMOVEDIR 0x200
 
+#define UTIME_NOW  ((1l << 30) - 1l)
+#define UTIME_OMIT ((1l << 30) - 2l)
+
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
