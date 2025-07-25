@@ -511,7 +511,7 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
     if (f->f_type == 8 || f->f_type == 9) {
         return 0;
     }
-    if (!strcmp(f->f_path, "/mnt/glibc/ltp/testcases/bin")) {
+    if (!strcmp(f->f_path, "/glibc/ltp/testcases/bin")) {
         return 0;
     }
     d = dirp;

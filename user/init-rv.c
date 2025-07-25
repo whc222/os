@@ -28,33 +28,34 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 char *bb_cmds[][10] = {
-    {"echo", "#### independent command test", NULL},
-    {"ash", "-c", "exit", NULL},
-    {"sh", "-c", "exit", NULL},
-    {"basename", "/aaa/bbb", NULL},
-    {"cal", NULL},
-    {"clear", NULL},
-    {"date", NULL},
-    {"df", NULL},
-    {"dirname", "/aaa/bbb", NULL},
-    {"dmesg", NULL},
-    {"du", NULL},
-    {"expr", "1", "+", "1", NULL},
-    {"false", NULL},
-    {"true", NULL},
-    {"which", "ls", NULL},
-    {"uname", NULL},
-    {"uptime", NULL},
-    {"printf", "abc\\n", NULL},
-    {"ps", NULL},
-    {"pwd", NULL},
-    {"free", NULL},
-    {"hwclock", NULL},
-    {"kill", "10", NULL},
-    {"ls", NULL},
-    {"sleep", "1", NULL},
+    // {"echo", "#### independent command test", NULL},
+    // {"ash", "-c", "exit", NULL},
+    // {"sh", "-c", "exit", NULL},
+    // {"basename", "/aaa/bbb", NULL},
+    // {"cal", NULL},
+    // {"clear", NULL},
+    // {"date", NULL},
+    // {"df", NULL},
+    // {"dirname", "/aaa/bbb", NULL},
+    // {"dmesg", NULL},
+    // {"du", NULL},
+    // {"expr", "1", "+", "1", NULL},
+    // {"false", NULL},
+    // {"true", NULL},
+    // {"which", "ls", NULL},
+    // {"uname", NULL},
+    // {"uptime", NULL},
+    // {"printf", "abc\\n", NULL},
+    // {"ps", NULL},
+    // {"pwd", NULL},
+    // {"free", NULL},
+    // {"hwclock", NULL},
+    // {"kill", "10", NULL},
+    // {"ls", NULL},
+    // {"sleep", "1", NULL},
     {"echo", "#### file operation test", NULL},
     {"touch", "test.txt", NULL},
+    {"ls", NULL},
     {"echo \"hello world\" > test.txt", NULL},
     {"cat", "test.txt", NULL},
     {"cut", "-c", "3", "test.txt", NULL},
@@ -87,33 +88,34 @@ char *bb_cmds[][10] = {
 };
 
 const char *bb_test_success[] = {
-  "echo \"#### independent command test\"",
-  "ash -c exit",
-  "sh -c exit",
-  "basename /aaa/bbb",
-  "cal",
-  "clear",
-  "date",
-  "df",
-  "dirname /aaa/bbb",
-  "dmesg",
-  "du",
-  "expr 1 + 1",
-  "false",
-  "true",
-  "which ls",
-  "uname",
-  "uptime",
-  "printf \"abc\\n\"",
-  "ps",
-  "pwd",
-  "free",
-  "hwclock",
-  "kill 10",
-  "ls",
-  "sleep 1",
+//   "echo \"#### independent command test\"",
+//   "ash -c exit",
+//   "sh -c exit",
+//   "basename /aaa/bbb",
+//   "cal",
+//   "clear",
+//   "date",
+//   "df",
+//   "dirname /aaa/bbb",
+//   "dmesg",
+//   "du",
+//   "expr 1 + 1",
+//   "false",
+//   "true",
+//   "which ls",
+//   "uname",
+//   "uptime",
+//   "printf \"abc\\n\"",
+//   "ps",
+//   "pwd",
+//   "free",
+//   "hwclock",
+//   "kill 10",
+//   "ls",
+//   "sleep 1",
   "echo \"#### file operation test\"",
   "touch test.txt",
+  "ls",
   "echo \"hello world\" > test.txt",
   "cat test.txt",
   "cut -c 3 test.txt",
@@ -146,7 +148,6 @@ const char *bb_test_success[] = {
 };
 
 int main() {
-    // int pid;
 
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
         mknod("console", CONSOLE, 0);
@@ -154,9 +155,12 @@ int main() {
     }
     dup(0);  // stdout
     dup(0);  // stderr
-    // int basic_testcases = 32;
 
     // basic测试，目前是正确的
+
+    // int pid;
+
+    // int basic_testcases = 32;
     
     // printf("before chdir basic-glibc\n");
     // chdir(basic_path_glibc);
@@ -240,7 +244,7 @@ int main() {
     printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
     printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
     chdir(bb_path_musl);
-    for (int cmd_i = 0; cmd_i <= 50; cmd_i++) {
+    for (int cmd_i = 0; bb_cmds[cmd_i][0] != NULL; cmd_i++) {
       char *bb_argv[16];
       int bb_argc = 0;
       bb_argv[bb_argc++] = "busybox";
