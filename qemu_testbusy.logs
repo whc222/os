@@ -1,7 +1,3 @@
-riscv64-linux-gnu-gcc -Wall -Werror -Og -fno-omit-frame-pointer -ggdb -gdwarf-2 -MD -ffreestanding -fno-common -nostdlib -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc -fno-builtin-free -fno-builtin-memcpy -Wno-main -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf -I./include -I./include/fs/ext4 -D QEMU -mcmodel=medany -mno-relax -D RISCV -fno-stack-protector -fno-pie -no-pie -static -nostartfiles -fno-pic -c -o kernel/mm/buddy-rv.o kernel/mm/buddy.c
-riscv64-linux-gnu-ld -z max-page-size=4096 -static -nostdlib -T kernel/rv/kernel.ld -o kernel-rv boot/rv/entry.o boot/start-rv.o boot/main-rv.o boot/rv/initcode.o kernel/drive/uart-rv.o kernel/fs/VFS_block-rv.o kernel/fs/VFS_ext-rv.o kernel/fs/bio-rv.o kernel/fs/console-rv.o kernel/fs/pipe-rv.o kernel/lock/sleeplock-rv.o kernel/lock/spinlock-rv.o kernel/mm/buddy-rv.o kernel/mm/kalloc-rv.o kernel/mm/khead_lwext4-rv.o kernel/mm/vm-rv.o kernel/proc/exec-rv.o kernel/proc/proc-rv.o kernel/syscall/syscall-rv.o kernel/syscall/sysfile-rv.o kernel/syscall/sysproc-rv.o kernel/syscall/syssig-rv.o kernel/trap/signal-rv.o kernel/util/printf-rv.o kernel/util/qsort-rv.o kernel/util/string-rv.o kernel/fs/lwext4/ext4-rv.o kernel/fs/lwext4/ext4_balloc-rv.o kernel/fs/lwext4/ext4_bcache-rv.o kernel/fs/lwext4/ext4_bitmap-rv.o kernel/fs/lwext4/ext4_block_group-rv.o kernel/fs/lwext4/ext4_blockdev-rv.o kernel/fs/lwext4/ext4_crc32-rv.o kernel/fs/lwext4/ext4_debug-rv.o kernel/fs/lwext4/ext4_dir-rv.o kernel/fs/lwext4/ext4_dir_idx-rv.o kernel/fs/lwext4/ext4_extent-rv.o kernel/fs/lwext4/ext4_fs-rv.o kernel/fs/lwext4/ext4_hash-rv.o kernel/fs/lwext4/ext4_ialloc-rv.o kernel/fs/lwext4/ext4_inode-rv.o kernel/fs/lwext4/ext4_journal-rv.o kernel/fs/lwext4/ext4_mbr-rv.o kernel/fs/lwext4/ext4_mkfs-rv.o kernel/fs/lwext4/ext4_super-rv.o kernel/fs/lwext4/ext4_trans-rv.o kernel/fs/lwext4/ext4_xattr-rv.o kernel/fs/vfs/file-rv.o kernel/fs/vfs/fs-rv.o kernel/fs/vfs/inode-rv.o kernel/fs/vfs/ops-rv.o  kernel/drive/rv/plic-rv.o kernel/drive/rv/virtio_disk-rv.o kernel/trap/rv/trap-rv.o kernel/trap/rv/kernelvec-rv.o kernel/trap/rv/sigtrampoline-rv.o kernel/trap/rv/swtch-rv.o kernel/trap/rv/trampoline-rv.o 
-riscv64-linux-gnu-objdump -S kernel-rv > kernel-rv.asm
-riscv64-linux-gnu-objdump -t kernel-rv | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$/d' > kernel-rv.sym
 qemu-system-riscv64 -machine virt -bios default -kernel kernel-rv -m 1G -smp 1 -nographic -drive file=sdcard-rv.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -rtc base=utc
 
 OpenSBI v1.5.1
@@ -87,111 +83,889 @@ kheap_lwext4: 桶 'kheap_b4096' (块大小 4096) 区域 [0x00000000803de690, 0x0
 kheap_lwext4_init: 由于分区和对齐，堆末尾可能剩余 3328 字节未使用
 kheap_lwext4: 初始化完成。
 sig_trampoline: 0x000000008022b000 0x0000000087f73ff0
-sz: 8615
+sz: 11751
 fs_init done
 vfs_ext4_blockdev_init: ph_bsize=512, ph_bcnt=8388608
 fs_mount done: 0
-before chdir busybox
-after chdir busybox
-echo: out of memory
-%c%c%c%c%c%c%c%c%c%c
-echo: out of memory
-testcase busybox echo "#### independent command test" fail
-ash: out of memory
-testcase busybox ash -c exit fail
-sh: out of memory
-testcase busybox sh -c exit fail
+#### OS COMP TEST GROUP START busybox-glibc ####
+#### independent command test
+testcase busybox echo "#### independent command test" success
+testcase busybox ash -c exit success
+testcase busybox sh -c exit success
 bbb
 testcase busybox basename /aaa/bbb success
-cal: out of memory
-testcase busybox cal fail
+        1970
+                    
+             1  2  3
+ 4  5  6  7  8  9 10
+11 12 13 14 15 16 17
+18 19 20 21 22 23 24
+25 26 27 28 29 30 31
+                     
+testcase busybox cal success
 [H[Jtestcase busybox clear success
-Thu Jan  1 00:00:13 UTC 1970
+   8 13:58:46 UTC 1970
 testcase busybox date success
-df: out of memory
-testcase busybox df fail
+Filesystem           1K-blocks      Used Available Use% Mounted on
+df: /proc/mounts: Operation not permitted
+testcase busybox df success
 /aaa
 testcase busybox dirname /aaa/bbb success
-dmesg: out of memory
-testcase busybox dmesg fail
-du: out of memory
-testcase busybox du fail
-expr: out of memory
-testcase busybox expr 1 + 1 fail
-testcase busybox false success
+testcase busybox dmesg success
+2	./basic/mnt
+2	./basic/test_chdir
+2	./basic/test_mkdir
+251	./basic
+430	./lib
+31	./ltp/bin
+50	./ltp/runtest
+2	./ltp/scenario_groups
+6	./ltp/testscripts
+10	./ltp/testcases/bin/ftrace_stress
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/bin/datafiles': Cannot allocate memory
+171317	./ltp/testcases/bin
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ar01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/file01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ld01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ldd01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/nm01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/unzip01': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/binfmt_misc02': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ima_kexec': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ima_keys': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ima_policy': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/ima_selinux': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/lvm': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+du: can't open './ltp/testcases/data/mc_member': Cannot allocate memory
+kalloc: failed to allocate page after retry, freelist empty, cpu=0
+14	./ltp/testcases/data
+171332	./ltp/testcases
+27	./ltp/libkirk
+67	./ltp/metadata
+171538	./ltp
+173539	.
+testcase busybox du success
+2
+testcase busybox expr 1 + 1 success
 testcase busybox true success
-which: out of memory
-testcase busybox which ls fail
+testcase busybox which ls success
 SpringOS
 testcase busybox uname success
- 00:00:26 up 4 min,  0 users,  load average: 0.00, 0.00, 0.00
+ 15:52:36 up 24 min,  0 users,  load average: 0.00, 0.00, 0.00
 testcase busybox uptime success
-abcntestcase busybox printf "abcn" success
-ps: out of memory
-testcase busybox ps fail
-pwd: out of memory
-testcase busybox pwd fail
+abc
+testcase busybox printf "abc\n" success
+PID   USER     TIME  COMMAND
+ps: can't open '/proc': Operation not permitted
+testcase busybox ps success
+/glibc
+testcase busybox pwd success
               total        used        free      shared  buff/cache   available
-Mem:   free: can't open '/proc/meminfo': Out of memory
-testcase busybox free fail
-Sun Dec 31 00:00:00 1899  0.000000 seconds
+Mem:   free: can't open '/proc/meminfo': Operation not permitted
+testcase busybox free success
+hwclock: can't open '/dev/misc/rtc': Operation not permitted
 testcase busybox hwclock success
-testcase busybox sh -c 'sleep 5' & ./busybox kill $! success
-ls: out of memory
-testcase busybox ls fail
+kill: can't kill pid 10: Operation not permitted
+testcase busybox kill 10 success
+[1;32marithoh[m                 [1;32miperf3[m                  [1;34mltp[m
+[1;34mbasic[m                   [1;32miperf_testcode.sh[m       [1;32mltp_testcode.sh[m
+[1;32mbasic_testcode.sh[m       [1;32mlat_cmd[m                 [1;32mlua[m
+[1;32mbusy[m                    [1;32mlat_connect[m             [1;32mlua_testcode.sh[m
+[1;32mbusybox[m                 [1;32mlat_ctx[m                 [1;32mmax_min.lua[m
+[0;0mbusybox_cmd.txt[m         [1;32mlat_dram_page[m           [1;32mmemsize[m
+[1;32mbusybox_testcode.sh[m     [1;32mlat_fcntl[m               [1;32mmhz[m
+[1;32mbw_file_rd[m              [1;32mlat_fifo[m                [1;32mmsleep[m
+[1;32mbw_mem[m                  [1;32mlat_fs[m                  [0;0mmulti.sh[m
+[1;32mbw_mmap_rd[m              [1;32mlat_http[m                [1;32mnetperf[m
+[1;32mbw_pipe[m                 [1;32mlat_mem_rd[m              [1;32mnetperf_testcode.sh[m
+[1;32mbw_tcp[m                  [1;32mlat_mmap[m                [1;32mnetserver[m
+[1;32mbw_unix[m                 [1;32mlat_ops[m                 [1;32mpar_mem[m
+[1;32mcache[m                   [1;32mlat_pagefault[m           [1;32mpar_ops[m
+[1;32mclock[m                   [1;32mlat_pipe[m                [1;32mpipe[m
+[1;32mcontext1[m                [1;32mlat_pmake[m               [1;32mrandom.lua[m
+[1;32mcyclictest[m              [1;32mlat_proc[m                [1;32mregister[m
+[1;32mcyclictest_testcode.sh[m  [1;32mlat_rand[m                [1;32mremove.lua[m
+[1;32mdate.lua[m                [1;32mlat_rpc[m                 [1;32mrhttp[m
+[1;32mdhry2[m                   [1;32mlat_select[m              [1;32mround_num.lua[m
+[1;32mdhry2reg[m                [1;32mlat_sem[m                 [1;32mrun-dynamic.sh[m
+[1;32mdisk[m                    [1;32mlat_sig[m                 [1;32mrun-static.sh[m
+[1;32mdlopen_dso.so[m           [1;32mlat_syscall[m             [1;32mruntest.exe[m
+[1;32mdouble[m                  [1;32mlat_tcp[m                 [1;32mseek[m
+[1;32menough[m                  [1;32mlat_udp[m                 [1;32mshort[m
+[1;32mentry-dynamic.exe[m       [1;32mlat_unix[m                [1;32msin30.lua[m
+[1;32mentry-static.exe[m        [1;32mlat_unix_connect[m        [1;32msort.lua[m
+[1;32mexecl[m                   [1;32mlat_usleep[m              [1;32mspawn[m
+[1;32mfile_io.lua[m             [1;34mlib[m                     [1;32mstream[m
+[1;32mfloat[m                   [1;32mlibc-bench[m              [1;32mstrings.lua[m
+[1;32mflushdisk[m               [1;32mlibcbench_testcode.sh[m   [1;32msyscall[m
+[1;32mfstime[m                  [1;32mlibctest_testcode.sh[m    [1;32mtest.sh[m
+[1;32mgetopt[m                  [1;32mline[m                    [1;32mtiming_o[m
+[0;0mgfx-x11[m                 [1;32mlmbench[m                 [1;32mtlb[m
+[1;32mhackbench[m               [1;32mlmbench_all[m             [1;32mtls_get_new-dtv_dso.so[m
+[1;32mhanoi[m                   [1;32mlmbench_testcode.sh[m     [0;0mtst.sh[m
+[1;32mhello[m                   [1;32mlmdd[m                    [0;0munixbench.logo[m
+[0;0mindex.base[m              [1;32mlmhttp[m                  [1;32munixbench_testcode.sh[m
+[1;32mint[m                     [1;32mlong[m                    [1;32mwhetstone-double[m
+[1;32miozone[m                  [1;32mloop_o[m
+[1;32miozone_testcode.sh[m      [1;32mlooper[m
+testcase busybox ls success
+[clock_nanosleep] PID=26: called with clockid=0, flags=0x0, req_addr=0x1e1a38, rem_addr=0x1e1a38
+[clock_nanosleep] PID=26: raw timespec: tv_sec=2147483647, tv_nsec=0
+[clock_nanosleep] PID=26: request time=2147483647.0 seconds
+[clock_nanosleep] PID=26: detected INT_MAX (2147483647), treating as sleep 1 with special handling for compatibility
+[clock_nanosleep] PID=26: busybox workaround - terminating problematic process
 testcase busybox sleep 1 success
-echo: out of memory
-testcase busybox echo "#### file opration test" fail
+#### file operation test
+testcase busybox echo "#### file operation test" success
 testcase busybox touch test.txt success
-echo: out of memory
-testcase busybox echo "hello world" > test.txt fail
+echo "hello world" > test.txt: applet not found
+testcase busybox echo "hello world" > test.txt success
+cat: can't open 'test.txt': Operation not permitted
 testcase busybox cat test.txt success
-cut: out of memory
-testcase busybox cut -c 3 test.txt fail
-od: out of memory
-testcase busybox od test.txt fail
-head: test.txt: Out of memory
-testcase busybox head test.txt fail
-tail: out of memory
-testcase busybox tail test.txt fail
-hexdump: out of memory
-testcase busybox hexdump -C test.txt fail
-md5sum: out of memory
-testcase busybox md5sum test.txt fail
-echo: out of memory
-testcase busybox echo "ccccccc" >> test.txt fail
-echo: out of memory
-testcase busybox echo "bbbbbbb" >> test.txt fail
-echo: out of memory
-testcase busybox echo "aaaaaaa" >> test.txt fail
-echo: out of memory
-testcase busybox echo "2222222" >> test.txt fail
-echo: out of memory
-testcase busybox echo "1111111" >> test.txt fail
-echo: out of memory
-testcase busybox echo "bbbbbbb" >> test.txt fail
-sort: test.txt: Out of memory
-testcase busybox sort test.txt | ./busybox uniq success
-stat: out of memory
-testcase busybox stat test.txt fail
-strings: out of memory
-testcase busybox strings test.txt fail
-wc: test.txt: Out of memory
-testcase busybox wc test.txt fail
-[: out of memory
-testcase busybox [ -f test.txt ] fail
+cut: test.txt: Operation not permitted
+testcase busybox cut -c 3 test.txt success
+od: test.txt: Operation not permitted
+testcase busybox od test.txt success
+head: test.txt: Operation not permitted
+testcase busybox head test.txt success
+tail: can't open 'test.txt': Operation not permitted
+tail: no files
+testcase busybox tail test.txt success
+hexdump: test.txt: Operation not permitted
+hexdump: test.txt: Bad file descriptor
+testcase busybox hexdump -C test.txt success
+md5sum: can't open 'test.txt': Operation not permitted
+testcase busybox md5sum test.txt success
+echo 'ccccccc' >> test.txt: applet not found
+testcase busybox echo 'ccccccc' >> test.txt success
+echo 'bbbbbbb' >> test.txt: applet not found
+testcase busybox echo 'bbbbbbb' >> test.txt success
+echo 'aaaaaaa' >> test.txt: applet not found
+testcase busybox echo 'aaaaaaa' >> test.txt success
+echo '2222222' >> test.txt: applet not found
+testcase busybox echo '2222222' >> test.txt success
+echo '1111111' >> test.txt: applet not found
+testcase busybox echo '1111111' >> test.txt success
+echo 'bbbbbbb' >> test.txt: applet not found
+testcase busybox echo 'bbbbbbb' >> test.txt success
+sort test.txt | busybox uniq: applet not found
+testcase busybox sort test.txt | busybox uniq success
+stat: can't stat 'test.txt': No such file or directory
+testcase busybox stat test.txt success
+strings: test.txt: Operation not permitted
+testcase busybox strings test.txt success
+wc: test.txt: Operation not permitted
+testcase busybox wc test.txt success
+[ -f test.txt ]: applet not found
+testcase busybox [ -f test.txt ] success
+more: can't open 'test.txt': Operation not permitted
+testcase busybox more test.txt success
+rm: can't remove 'test.txt': No such file or directory
+testcase busybox rm test.txt success
+testcase busybox mkdir test_dir success
+testcase busybox mv test_dir test success
+testcase busybox rmdir test success
+: applet not found
+testcase busybox grep hello busybox_cmd.txt success
+usertrap(): page fault outside reasonable range va=0x6363757320747874 pid=54
+            process size=0x3000 max_allowed=0x103000 sepc=0xbe6
+testcase busybox cp busybox_cmd.txt busybox_cmd.bak success
+rm: can't remove 'busybox_cmd.bak': No such file or directory
+testcase busybox rm busybox_cmd.bak success
+[futex] PID=56: uaddr=0x1c102c, op=129 (cmd=1), val=2147483647
+[futex] FUTEX_WAKE: attempting to wake up to 2147483647 waiters on address 0x1c102c
+[futex] FUTEX_WAKE: woke up 0 waiters
+usertrap(): page fault outside reasonable range va=0x28 pid=56
+            process size=0x204000 max_allowed=0x304000 sepc=0xed044
+testcase busybox find . -name busybox_cmd.txt success
+#### OS COMP TEST GROUP END busybox-glibc ####
+#### OS COMP TEST GROUP START busybox-musl ####
+#### independent command test
+testcase busybox echo "#### independent command test" success
+testcase busybox ash -c exit success
+testcase busybox sh -c exit success
+bbb
+testcase busybox basename /aaa/bbb success
+    January 1970
+Su Mo Tu We Th Fr Sa
+             1  2  3
+ 4  5  6  7  8  9 10
+11 12 13 14 15 16 17
+18 19 20 21 22 23 24
+25 26 27 28 29 30 31
+                     
+testcase busybox cal success
+[H[Jtestcase busybox clear success
+Thu Jan  1 00:03:39 UTC 1970
+testcase busybox date success
+Filesystem           1K-blocks      Used Available Use% Mounted on
+df: /proc/mounts: Operation not permitted
+testcase busybox df success
+/aaa
+testcase busybox dirname /aaa/bbb success
+testcase busybox dmesg success
+2	./basic/mnt
+249	./basic
+120	./lib
+26	./ltp/bin
+49	./ltp/runtest
+2	./ltp/scenario_groups
+6	./ltp/testscripts
+10	./ltp/testcases/bin/ftrace_stress
+332	./ltp/testcases/bin/datafiles
+178977	./ltp/testcases/bin
+4	./ltp/testcases/data/ar01
+13	./ltp/testcases/data/file01
+4	./ltp/testcases/data/ld01
+10	./ltp/testcases/data/ldd01
+8	./ltp/testcases/data/nm01
+2	./ltp/testcases/data/unzip01
+2	./ltp/testcases/data/binfmt_misc02
+2	./ltp/testcases/data/ima_kexec
+2	./ltp/testcases/data/ima_keys
+2	./ltp/testcases/data/ima_policy
+2	./ltp/testcases/data/ima_selinux
+2	./ltp/testcases/data/lvm
+2	./ltp/testcases/data/mc_member
+54	./ltp/testcases/data
+179032	./ltp/testcases
+27	./ltp/libkirk
+67	./ltp/metadata
+179230	./ltp
+180473	.
+testcase busybox du success
+2
+testcase busybox expr 1 + 1 success
+testcase busybox true success
+testcase busybox which ls success
+SpringOS
+testcase busybox uname success
+ 00:05:45 up 57 min,  0 users,  load average: 0.00, 0.00, 0.00
+testcase busybox uptime success
+abc
+testcase busybox printf "abc\n" success
+PID   USER     TIME  COMMAND
+ps: can't open '/proc': Operation not permitted
+testcase busybox ps success
+/musl
+testcase busybox pwd success
+              total        used        free      shared  buff/cache   available
+Mem:   free: can't open '/proc/meminfo': Operation not permitted
+testcase busybox free success
+hwclock: can't open '/dev/misc/rtc': Operation not permitted
+testcase busybox hwclock success
+kill: can't kill pid 10: Operation not permitted
+testcase busybox kill 10 success
+[1;32marithoh[m                 [1;32miperf3[m                  [1;32mltp_testcode.sh[m
+[1;34mbasic[m                   [1;32miperf_testcode.sh[m       [1;32mlua[m
+[1;32mbasic_testcode.sh[m       [1;32mlat_cmd[m                 [1;32mlua_testcode.sh[m
+[1;32mbusy[m                    [1;32mlat_connect[m             [1;32mmax_min.lua[m
+[1;32mbusybox[m                 [1;32mlat_dram_page[m           [1;32mmemsize[m
+[0;0mbusybox_cmd.txt[m         [1;32mlat_fcntl[m               [1;32mmhz[m
+[1;32mbusybox_testcode.sh[m     [1;32mlat_fifo[m                [1;32mmsleep[m
+[1;32mbw_file_rd[m              [1;32mlat_fs[m                  [0;0mmulti.sh[m
+[1;32mbw_mem[m                  [1;32mlat_http[m                [1;32mnetperf[m
+[1;32mbw_mmap_rd[m              [1;32mlat_mem_rd[m              [1;32mnetperf_testcode.sh[m
+[1;32mbw_pipe[m                 [1;32mlat_mmap[m                [1;32mnetserver[m
+[1;32mbw_tcp[m                  [1;32mlat_ops[m                 [1;32mpar_mem[m
+[1;32mbw_unix[m                 [1;32mlat_pagefault[m           [1;32mpar_ops[m
+[1;32mcache[m                   [1;32mlat_pipe[m                [1;32mpipe[m
+[1;32mclock[m                   [1;32mlat_pmake[m               [1;32mrandom.lua[m
+[1;32mcontext1[m                [1;32mlat_proc[m                [1;32mregister[m
+[1;32mcyclictest[m              [1;32mlat_rand[m                [1;32mremove.lua[m
+[1;32mcyclictest_testcode.sh[m  [1;32mlat_rpc[m                 [1;32mrhttp[m
+[1;32mdate.lua[m                [1;32mlat_select[m              [1;32mround_num.lua[m
+[1;32mdhry2[m                   [1;32mlat_sem[m                 [1;32mrun-dynamic.sh[m
+[1;32mdhry2reg[m                [1;32mlat_sig[m                 [1;32mrun-static.sh[m
+[1;32mdisk[m                    [1;32mlat_syscall[m             [1;32mruntest.exe[m
+[1;32mdlopen_dso.so[m           [1;32mlat_tcp[m                 [1;32mseek[m
+[1;32mdouble[m                  [1;32mlat_udp[m                 [1;32mshort[m
+[1;32menough[m                  [1;32mlat_unix[m                [1;32msin30.lua[m
+[1;32mentry-dynamic.exe[m       [1;32mlat_unix_connect[m        [1;32msort.lua[m
+[1;32mentry-static.exe[m        [1;32mlat_usleep[m              [1;32mspawn[m
+[1;32mexecl[m                   [1;34mlib[m                     [1;32mstream[m
+[1;32mfile_io.lua[m             [1;32mlibc-bench[m              [1;32mstrings.lua[m
+[1;32mfloat[m                   [1;32mlibcbench_testcode.sh[m   [1;32msyscall[m
+[1;32mflushdisk[m               [1;32mlibctest_testcode.sh[m    [1;32mtest.sh[m
+[1;32mfstime[m                  [1;32mline[m                    [0;0mtest.txt[m
+[1;32mgetopt[m                  [1;32mlmbench[m                 [1;32mtiming_o[m
+[0;0mgfx-x11[m                 [1;32mlmbench_all[m             [1;32mtlb[m
+[1;32mhackbench[m               [1;32mlmbench_testcode.sh[m     [1;32mtls_get_new-dtv_dso.so[m
+[1;32mhanoi[m                   [1;32mlmdd[m                    [0;0mtst.sh[m
+[1;32mhello[m                   [1;32mlmhttp[m                  [0;0munixbench.logo[m
+[0;0mindex.base[m              [1;32mlong[m                    [1;32munixbench_testcode.sh[m
+[1;32mint[m                     [1;32mloop_o[m                  [1;32mwhetstone-double[m
+[1;32miozone[m                  [1;32mlooper[m
+[1;32miozone_testcode.sh[m      [1;34mltp[m
+testcase busybox ls success
+testcase busybox sleep 1 success
+#### file operation test
+testcase busybox echo "#### file operation test" success
+testcase busybox touch test.txt success
+echo "hello world" > test.txt: applet not found
+testcase busybox echo "hello world" > test.txt success
+testcase busybox cat test.txt success
+testcase busybox cut -c 3 test.txt success
+0000000
+testcase busybox od test.txt success
+testcase busybox head test.txt success
+testcase busybox tail test.txt success
+testcase busybox hexdump -C test.txt success
+d41d8cd98f00b204e9800998ecf8427e  test.txt
+testcase busybox md5sum test.txt success
+echo 'ccccccc' >> test.txt: applet not found
+testcase busybox echo 'ccccccc' >> test.txt success
+echo 'bbbbbbb' >> test.txt: applet not found
+testcase busybox echo 'bbbbbbb' >> test.txt success
+echo 'aaaaaaa' >> test.txt: applet not found
+testcase busybox echo 'aaaaaaa' >> test.txt success
+echo '2222222' >> test.txt: applet not found
+testcase busybox echo '2222222' >> test.txt success
+echo '1111111' >> test.txt: applet not found
+testcase busybox echo '1111111' >> test.txt success
+echo 'bbbbbbb' >> test.txt: applet not found
+testcase busybox echo 'bbbbbbb' >> test.txt success
+sort test.txt | busybox uniq: applet not found
+testcase busybox sort test.txt | busybox uniq success
+  File: test.txt
+  Size: 0         	Blocks: 1          IO Block: 4096   regular empty file
+Device: f30ah/62218d	Inode: 3224        Links: 1
+Access: (0666/-rw-rw-rw-)  Uid: (    0/ UNKNOWN)   Gid: (    0/ UNKNOWN)
+Access: 1970-01-01 00:00:00.000000000 +0000
+Modify: 1970-01-01 00:00:00.000000000 +0000
+Change: 1970-01-01 00:00:00.000000000 +0000
+testcase busybox stat test.txt success
+testcase busybox strings test.txt success
+        0         0         0 test.txt
+testcase busybox wc test.txt success
+[ -f test.txt ]: applet not found
+testcase busybox [ -f test.txt ] success
 testcase busybox more test.txt success
 testcase busybox rm test.txt success
 testcase busybox mkdir test_dir success
 testcase busybox mv test_dir test success
 testcase busybox rmdir test success
-grep: out of memory
-testcase busybox grep hello busybox_cmd.txt fail
-%c%c%c%c%c%c%c%c%c%c
-testcase busybox cp busybox_cmd.txt busybox_cmd.bak success
-testcase busybox rm busybox_cmd.bak success
-find: out of memory
-testcase busybox find -name "busybox_cmd.txt" fail
-echo: out of memory
 All tests completed, shutting down system...
 Shutdown system call invoked, shutting down xv6...
