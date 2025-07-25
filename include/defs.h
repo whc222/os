@@ -205,13 +205,11 @@ void start(unsigned long hartid);
 // qsort.c
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 
-// khead_lwext4.c
-void kheap_lwext4_init(void);
-void *kalloc_lwext4(uint);
-void kfree_lwext4(void *);
-void *kcalloc_lwext4(uint, uint);
-void kheap_lwext4_stats(void);
-void test_kheap_lwext4(void);
+// buddy.c
+void buddy_init(void);
+void *buddy_kalloc(uint64 size);
+void buddy_kfree(void *ptr);
+uint64 buddy_get_size(void *ptr);
 
 // sysext4.c
 uint64 sys_mount_ext4fs(void);

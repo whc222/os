@@ -1,9 +1,10 @@
 #include "buddy.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <assert.h>
-#include <string.h>
+#include "types.h"
+#include "param.h"
+#include "platform.h"
+#include "memlayout.h"
+#include "defs.h"
+#include <lock/lock.h>
 
 #define NODE_UNUSED 0
 #define NODE_USED 1	
@@ -15,18 +16,27 @@ struct buddy {
 	uint8_t tree[1];
 };
 
+static char buddy_memory[sizeof(struct buddy) + sizeof(uint8_t) * (32 * 1024 * 2 - 2)];
+static struct buddy *global_buddy = 0;
+
 struct buddy * 
 buddy_new(int level) {
 	int size = 1 << level;
-	struct buddy * self = malloc(sizeof(struct buddy) + sizeof(uint8_t) * (size * 2 - 2));
+	uint64 required_size = sizeof(struct buddy) + sizeof(uint8_t) * (size * 2 - 2);
+	if (required_size > sizeof(buddy_memory)) {
+		panic("buddy_new: insufficient memory for buddy allocator");
+	}
+	struct buddy * self = (struct buddy *)buddy_memory;
 	self->level = level;
 	memset(self->tree , NODE_UNUSED , size*2-1);
+	global_buddy = self;
 	return self;
 }
 
 void
 buddy_delete(struct buddy * self) {
-	free(self);
+	// In kernel, we don't delete the global buddy allocator
+	global_buddy = 0;
 }
 
 static inline int
@@ -142,7 +152,7 @@ _combine(struct buddy * self, int index) {
 
 void
 buddy_free(struct buddy * self, int offset) {
-	assert( offset < (1<< self->level));
+	if (offset >= (1<< self->level)) panic("buddy_free: invalid offset");
 	int left = 0;
 	int length = 1 << self->level;
 	int index = 0;
@@ -150,11 +160,11 @@ buddy_free(struct buddy * self, int offset) {
 	for (;;) {
 		switch (self->tree[index]) {
 		case NODE_USED:
-			assert(offset == left);
+			if (offset != left) panic("buddy_free: offset mismatch");
 			_combine(self, index);
 			return;
 		case NODE_UNUSED:
-			assert(0);
+			panic("buddy_free: freeing unused block");
 			return;
 		default:
 			length /= 2;
@@ -171,7 +181,7 @@ buddy_free(struct buddy * self, int offset) {
 
 int
 buddy_size(struct buddy * self, int offset) {
-	assert( offset < (1<< self->level));
+	if (offset >= (1<< self->level)) panic("buddy_size: invalid offset");
 	int left = 0;
 	int length = 1 << self->level;
 	int index = 0;
@@ -179,10 +189,10 @@ buddy_size(struct buddy * self, int offset) {
 	for (;;) {
 		switch (self->tree[index]) {
 		case NODE_USED:
-			assert(offset == left);
+			if (offset != left) panic("buddy_size: offset mismatch");
 			return length;
 		case NODE_UNUSED:
-			assert(0);
+			panic("buddy_size: checking unused block");
 			return length;
 		default:
 			length /= 2;
@@ -225,5 +235,93 @@ void
 buddy_dump(struct buddy * self) {
 	_dump(self, 0 , 0);
 	printf("\n");
+}
+
+// Global physical memory base for buddy allocator
+static char *buddy_mem_base = 0;
+static uint64 buddy_mem_size = 0;
+
+// Initialize buddy allocator with physical memory
+void buddy_init(void) {
+
+#ifdef RISCV
+	extern char end[];
+	buddy_mem_base = (char *)PGROUNDUP((uint64)end);
+	buddy_mem_size = PHYSTOP - (uint64)buddy_mem_base;
+#elif defined(LOONGARCH)
+	buddy_mem_base = (char *)PHYSBASE;
+	buddy_mem_size = PHYSTOP - PHYSBASE;
+#endif
+	
+	// Calculate buddy level - we need power of 2 that fits our memory
+	// Also ensure it fits within our static buffer size
+	int level = 0;
+	uint64 size = PGSIZE; // Start with page size
+	int max_level = 15; // Max level that fits in our 32K*2 static buffer
+	
+	while (size < buddy_mem_size && level < max_level) {
+		level++;
+		size <<= 1;
+	}
+	
+	// Ensure we don't exceed our static buffer capacity
+	if (level > max_level) {
+		level = max_level;
+		size = PGSIZE << level;
+	}
+	
+	printf("buddy_init: memory range [%p, %p), size=%lu MB, level=%d, managing=%lu MB\n", 
+	       buddy_mem_base, buddy_mem_base + buddy_mem_size, 
+	       buddy_mem_size / (1024*1024), level, size / (1024*1024));
+	
+	buddy_new(level);
+}
+
+// Allocate memory using buddy allocator
+void *buddy_kalloc(uint64 size) {
+	if (!global_buddy) {
+		panic("buddy_kalloc: buddy allocator not initialized");
+	}
+	
+	if (size == 0) return 0;
+	
+	// Convert size to pages
+	uint64 pages = (size + PGSIZE - 1) / PGSIZE;
+	int offset = buddy_alloc(global_buddy, pages);
+	
+	if (offset < 0) {
+		return 0; // Allocation failed
+	}
+	
+	char *addr = buddy_mem_base + (offset * PGSIZE);
+	memset(addr, 5, pages * PGSIZE); // Fill with junk like original kalloc
+	return addr;
+}
+
+// Free memory using buddy allocator
+void buddy_kfree(void *ptr) {
+	if (!ptr || !global_buddy) return;
+	
+	char *addr = (char *)ptr;
+	if (addr < buddy_mem_base || addr >= buddy_mem_base + buddy_mem_size) {
+		panic("buddy_kfree: address out of range");
+	}
+	
+	int offset = (addr - buddy_mem_base) / PGSIZE;
+	buddy_free(global_buddy, offset);
+}
+
+// Get size of allocated block
+uint64 buddy_get_size(void *ptr) {
+	if (!ptr || !global_buddy) return 0;
+	
+	char *addr = (char *)ptr;
+	if (addr < buddy_mem_base || addr >= buddy_mem_base + buddy_mem_size) {
+		return 0;
+	}
+	
+	int offset = (addr - buddy_mem_base) / PGSIZE;
+	int pages = buddy_size(global_buddy, offset);
+	return pages * PGSIZE;
 }
 

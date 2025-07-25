@@ -66,7 +66,6 @@ void main() {
         fileinit();       // file table
         inodeinit();      // inode table
 
-        kheap_lwext4_init();
         vfs_ext4_init();     // 初始化lwext4
         virtio_disk_init();  // emulated hard disk
 
@@ -106,7 +105,6 @@ void main() {
         fileinit();       // file table
         inodeinit();      // inode table
 
-        kheap_lwext4_init();
         vfs_ext4_init();     // 初始化lwext4
         virtio_disk_init();  // emulated hard disk
 

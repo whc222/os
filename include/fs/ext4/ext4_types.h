@@ -826,9 +826,10 @@ struct jbd_sb {
 
 #if CONFIG_USE_USER_MALLOC
 
-#define ext4_malloc(size)       kalloc_lwext4(size)
-#define ext4_calloc(n, size)    kcalloc_lwext4(n, size)
-#define ext4_free(ptr)          kfree_lwext4(ptr)
+#include "kalloc.h"
+#define ext4_malloc(size)       kmalloc(size)
+#define ext4_calloc(n, size)    kcalloc(n, size)
+#define ext4_free(ptr)          kfree(ptr)
 
 #else
 #include "kalloc.h"
