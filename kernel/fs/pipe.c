@@ -109,3 +109,36 @@ int piperead(struct pipe *pi, uint64 addr, int n) {
     release(&pi->lock);
     return i;
 }
+
+int pipewrite_kernel(struct pipe *pi, uint64 addr, int n) {
+    int bytes_written = 0;
+    struct proc *current_proc = myproc();
+    
+    acquire(&pi->lock);
+    
+    for (bytes_written = 0; bytes_written < n; ) {
+        // Check if pipe is still readable or process was killed
+        if (pi->readopen == 0 || killed(current_proc)) {
+            release(&pi->lock);
+            return -1;
+        }
+        
+        // Wait if pipe buffer is full
+        if (pi->nwrite == pi->nread + PIPESIZE) {
+            wakeup(&pi->nread);
+            sleep(&pi->nwrite, &pi->lock);
+            continue;
+        }
+        
+        // Write single byte to pipe buffer
+        char byte_to_write = ((char*)addr)[bytes_written];
+        pi->data[pi->nwrite++ % PIPESIZE] = byte_to_write;
+        bytes_written++;
+    }
+    
+    // Wake up any waiting readers
+    wakeup(&pi->nread);
+    release(&pi->lock);
+    
+    return bytes_written;
+}

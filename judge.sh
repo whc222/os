@@ -7,7 +7,7 @@ set -e
 # 日志文件名
 LOG_FILE="qemu.log"
 # 你要运行的测试组名称 (对应 #### START/END basic ####)
-TEST_NAME="basic"
+TEST_NAME="busybox"
 # 你的评测脚本路径
 JUDGE_SCRIPT="judge/judge_${TEST_NAME}.py" # 假设评测脚本在 judge/ 目录下
 # 临时结果文件
@@ -22,7 +22,7 @@ echo ">>> 步骤 2: 构建并运行内核 (输出将被重定向到 ${LOG_FILE})
 # 运行 make qemu，并将标准输出和标准错误都重定向到 LOG_FILE
 # `|| true` 的作用是：即使QEMU因为OS panic等原因非正常退出（返回非0值），
 # 脚本也不会因为 `set -e` 而中止，而是会继续执行评分步骤。
-make qemu > ${LOG_FILE} 2>&1 || true
+make qemu 2>&1 | tee ${LOG_FILE} || true
 
 echo ">>> QEMU 执行完毕。"
 echo ">>> 步骤 3: 分析日志并调用评测脚本..."

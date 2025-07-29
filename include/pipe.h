@@ -27,5 +27,6 @@ int     pipealloc(struct file **, struct file **);
 void    pipeclose(struct pipe *, int);
 int     pipewrite(struct pipe *, uint64, int);
 int     piperead(struct pipe *, uint64, int);
+int     pipewrite_kernel(struct pipe *, uint64, int);
 
 #endif // __FS_PIPE_H__

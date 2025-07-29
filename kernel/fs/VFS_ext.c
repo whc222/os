@@ -404,8 +404,10 @@ int vfs_ext_stat(const char *path, struct kstat *st) {
     const char *statpath;
     statpath = path;
 
+    // printf("vfs_ext_stat: checking path [%s]\n", statpath);
+
     if (strcmp(statpath, "/sbin/ls") == 0) {
-        strcpy((char *)statpath, "/ls");
+        return vfs_ext_stat("/musl/busybox", st);
     }
 
     int r = ext4_raw_inode_fill(statpath, &ino, &inode);
