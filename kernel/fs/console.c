@@ -21,6 +21,13 @@
 #include "defs.h"
 #include <proc/proc.h>
 
+#ifdef RISCV
+#include <lib/sbi.h>
+#define PUTCHAR(c) SBI_PUTCHAR(c)
+#elif defined(LOONGARCH)
+#define PUTCHAR(c) uartputc_sync(c)
+#endif
+
 #define BACKSPACE 0x100
 #define C(x) ((x) - '@')  // Control-x
 
@@ -43,11 +50,11 @@ struct {
 void consputc(int c) {
     if (c == BACKSPACE) {
         // if the user typed backspace, overwrite with a space.
-        uartputc_sync('\b');
-        uartputc_sync(' ');
-        uartputc_sync('\b');
+        PUTCHAR('\b');
+        PUTCHAR(' ');
+        PUTCHAR('\b');
     } else {
-        uartputc_sync(c);
+        PUTCHAR(c);
     }
 }
 
@@ -56,15 +63,11 @@ void consputc(int c) {
 //
 int consolewrite(int user_src, uint64 src, int n) {
     int i;
-
-    acquire(&cons.lock);
     for (i = 0; i < n; i++) {
         char c;
         if (either_copyin(&c, user_src, src + i, 1) == -1) break;
-        uartputc(c);
+        PUTCHAR(c);
     }
-    release(&cons.lock);
-
     return i;
 }
 
