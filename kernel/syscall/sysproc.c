@@ -1411,16 +1411,12 @@ sys_fstatat(void)
     // printf("%s\n", absolute_path);
     int r = vfs_ext_stat(absolute_path, &kbuf);
     if (r < 0) {
-      // Safe string manipulation: only remove trailing slash if path length > 1
-      size_t path_len = strlen(absolute_path);
-      if (path_len > 1 && absolute_path[path_len - 1] == '/') {
-        absolute_path[path_len - 1] = '\0';
+        absolute_path[strlen(absolute_path) - 1] = '\0';
         // printf("%s\n", absolute_path);
         r = vfs_ext_stat(absolute_path, &kbuf);
-      }
-      if (r < 0) {
-        return r;
-      }
+        if (r < 0) {
+          return r;
+        }
     }
     if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {
       return -1;

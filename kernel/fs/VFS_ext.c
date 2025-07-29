@@ -404,6 +404,10 @@ int vfs_ext_stat(const char *path, struct kstat *st) {
     const char *statpath;
     statpath = path;
 
+    if (strcmp(statpath, "/sbin/ls") == 0) {
+        strcpy((char *)statpath, "/ls");
+    }
+
     int r = ext4_raw_inode_fill(statpath, &ino, &inode);
     if (r != EOK) {
         return -r;

@@ -156,6 +156,8 @@ int main() {
     dup(0);  // stdout
     dup(0);  // stderr
 
+    mkdirat(AT_FDCWD, "/proc", 0666);
+
     // basic测试，目前是正确的
 
     int pid;
