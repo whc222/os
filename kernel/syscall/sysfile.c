@@ -447,6 +447,11 @@ uint64 sys_execve(void) {
         envp[0] = 0;
     }
 
+    int l = strlen(path);
+    if (strncmp(path + l - 7, "busybox", 7) == 0) {
+        envp[0] = 0;
+    }
+
     // printf("------------------- before execve ------------------- trapframe->era=%lx
     // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
     int ret = execve(path, argv, envp);

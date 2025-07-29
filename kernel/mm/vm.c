@@ -427,9 +427,7 @@ void freewalk(pagetable_t pagetable) {
 // then free page-table pages.
 void uvmfree(pagetable_t pagetable, uint64 sz) {
     if (sz > 0) uvmunmap(pagetable, 0, PGROUNDUP(sz) / PGSIZE, 1);
-#ifdef LOONGARCH
     uvmunmap(pagetable, USTACK, USTACK_PAGE, 1);
-#endif
     freewalk(pagetable);
 }
 
@@ -460,7 +458,6 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
             goto err;
         }
     }
-#ifdef LOONGARCH
     if (myproc()->pid != 1) {
         for (i = USTACK; i < USTACK_TOP; i += PGSIZE) {
             if ((pte = walk(old, i, 0)) == 0) panic("uvmcopy: pte should exist");
@@ -475,7 +472,6 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
             }
         }
     }
-#endif
     return 0;
 
 err:

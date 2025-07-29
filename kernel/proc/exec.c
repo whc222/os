@@ -81,7 +81,7 @@ int execve(char *path, char **argv, char **envp) {
         if (ph.memsz < ph.filesz) goto bad;
         if (ph.vaddr + ph.memsz < ph.vaddr) goto bad;
         uint64 sz1;
-        if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, flags2perm(ph.flags))) == 0)
+        if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, PTE_W|PTE_X|PTE_R|PTE_U)) == 0)
             goto bad;
         sz = sz1;
 
@@ -100,17 +100,17 @@ int execve(char *path, char **argv, char **envp) {
     p = myproc();
     uint64 oldsz = p->sz;
 
-    // Allocate 32 pages at the next page boundary.
-    // Make the first inaccessible as a stack guard.
-    // Use the second as the user stack.
-    int stack_pgnum = 32;
-    sz = PGROUNDUP(sz);
+    // Allocate stack at fixed high address (separate from program segments)
+    // Use USTACK definitions from memlayout.h for separated layout
+    sz = PGROUNDUP(sz);  // Only program segments, no stack
     uint64 sz1;
-    if ((sz1 = uvmalloc(pagetable, sz, sz + stack_pgnum * PGSIZE, PTE_W)) == 0) goto bad;
-    sz = sz1;
-    uvmclear(pagetable, sz - (stack_pgnum - 1) * PGSIZE);
-    sp = sz;
-    stackbase = sp - (stack_pgnum - 1) * PGSIZE;
+    
+    // Allocate stack at fixed high address
+    if ((sz1 = uvmalloc(pagetable, USTACK, USTACK_TOP, PTE_W | PTE_R | PTE_U)) == 0) goto bad;
+    uvmclear(pagetable, USTACK);  // Guard page
+    
+    sp = USTACK_TOP;
+    stackbase = USTACK;
     sp -= sizeof(uint64);
 
     for (envc = 0; envp[envc]; envc++) {
@@ -207,14 +207,15 @@ int execve(char *path, char **argv, char **envp) {
     // Commit to the user image.
     oldpagetable = p->pagetable;
     p->pagetable = pagetable;
-    p->sz = sz;
+    p->sz = sz;  // Process size only includes program segments, not stack
+    // printf("execve: setting sz = 0x%lx\n", sz);
     p->trapframe->epc = elf.entry;  // initial program counter = main
     p->trapframe->sp = sp;          // initial stack pointer
 
     release(&p->lock);
 
     proc_freepagetable(oldpagetable, oldsz);
-    return argc;  // this ends up in a0, the first argument to main(argc, argv)
+    return 0;  // this ends up in a0, the first argument to main(argc, argv)
 
 bad:
     return -1;
