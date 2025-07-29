@@ -12,6 +12,7 @@ struct file_operations {
     int             (*read)(struct file *self, uint64 addr, int n);
     int             (*readat)(struct file *self, uint64 addr, int n, uint64 offset);
     int             (*write)(struct file *self, uint64 addr, int n);
+    int             (*writeat)(struct file *self, uint64 addr, int n, uint64 offset);
     void            (*close)(struct file *self);
     char            (*writable)(struct file *self);
     char            (*readable)(struct file *self);

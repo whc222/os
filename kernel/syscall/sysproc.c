@@ -398,16 +398,6 @@ uint64 sys_uname(void) {
     return 0;  // Success
 }
 
-// Find a free VMA slot
-static int find_free_vma(struct proc *p) {
-    for (int i = 0; i < NVMA; i++) {
-        if (!p->vmas[i].valid) {
-            return i;
-        }
-    }
-    return -1;
-}
-
 // Find VMA by address
 static int find_vma_by_addr(struct proc *p, uint64 addr) {
     for (int i = 0; i < NVMA; i++) {
@@ -419,222 +409,91 @@ static int find_vma_by_addr(struct proc *p, uint64 addr) {
     return -1;
 }
 
-// Find a suitable virtual address for mmap
-static uint64 find_mmap_addr(struct proc *p, uint64 length) {
-    // Start searching from SIG_TRAMPOLINE downwards to avoid conflicts with trapframe and signal trampoline
-    uint64 start = SIG_TRAMPOLINE - PGSIZE; // TODO
+uint64 sys_mmap(void) {
+    uint64 addr, sz, offset;
+    int prot, flags, fd; struct file *f;
+    argaddr(0, &addr);
+    argaddr(1, &sz);
+    argint(2, &prot);
+    argint(3, &flags);
+    argfd(4, &fd, &f);
+    // fd = -1 means anonymous mapping TODO when sbrk fallback to mmap, the fd may be -1, we dont need to mmap but allocate memory
+    argaddr(5, &offset);
 
-    // Round down to page boundary
-    start = PGROUNDDOWN(start);
+    if ((!get_fops()->readable(f) && (prot & (PROT_READ))) || (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
+        return -1;
+    }
 
-    // Try to find a free region
-    for (uint64 addr = start - length; addr >= p->sz; addr -= PGSIZE) {
-        addr = PGROUNDDOWN(addr);
+    sz = PGROUNDUP(sz);
 
-        // Check if this range conflicts with any existing VMA
-        int conflict = 0;
-        for (int i = 0; i < NVMA; i++) {
-            if (p->vmas[i].valid) {
-                uint64 vma_end = p->vmas[i].addr + p->vmas[i].length;
-                if (!(addr + length <= p->vmas[i].addr || addr >= vma_end)) {
-                    conflict = 1;
-                    break;
-                }
+    struct proc *p = myproc();
+    struct vma *v = 0;
+    uint64 vaend = MMAPEND;
+
+    for (int i = 0; i < NVMA; i++) {
+        struct vma *vv = &p->vmas[i];
+        if (!vv->valid) {
+            if (!v) {
+                v = &p->vmas[i];
+                v->valid = 1;
             }
-        }
-
-        if (!conflict) {
-            return addr;
+        } else if (vv->addr < vaend) {
+            vaend = PGROUNDDOWN(vv->addr);
         }
     }
 
-    return 0;  // No suitable address found
-}
 
-uint64 sys_mmap(void)
-{
-  uint64 addr;
-  size_t length;
-  int prot, flags, fd;
-  off_t offset;
-  struct proc *p = myproc();
-  struct file *f = 0;
-  
-  // Get arguments
-  argaddr(0, &addr);
-  argaddr(1, (uint64*)&length);
-  argint(2, &prot);
-  argint(3, &flags);
-  argint(4, &fd);
-  argaddr(5, (uint64*)&offset);
-  
-  // Basic validation
-  if(length == 0) {
-    return (uint64)MAP_FAILED;
-  }
-  
-  // printf("mmap: addr=0x%lx, length=0x%lx, prot=%d, flags=%d, fd=%d, offset=0x%lx, pid=%d\n", addr, length, prot, flags, fd, offset, p->pid);
-  
-  // Round up length to next page boundary
-  length = PGROUNDUP(length);
-  
-  // Check if we need a file
-  if(!(flags & MAP_PRIVATE) && fd >= 0) {
-    if(fd < 0 || fd >= NOFILE || p->ofile[fd] == 0) {
-      return (uint64)MAP_FAILED;
-    }
-    f = p->ofile[fd];
-    
-    // Check file permissions
-    if((prot & PROT_WRITE) && !get_fops()->writable(f)) {
-      return (uint64)MAP_FAILED;
-    }
-    if((prot & PROT_READ) && !get_fops()->readable(f)) {
-      return (uint64)MAP_FAILED;
-    }
-  }
-  
-  // Find a free VMA slot
-  int vma_idx = find_free_vma(p);
-  if(vma_idx < 0) {
-    return (uint64)MAP_FAILED;
-  }
-  
-  // If addr is 0, find a suitable address
-  if(addr == 0) {
-    addr = find_mmap_addr(p, length);
-    if(addr == 0) {
-      return (uint64)MAP_FAILED;
-    }
-  } else {
-    // Validate provided address
-    addr = PGROUNDDOWN(addr);
-    
-    // Check if address range is available
-    for(int i = 0; i < NVMA; i++) {
-      if(p->vmas[i].valid) {
-        uint64 vma_end = p->vmas[i].addr + p->vmas[i].length;
-        if(!(addr + length <= p->vmas[i].addr || addr >= vma_end)) {
-          return (uint64)MAP_FAILED;
-        }
-      }
-    }
-    
-    // Check if it conflicts with existing process memory
-    if(addr < p->sz) {
-      return (uint64)MAP_FAILED;
-    }
-  }
-  
-  // Convert protection flags to PTE flags
-  int pte_flags = PTE_U;  // User accessible
-  if(prot & PROT_READ) pte_flags |= PTE_R;
-  if(prot & PROT_WRITE) pte_flags |= PTE_W;
-  if(prot & PROT_EXEC) pte_flags |= PTE_X;
-  
-  // Allocate and map pages manually with better error handling
-  char *mem;
-  uint64 allocated_pages = 0;
-  for(uint64 va = addr; va < addr + length; va += PGSIZE) {
-    mem = kalloc();
-    if(mem == 0) {
-      // printf("mmap: kalloc failed for va=0x%lx, allocated %ld pages, pid=%d\n", va, allocated_pages, p->pid);
-      // Clean up previously allocated pages
-      if (allocated_pages > 0) {
-        uvmunmap(p->pagetable, addr, allocated_pages, 1);
-      }
-      return (uint64)MAP_FAILED;
-    }
-    memset(mem, 0, PGSIZE);
-    if(mappages(p->pagetable, va, PGSIZE, (uint64)mem, pte_flags) != 0) {
-      kfree(mem);
-      if (allocated_pages > 0) {
-        uvmunmap(p->pagetable, addr, allocated_pages, 1);
-      }
-      return (uint64)MAP_FAILED;
-    }
-    allocated_pages++;
-  }
-  
-  // If mapping a file, duplicate the file descriptor for the VMA
-  if(f) {
-    f = get_fops()->dup(f);
-    if(!f) {
-      uvmunmap(p->pagetable, addr, length / PGSIZE, 1);
-      return (uint64)MAP_FAILED;
-    }
-    
-    // Read file content into mapped memory
-    // Only read the first page for now to avoid excessive memory usage
-    if (length > 0) {
-      int bytes_to_read = length > PGSIZE ? PGSIZE : length;
-      int bytes_read = vfs_ext_readat(f, 1, addr, bytes_to_read, offset);
-      
-      if(bytes_read < 0) {
-        // printf("mmap: file read failed, but continuing anyway\n");
-        // Continue anyway as mmap can succeed even with read failure
-      }
-    }
-  }
-  
-  // Record the VMA
-  p->vmas[vma_idx].addr = addr;
-  p->vmas[vma_idx].length = length;
-  p->vmas[vma_idx].prot = prot;
-  p->vmas[vma_idx].flags = flags;
-  p->vmas[vma_idx].f = f;
-  p->vmas[vma_idx].offset = offset;
-  p->vmas[vma_idx].valid = 1;
-  
-  return addr;
+    if (!v) panic("mmap: no free vma");
+
+    v->addr = vaend - sz;
+    v->length = sz;
+    v->prot = prot;
+    v->flags = flags;
+    v->f = f;
+    v->offset = offset;
+
+    get_fops()->dup(v->f);
+
+    return v->addr;
 }
 
 
 uint64 sys_munmap(void) {
-    uint64 addr;
-    size_t length;
+    uint64 addr, sz;
+    argaddr(0, &addr);
+    argaddr(1, &sz);
+    if (sz == 0) return -1;
+
     struct proc *p = myproc();
 
-    // Get arguments
-    argaddr(0, &addr);
-    argaddr(1, (uint64 *)&length);
+    struct vma *v = findvma(p, addr);
+    if (v == 0) return -1;
 
-    // Basic validation
-    if (length == 0) {
+    if (addr > v->addr && addr + sz < v->addr + v->length) {
+        // dig a hole inside the memory range
         return -1;
     }
 
-    // Round up length to page boundary (same as mmap)
-    length = PGROUNDUP(length);
-
-    addr = PGROUNDDOWN(addr);
-
-    // Find the VMA that contains this address
-    int vma_idx = find_vma_by_addr(p, addr);
-    if (vma_idx < 0) {
-        return -1;
+    uint64 addr_aligned = addr;
+    if (addr > v->addr) {
+        addr_aligned = PGROUNDUP(addr);
     }
 
-    struct vma *vma = &p->vmas[vma_idx];
+    int nunmap = sz - (addr_aligned - addr);
+    if (nunmap < 0) nunmap = 0;
 
-    // Check if the unmap range matches exactly
-    if (vma->addr != addr || vma->length != length) {
-        // For simplicity, we only support exact matches
-        // A full implementation would handle partial unmapping
-        return -1;
+    vmaunmap(p->pagetable, addr_aligned, nunmap, v);
+
+    if (addr <= v->addr && addr + sz > v->addr) {
+        v->offset += addr + sz - v->addr;
+        v->addr = addr + sz;
     }
+    v->length -= sz;
 
-    // Close the file if it's a file mapping
-    if (vma->f) {
-        get_fops()->close(vma->f);
+    if (v->length <= 0) {
+        get_fops()->close(v->f);
+        v->valid = 0;
     }
-
-    // Unmap the pages
-    uvmunmap(p->pagetable, addr, length / PGSIZE, 1);
-
-    // Mark VMA as invalid
-    vma->valid = 0;
-    vma->f = 0;
 
     return 0;
 }

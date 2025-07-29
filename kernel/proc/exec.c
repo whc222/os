@@ -49,7 +49,7 @@ int execve(char *path, char **argv, char **envp) {
     uint file_uid = 0, file_gid = 0;
 
     if ((ip = namei(path)) == 0) {
-        return 0;
+        return -1;
     }
     ip->i_op->lock(ip);
 

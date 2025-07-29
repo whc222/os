@@ -76,6 +76,8 @@
 //   TRAMPOLINE (the same page as in the kernel)
 #define TRAPFRAME (SIG_TRAMPOLINE - PGSIZE)
 
+#define MMAPEND TRAPFRAME
+
 #elif defined(LOONGARCH)
 // Physical memory layout
 

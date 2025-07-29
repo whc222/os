@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
+#include <mem.h>
 #ifdef LOONGARCH
 #include <dev/pci/pci.h>
 #endif
@@ -581,4 +582,32 @@ uint64 kwalkaddr(uint64 va) {
     if ((*pte & PTE_V) == 0) panic("kvmpa");
     pa = PTE2PA(*pte);
     return pa + off;
+}
+
+void
+vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
+{
+  uint64 a;
+  pte_t *pte;
+
+  for(a = va; a < va + nbytes; a += PGSIZE){
+    if((pte = walk(pagetable, a, 0)) == 0) continue;
+    if(PTE_FLAGS(*pte) == PTE_V) panic("sys_munmap: not a leaf");
+    if(*pte & PTE_V){
+      uint64 pa = PTE2PA(*pte);
+      
+      if((*pte & PTE_D) && (v->flags & MAP_SHARED)) { // dirty, need to write back to disk
+        uint64 aoff = a - v->addr; // offset relative to the start of memory range
+        if(aoff < 0) { // if the first page is not a full 4k page
+          get_fops()->writeat(v->f, pa + (-aoff), PGSIZE + aoff, v->offset);
+        } else if(aoff + PGSIZE > v->length){  // if the last page is not a full 4k page
+          get_fops()->writeat(v->f, pa, v->length - aoff, v->offset + aoff);
+        } else { // full 4k pages
+          get_fops()->writeat(v->f, pa, PGSIZE, v->offset + aoff);
+        }
+      }
+      kfree((void*)pa);
+      *pte = 0;
+    }
+  }
 }

@@ -11,6 +11,7 @@ struct spinlock;
 struct sleeplock;
 struct stat;
 struct superblock;
+struct vma;
 
 // bio.c
 void binit(void);
@@ -187,6 +188,7 @@ int copyin(pagetable_t, char *, uint64, uint64);
 int copyinstr(pagetable_t, char *, uint64, uint64);
 uint64 kwalkaddr(uint64 va);
 void pci_map(int bus, int dev, int func, void *pages);
+void vmaunmap(pagetable_t, uint64, uint64, struct vma *);
 
 // plic.c
 void plicinit(void);
@@ -216,6 +218,9 @@ uint64 sys_mount_ext4fs(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))
+
+// trap.c
+struct vma *findvma(struct proc *p, uint64 va);
 
 // add
 int waitpid(int pid, uint64 wstatus_addr, int options);

@@ -294,7 +294,7 @@ void *buddy_kalloc(uint64 size) {
 	}
 	
 	char *addr = buddy_mem_base + (offset * PGSIZE);
-	memset(addr, 5, pages * PGSIZE); // Fill with junk like original kalloc
+	memset(addr, 0, pages * PGSIZE); // Fill with junk like original kalloc
 	return addr;
 }
 

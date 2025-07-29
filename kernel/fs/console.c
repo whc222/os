@@ -21,12 +21,7 @@
 #include "defs.h"
 #include <proc/proc.h>
 
-#ifdef RISCV
-#include <lib/sbi.h>
-#define PUTCHAR(c) SBI_PUTCHAR(c)
-#elif defined(LOONGARCH)
 #define PUTCHAR(c) uartputc_sync(c)
-#endif
 
 #define BACKSPACE 0x100
 #define C(x) ((x) - '@')  // Control-x
@@ -53,6 +48,8 @@ void consputc(int c) {
         PUTCHAR('\b');
         PUTCHAR(' ');
         PUTCHAR('\b');
+    } else if (c == '\n' || c == '\r') {
+        PUTCHAR('\n');
     } else {
         PUTCHAR(c);
     }

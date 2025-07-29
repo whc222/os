@@ -6,6 +6,7 @@
 #include <proc/proc.h>
 #include "defs.h"
 #include <lib/sbi.h>
+#include <mem.h>
 
 struct spinlock tickslock;
 uint ticks;
@@ -21,6 +22,46 @@ void trapinit(void) {
     initlock(&tickslock, "time");
     // 设置初始的时钟中断
     SBI_SET_TIMER(r_time() + 1000000);
+}
+
+struct vma *findvma(struct proc *p, uint64 va) {
+    for (int i = 0; i < NVMA; i++) {
+        struct vma *vv = &p->vmas[i];
+        if (vv->valid == 1 && va >= vv->addr && va < vv->addr + vv->length) {
+            return vv;
+        }
+    }
+    return 0;
+}
+
+int vmatrylazytouch(uint64 va) {
+    struct proc *p = myproc();
+    struct vma *v = findvma(p, va);
+    if (v == 0) return 0;
+
+    void *pa = kalloc();
+    if (pa == NULL) panic("vmalazytouch : kalloc");
+    memset(pa, 0, PGSIZE);
+
+    uint64 va_aligned = PGROUNDDOWN(va);
+
+    int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
+      if (read_bytes < 0) {
+          kfree(pa);
+          return 0;
+    }
+
+    int perm = PTE_U;
+    if (v->prot & PROT_READ) perm |= PTE_R;
+    if (v->prot & PROT_WRITE) perm |= PTE_W;
+    if (v->prot & PROT_EXEC) perm |= PTE_X;
+
+    if (mappages(p->pagetable, va_aligned, PGSIZE, (uint64)pa, perm) != 0) {
+        kfree(pa);
+        return 0;
+    }
+
+    return 1;
 }
 
 // set up to take exceptions and traps while in the kernel.
@@ -63,40 +104,14 @@ void usertrap(void) {
     } else if (r_scause() == 13 || r_scause() == 15) {
         // Page fault: Load page fault (13) or Store/AMO page fault (15)
         uint64 va = r_stval();
-        
-        // Allow reasonable expansion beyond current size (up to 1MB additional)
-        uint64 max_allowed = p->sz + 0x100000; // 1MB buffer
-        
-        if (va < PGSIZE || va >= max_allowed) {
-            // Access in null page or way beyond reasonable range
-            printf("usertrap(): page fault outside reasonable range va=0x%lx pid=%d\n", va, p->pid);
-            printf("            process size=0x%lx max_allowed=0x%lx sepc=0x%lx\n", p->sz, max_allowed, r_sepc());
-            setkilled(p);
-        } else {
-            // Try to allocate the missing page - this supports lazy allocation
-            uint64 ka = (uint64)kalloc();
-            if (ka == 0) {
-                printf("usertrap(): out of memory for page fault va=0x%lx pid=%d\n", va, p->pid);
-                setkilled(p);
-            } else {
-                memset((void*)ka, 0, PGSIZE);
-                uint64 aligned_va = PGROUNDDOWN(va);
-                if (mappages(p->pagetable, aligned_va, PGSIZE, ka, PTE_W | PTE_R | PTE_U) != 0) {
-                    printf("usertrap(): failed to map page va=0x%lx pid=%d\n", aligned_va, p->pid);
-                    kfree((void*)ka);
-                    setkilled(p);
-                } else {
-                    // Optionally update process size if we allocated beyond current size
-                    if (aligned_va + PGSIZE > p->sz) {
-                        p->sz = aligned_va + PGSIZE;
-                    }
-                }
-            }
+        if (!vmatrylazytouch(va)) {
+            printf("vma lazy touch failed\n");
+            goto unexpected_scause;
         }
-    }
-    else if ((which_dev = devintr()) != 0) {
+    } else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
+unexpected_scause:
         printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
         printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
         setkilled(p);

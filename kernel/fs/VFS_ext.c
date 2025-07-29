@@ -265,6 +265,45 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
     return bytewrite;
 }
 
+int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int offset) {
+    uint64 bytewrite = 0;
+    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    if (file == NULL) {
+        panic("vfs_ext_writeat: cannot get ext4 file\n");
+    }
+    int r = ext4_fseek(file, offset, SEEK_SET);
+    if (r != EOK) {
+        return -1;
+    }
+    if (user_addr) {
+        char *buf = kmalloc(n + 1);
+        if (buf == NULL) {
+            panic("vfs_ext_writeat: kalloc failed\n");
+        }
+        if (copyin(myproc()->pagetable, buf, addr, n) != 0) {
+            kfree(buf);
+            return 0;
+        }
+        r = ext4_fwrite(file, buf, n, &bytewrite);
+        if (r != EOK) {
+            kfree(buf);
+            return 0;
+        }
+        kfree(buf);
+    } else {
+        char *kbuf = (char *) addr;
+        r = ext4_fwrite(file, kbuf, n, &bytewrite);
+        if (r != EOK) {
+            return 0;
+        }
+    }
+    r = ext4_fseek(file, f->f_pos, SEEK_SET);
+    if (r != EOK) {
+        return -1;
+    }
+    return bytewrite;
+}
+
 int vfs_ext_flush(struct filesystem *fs) {
     char *path = fs->path;
     int err = ext4_cache_flush(path);

@@ -224,6 +224,21 @@ int filewrite(struct file *f, uint64 addr, int n)
     return ret;
 }
 
+int filewriteat(struct file *f, uint64 addr, int n, uint64 offset) {
+    int r = 0;
+
+    if(get_fops()->writable(f) == 0)
+        return -1;
+
+    if(f->f_type == FD_REG){
+       r = vfs_ext_writeat(f, 0, addr, n, offset);
+    } else {
+        return -1;
+    }
+
+    return r;
+}
+
 int filereadat(struct file *f, uint64 addr, int n, uint64 offset) {
     int r = 0;
 
@@ -250,6 +265,7 @@ struct file_operations file_ops = {
     .read = &fileread,
     .readat = &filereadat,
     .write = &filewrite,
+    .writeat = &filewriteat,
     .fstat = &filestat,
     .statx = &filestatx,
     .writable = &filewriteable,

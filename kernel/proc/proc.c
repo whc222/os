@@ -170,33 +170,22 @@ static void freeproc(struct proc *p) {
     if (p->trapframe) kfree((void *)p->trapframe);
     p->trapframe = 0;
 
-    // Free any remaining VMA regions (should be cleaned up in exit())
-    for (int i = 0; i < NVMA; i++) {
-        if (p->vmas[i].valid) {
-            // Unmap the memory pages (defensive programming)
-            if (p->pagetable) {
-                uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+    // Clean up VMA mappings
+    for(int i = 0; i < NVMA; i++) {
+        struct vma *v = &p->vmas[i];
+        if (v->valid) {
+            vmaunmap(p->pagetable, v->addr, v->length, v);
+            if (v->f) {
+                get_fops()->close(v->f);
             }
-
-            // If there's a file associated, close it
-            if (p->vmas[i].f) {
-                get_fops()->close(p->vmas[i].f);
-            }
-
-            // Clear the VMA entry
-            memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+            v->valid = 0;
         }
-    }
-
-    // First, free all user memory pages to ensure no leaf pages remain
-    if (p->pagetable && p->sz > 0) {
-        uvmunmap(p->pagetable, 0, PGROUNDUP(p->sz) / PGSIZE, 1);
     }
 
     sig_cleanup(p);
 
     if (p->pagetable)
-        proc_freepagetable(p->pagetable, 0);  // Pass 0 since we already freed user pages
+        proc_freepagetable(p->pagetable, p->sz);
     p->pagetable = 0;
     p->sz = 0;
     p->pid = 0;
@@ -418,7 +407,7 @@ int fork(void) {
     // Copy VMA regions
     for (i = 0; i < NVMA; i++) {
         if(p->vmas[i].valid) {
-            memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
+            np->vmas[i] = p->vmas[i];
             get_fops()->dup(p->vmas[i].f);
           }
     }
@@ -584,19 +573,16 @@ void exit(int status) {
         }
     }
 
-    // Clean up VMA regions before exiting
-    for(int i = 0; i < NVMA; ++i) {
-        if(p->vmas[i].valid) {
-          if (p->vmas[i].f != NULL) {
-            if(p->vmas[i].flags == MAP_SHARED && (p->vmas[i].prot & PROT_WRITE) != 0) {
-              get_fops()->write(p->vmas[i].f, p->vmas[i].addr, p->vmas[i].length);
+    for(int i = 0; i < NVMA; i++) {
+        struct vma *v = &p->vmas[i];
+        if (v->valid) {
+            vmaunmap(p->pagetable, v->addr, v->length, v);
+            if (v->f) {
+                get_fops()->close(v->f);
             }
-            get_fops()->close(p->vmas[i].f);
-          }
-          uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
-          p->vmas[i].valid = 0;
+            v->valid = 0;
         }
-      }
+    }
 
     memset(&(p->cwd), 0, sizeof(p->cwd));
 
