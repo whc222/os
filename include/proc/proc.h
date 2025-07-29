@@ -148,9 +148,9 @@ struct trapframe {
 #endif
 
 struct sysinfo{
-    uint64 uptime; //系统运行时间
-    uint64 freeram; //空闲内存
-    uint64 procs; //进程数
+    uint64 uptime;  // System uptime
+    uint64 freeram; // Free memory
+    uint64 procs;   // Number of processes
 };
 
 #include "signal.h"
@@ -192,7 +192,7 @@ struct proc {
     struct file_vnode cwd;        // Current directory
     char name[16];                // Process name (debugging)
     struct vma vmas[NVMA];        // Virtual Memory Areas for mmap
-    int *clear_child_tid;         // Clear child tid
+    uint64 clear_child_tid;         // Clear child tid
     int uid;                 // Real user ID
     int euid;                // Effective user ID
     int suid;                // Saved set-user-ID
@@ -200,9 +200,9 @@ struct proc {
     int egid;                // Effective group ID
     int sgid;                // Saved set-group-ID
 
-    // 信号相关
-    sigset_t sig_blocked;              // 信号屏蔽字
-    uint64 sig_pending;                // 待处理信号位图
-    struct sig_handlers *sig_handlers;  // 信号处理器表
-    struct sig_context *sig_context;    // 信号处理上下文栈
+    // Signal related
+    sigset_t sig_blocked;              // Signal mask
+    uint64 sig_pending;                // Pending signal bitmap
+    struct sig_handlers *sig_handlers;  // Signal handler table
+    struct sig_context *sig_context;    // Signal handling context stack
 };

@@ -133,6 +133,7 @@ found:
     p->egid = 0;
     p->sgid = 0;
 
+    // signal init
     sig_init(p);
 
     // Allocate a trapframe page.
@@ -157,9 +158,7 @@ found:
     p->context.sp = p->kstack + PGSIZE;
 
     // Initialize VMA array
-    for (int i = 0; i < NVMA; i++) {
-        p->vmas[i].valid = 0;
-    }
+    memset(&p->vmas, 0, NVMA * sizeof(struct vma));
 
     return p;
 }
@@ -403,6 +402,7 @@ int fork(void) {
 
     // Cause fork to return 0 in the child.
     np->trapframe->a0 = 0;
+    
     np->clear_child_tid = 0;
     np->uid = p->uid;
     np->euid = p->euid;
@@ -417,12 +417,10 @@ int fork(void) {
 
     // Copy VMA regions
     for (i = 0; i < NVMA; i++) {
-        if (p->vmas[i].valid) {
-            np->vmas[i] = p->vmas[i];
-            if (p->vmas[i].f) {
-                np->vmas[i].f = get_fops()->dup(p->vmas[i].f);
-            }
-        }
+        if(p->vmas[i].valid) {
+            memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
+            get_fops()->dup(p->vmas[i].f);
+          }
     }
 
     np->cwd.fs = p->cwd.fs;
@@ -445,7 +443,7 @@ int fork(void) {
     return pid;
 }
 
-int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *ctid) {
+int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint64 ctid) {
     int i, pid;
     struct proc *np;
     struct proc *p = myproc();
@@ -474,6 +472,12 @@ int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *c
         np->trapframe->sp = (uint64)stack;
     }
 
+    if(flags & CLONE_SETTLS)
+        p->trapframe->tp = tls;
+
+    if(flags & CLONE_PARENT_SETTID)
+        copyout(p->pagetable, ptid, (char*)&p->pid, sizeof(int));
+
     // Handle file descriptors based on flags
     if (!(flags & CLONE_FILES)) {
         // Default behavior - duplicate file descriptors
@@ -490,6 +494,18 @@ int clone(unsigned long flags, void *stack, int *ptid, unsigned long tls, int *c
                 // Increment reference count using dup instead of hold
                 get_fops()->dup(p->ofile[i]);
             }
+        }
+    }
+
+    for(i = 0; i < NVMA; ++i) {
+        if(p->vmas[i].valid) {
+          if(!(flags & CLONE_VM)) {
+            memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
+            get_fops()->dup(p->vmas[i].f);
+          } else {
+            np->vmas[i] = p->vmas[i];
+            get_fops()->dup(p->vmas[i].f);
+          }
         }
     }
 
@@ -569,24 +585,18 @@ void exit(int status) {
     }
 
     // Clean up VMA regions before exiting
-    for (int i = 0; i < NVMA; i++) {
-        if (p->vmas[i].valid) {
-            // Unmap the memory pages
-            if (p->pagetable) {
-                uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+    for(int i = 0; i < NVMA; ++i) {
+        if(p->vmas[i].valid) {
+          if (p->vmas[i].f != NULL) {
+            if(p->vmas[i].flags == MAP_SHARED && (p->vmas[i].prot & PROT_WRITE) != 0) {
+              get_fops()->write(p->vmas[i].f, p->vmas[i].addr, p->vmas[i].length);
             }
-
-            // Close the file if it's a file mapping
-            // Note: We close VMA files here separately from regular file descriptors
-            // because VMA files have their own reference count managed by mmap/munmap
-            if (p->vmas[i].f) {
-                get_fops()->close(p->vmas[i].f);
-            }
-
-            // Clear the VMA entry
-            memset(&p->vmas[i], 0, sizeof(p->vmas[i]));
+            get_fops()->close(p->vmas[i].f);
+          }
+          uvmunmap(p->pagetable, p->vmas[i].addr, p->vmas[i].length / PGSIZE, 1);
+          p->vmas[i].valid = 0;
         }
-    }
+      }
 
     memset(&(p->cwd), 0, sizeof(p->cwd));
 
@@ -600,19 +610,10 @@ void exit(int status) {
 
     acquire(&p->lock);
 
-    if(p->clear_child_tid != 0) {
-        // 验证地址是否仍然有效（因为可能已经被unmapped）
-        uint64 va = (uint64)p->clear_child_tid;
-        uint64 pa = walkaddr(p->pagetable, va);
-        
-        if(pa != 0) {
-            // 直接写入物理地址，因为用户空间可能已经被清理
-            *(int*)pa = 0;
-            
-            // 唤醒可能在等待这个地址的进程
-            // 注意：这里使用的是虚拟地址作为channel
-            wakeup(p->clear_child_tid);
-        }
+    if (p->clear_child_tid) {
+        int clear = 0;
+        copyout(p->pagetable, p->clear_child_tid, (char*)&clear, sizeof(clear));
+        p->clear_child_tid = 0;
     }
 
     p->xstate = status;

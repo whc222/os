@@ -286,21 +286,16 @@ uint64 sys_brk(void) {
 }
 
 int sys_clone(void) {
-    unsigned long flags;
-    void *stack;
-    int *ptid;
-    unsigned long tls;
-    int *ctid;
+    int flags;
+    uint64 stack, tls, ctid, ptid;
 
-    // 获取clone系统调用的参数
-    argaddr(0, (uint64 *)&flags);  // flags 参数
-    argaddr(1, (uint64 *)&stack);  // stack 参数
-    argaddr(2, (uint64 *)&ptid);   // ptid 参数
-    argaddr(3, &tls);              // tls 参数
-    argaddr(4, (uint64 *)&ctid);   // ctid 参数
-
-    // 调用内核clone函数
-    return clone(flags, stack, ptid, tls, ctid);
+    argint(0, &flags);
+    argaddr(1, &stack);
+    argaddr(2, &ptid);
+    argaddr(3, &tls);
+    argaddr(4, &ctid);
+    // TODO
+    return clone(flags, (void*)stack, (uint64)ptid, tls, (uint64)ctid);
 }
 
 uint64 sys_nanosleep(void) {
@@ -655,7 +650,7 @@ sys_set_tid_address(void)
 
   argaddr(0, &tidptr);
 
-  p->clear_child_tid = (int*)tidptr;
+  p->clear_child_tid = tidptr;
 
   return p->pid;
 }
