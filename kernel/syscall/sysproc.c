@@ -46,8 +46,7 @@ uint64 sys_fork(void) { return fork(); }
 uint64 sys_wait(void) {
     uint64 p;
     argaddr(0, &p);
-    // wait() is equivalent to waitpid(-1, wstatus, 0)
-    return waitpid(-1, p, 0);
+    return wait(p);
 }
 
 uint64 sys_waitpid(void) {
@@ -66,12 +65,10 @@ uint64 sys_wait4(void) {
     int pid;
     uint64 wstatus_addr;
     int options;
-    uint64 rusage_addr;
 
     argint(0, &pid);
     argaddr(1, &wstatus_addr);
     argint(2, &options);
-    argaddr(3, &rusage_addr);
 
     // Use the new wait4 implementation
     // For now, ignore rusage parameter
