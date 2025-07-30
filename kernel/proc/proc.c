@@ -253,11 +253,6 @@ proc_pagetable(struct proc *p)
 
 
 #endif
-  static int first = 0;
-  if (!first) {
-    printf("sig_trampoline: %p %p\n",sig_trampoline, walk(pagetable, SIG_TRAMPOLINE, 0));
-    first = 1;
-  }
   return pagetable;
 }
 
@@ -522,7 +517,7 @@ int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint
         }
     }
 
-    if (ctid != 0) {
+    if (ctid != 0 && ctid != (uint64)-1) {
         if (copyout(np->pagetable, (uint64)ctid, (char *)&np->pid, sizeof(np->pid)) < 0) {
             freeproc(np);
             release(&np->lock);

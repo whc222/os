@@ -52,6 +52,7 @@ entry("times");
 
 
 # proc
+entry("waitpid");
 entry("wait4");
 entry("shutdown");
 entry("clone");

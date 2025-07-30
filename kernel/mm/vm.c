@@ -450,7 +450,11 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
             continue;
         }
         if ((*pte & PTE_V) == 0) continue;
+#ifdef RISCV
         pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+        pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
         flags = PTE_FLAGS(*pte);
         if ((mem = kalloc()) == 0) goto err;
         memmove(mem, (char *)pa, PGSIZE);
@@ -463,7 +467,11 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
         for (i = USTACK; i < USTACK_TOP; i += PGSIZE) {
             if ((pte = walk(old, i, 0)) == 0) panic("uvmcopy: pte should exist");
             if ((*pte & PTE_V) == 0) continue;
+#ifdef RISCV
             pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+            pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
             flags = PTE_FLAGS(*pte);
             if ((mem = kalloc()) == 0) goto err;
             memmove(mem, (char *)pa, PGSIZE);
