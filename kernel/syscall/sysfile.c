@@ -458,7 +458,7 @@ uint64 sys_execve(void) {
 
     // printf("------------------- before execve ------------------- trapframe->era=%lx
     // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
-    int ret = execve(absolute_path, argv, envp);
+    int ret = execve(path, argv, envp);
     // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx
     // r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry()); Clean up
     // allocated memory - only free non-null pointers

@@ -146,19 +146,7 @@ const char *bb_test_success[] = {
     NULL
   };
 
-int main() {
-
-    if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
-        mknod("console", CONSOLE, 0);
-        openat(AT_FDCWD, "console", O_RDWR, 0600);
-    }
-    dup(0);  // stdout
-    dup(0);  // stderr
-
-    mkdirat(AT_FDCWD, "/proc", 0666);
-
-    // basic测试，目前是正确的
-
+void test_pre() {
     int pid;
 
     int basic_testcases = 32;
@@ -304,6 +292,22 @@ int main() {
         printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
     }
     printf("#### OS COMP TEST GROUP END busybox-musl ####\n");
+}
+
+int main() {
+
+    if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
+        mknod("console", CONSOLE, 0);
+        openat(AT_FDCWD, "console", O_RDWR, 0600);
+    }
+    dup(0);  // stdout
+    dup(0);  // stderr
+
+    mkdirat(AT_FDCWD, "/proc", 0666);
+
+    // basic测试，目前是正确的
+
+    test_pre();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
