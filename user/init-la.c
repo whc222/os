@@ -16,6 +16,7 @@ char basic_path_glibc[] = "/glibc/basic/";
 char bb_path_musl[] = "/musl/";
 char bb_path_glibc[] = "/glibc/";
 char *bb_testcode[10] = {"busybox", "sh", "busybox_testcode.sh", NULL};
+char *interrupts_testcode[10] = {"busybox", "sh", "interrupts_testcode.sh", NULL};
 
 // char *basic_name[] = {"pipe"};
 
@@ -42,7 +43,7 @@ char *bb_cmds[][10] = {
     // {"expr", "1", "+", "1", NULL},
     // {"false", NULL},
     // {"true", NULL},
-    {"which", "ls", NULL},
+    // {"which", "ls", NULL},
     // {"uname", NULL},
     // {"uptime", NULL},
     // {"printf", "abc\\n", NULL},
@@ -52,38 +53,39 @@ char *bb_cmds[][10] = {
     // {"hwclock", NULL},
     // {"kill", "10", NULL},
     // {"ls", NULL},
-    {"sleep", "1", NULL},
-    {"echo", "#### file operation test", NULL},
-    {"touch", "test.txt", NULL},
+    // {"sleep", "1", NULL},
+    // {"echo", "#### file operation test", NULL},
+    // {"touch", "test.txt", NULL},
     {"ls", NULL},
-    {"echo \"hello world\" > test.txt", NULL},
-    {"cat", "test.txt", NULL},
-    {"cut", "-c", "3", "test.txt", NULL},
-    {"od", "test.txt", NULL},
-    {"head", "test.txt", NULL},
-    {"tail", "test.txt", NULL},
-    {"hexdump", "-C", "test.txt", NULL},
-    {"md5sum", "test.txt", NULL},
-    {"echo 'ccccccc' >> test.txt", NULL},
-    {"echo 'bbbbbbb' >> test.txt", NULL},
-    {"echo 'aaaaaaa' >> test.txt", NULL},
-    {"echo '2222222' >> test.txt", NULL},
-    {"echo '1111111' >> test.txt", NULL},
-    {"echo 'bbbbbbb' >> test.txt", NULL},
-    {"sort test.txt | busybox uniq", NULL},
-    {"stat", "test.txt", NULL},
-    {"strings", "test.txt", NULL},
-    {"wc", "test.txt", NULL},
-    {"[ -f test.txt ]", NULL},
-    {"more", "test.txt", NULL},
-    {"rm", "test.txt", NULL},
-    {"mkdir", "test_dir", NULL},
-    {"mv", "test_dir", "test", NULL},
-    {"rmdir", "test", NULL},
-    {"grep", "hello", "busybox_cmd.txt", NULL},
-    {"cp", "busybox_cmd.txt", "busybox_cmd.bak", NULL},
-    {"rm", "busybox_cmd.bak", NULL},
-    {"find", ".", "-name", "busybox_cmd.txt", NULL},
+    {"sh", "interrupts_testcode.sh", NULL},
+    // {"echo \"hello world\" > test.txt", NULL},
+    // {"cat", "test.txt", NULL},
+    // {"cut", "-c", "3", "test.txt", NULL},
+    // {"od", "test.txt", NULL},
+    // {"head", "test.txt", NULL},
+    // {"tail", "test.txt", NULL},
+    // {"hexdump", "-C", "test.txt", NULL},
+    // {"md5sum", "test.txt", NULL},
+    // {"echo 'ccccccc' >> test.txt", NULL},
+    // {"echo 'bbbbbbb' >> test.txt", NULL},
+    // {"echo 'aaaaaaa' >> test.txt", NULL},
+    // {"echo '2222222' >> test.txt", NULL},
+    // {"echo '1111111' >> test.txt", NULL},
+    // {"echo 'bbbbbbb' >> test.txt", NULL},
+    // {"sort test.txt | busybox uniq", NULL},
+    // {"stat", "test.txt", NULL},
+    // {"strings", "test.txt", NULL},
+    // {"wc", "test.txt", NULL},
+    // {"[ -f test.txt ]", NULL},
+    // {"more", "test.txt", NULL},
+    // {"rm", "test.txt", NULL},
+    // {"mkdir", "test_dir", NULL},
+    // {"mv", "test_dir", "test", NULL},
+    // {"rmdir", "test", NULL},
+    // {"grep", "hello", "busybox_cmd.txt", NULL},
+    // {"cp", "busybox_cmd.txt", "busybox_cmd.bak", NULL},
+    // {"rm", "busybox_cmd.bak", NULL},
+    // {"find", ".", "-name", "busybox_cmd.txt", NULL},
     {NULL}
 };
 
@@ -294,6 +296,27 @@ void test_pre() {
     printf("#### OS COMP TEST GROUP END busybox-musl ####\n");
 }
 
+void test_final() {
+
+    int pid;
+    printf("before chdir final\n");
+    chdir(bb_path_musl);  // 切换到glibc测试
+    printf("after chdir final\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        exec("interrupts-test-2", argv2);
+        printf("init: exec busybox_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    return ;
+}
+
 int main() {
 
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
@@ -307,7 +330,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    test_pre();
+    // test_pre();
+
+    test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
