@@ -112,7 +112,7 @@ void usertrap(void) {
         intr_on();
 
         syscall();
-    } else if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2) {
+    } else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
         // Page fault: Load page fault (13) or Store/AMO page fault (15)
         uint64 va = r_csr_badv();
         if (!vmatrylazytouch(va)) {
