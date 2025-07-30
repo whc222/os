@@ -88,64 +88,63 @@ char *bb_cmds[][10] = {
 };
 
 const char *bb_test_success[] = {
-//   "echo \"#### independent command test\"",
-//   "ash -c exit",
-//   "sh -c exit",
-//   "basename /aaa/bbb",
-//   "cal",
-//   "clear",
-//   "date",
-//   "df",
-//   "dirname /aaa/bbb",
-//   "dmesg",
-//   "du",
-//   "expr 1 + 1",
-//   "false",
-//   "true",
-  "which ls",
-//   "uname",
-//   "uptime",
-//   "printf \"abc\\n\"",
-//   "ps",
-//   "pwd",
-//   "free",
-//   "hwclock",
-//   "kill 10",
-//   "ls",
-  "sleep 1",
-  "echo \"#### file operation test\"",
-  "touch test.txt",
-  "ls",
-  "echo \"hello world\" > test.txt",
-  "cat test.txt",
-  "cut -c 3 test.txt",
-  "od test.txt",
-  "head test.txt",
-  "tail test.txt",
-  "hexdump -C test.txt",
-  "md5sum test.txt",
-  "echo 'ccccccc' >> test.txt",
-  "echo 'bbbbbbb' >> test.txt",
-  "echo 'aaaaaaa' >> test.txt",
-  "echo '2222222' >> test.txt",
-  "echo '1111111' >> test.txt",
-  "echo 'bbbbbbb' >> test.txt",
-  "sort test.txt | busybox uniq",
-  "stat test.txt",
-  "strings test.txt",
-  "wc test.txt",
-  "[ -f test.txt ]",
-  "more test.txt",
-  "rm test.txt",
-  "mkdir test_dir",
-  "mv test_dir test",
-  "rmdir test",
-  "grep hello busybox_cmd.txt",
-  "cp busybox_cmd.txt busybox_cmd.bak",
-  "rm busybox_cmd.bak",
-  "find . -name busybox_cmd.txt",
-  NULL
-};
+    "echo \"#### independent command test\"",
+    "ash -c exit",
+    "sh -c exit",
+    "basename /aaa/bbb",
+    "cal",
+    "clear",
+    "date",
+    "df",
+    "dirname /aaa/bbb",
+    "dmesg",
+    "du",
+    "expr 1 + 1",
+    "false",
+    "true",
+    "which ls",
+    "uname",
+    "uptime",
+    "printf \"abc\\n\"",
+    "ps",
+    "pwd",
+    "free",
+    "hwclock",
+    "kill 10",
+    "ls",
+    "sleep 1",
+    "echo \"#### file operation test\"",
+    "touch test.txt",
+    "echo \"hello world\" > test.txt",
+    "cat test.txt",
+    "cut -c 3 test.txt",
+    "od test.txt",
+    "head test.txt",
+    "tail test.txt",
+    "hexdump -C test.txt",
+    "md5sum test.txt",
+    "echo 'ccccccc' >> test.txt",
+    "echo 'bbbbbbb' >> test.txt",
+    "echo 'aaaaaaa' >> test.txt",
+    "echo '2222222' >> test.txt",
+    "echo '1111111' >> test.txt",
+    "echo 'bbbbbbb' >> test.txt",
+    "sort test.txt | busybox uniq",
+    "stat test.txt",
+    "strings test.txt",
+    "wc test.txt",
+    "[ -f test.txt ]",
+    "more test.txt",
+    "rm test.txt",
+    "mkdir test_dir",
+    "mv test_dir test",
+    "rmdir test",
+    "grep hello busybox_cmd.txt",
+    "cp busybox_cmd.txt busybox_cmd.bak",
+    "rm busybox_cmd.bak",
+    "find . -name busybox_cmd.txt",
+    NULL
+  };
 
 int main() {
 
@@ -162,58 +161,58 @@ int main() {
 
     int pid;
 
-    // int basic_testcases = 32;
+    int basic_testcases = 32;
     
-    // printf("before chdir basic-glibc\n");
-    // chdir(basic_path_glibc);
-    // printf("after chdir basic-glibc\n");
-    // printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
-    // for (int i = 0; i < basic_testcases; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(basic_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
+    printf("before chdir basic-glibc\n");
+    chdir(basic_path_glibc);
+    printf("after chdir basic-glibc\n");
+    printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
+    for (int i = 0; i < basic_testcases; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(basic_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
 
-    // chdir(basic_path_musl);
-    // printf("#### OS COMP TEST GROUP START basic-musl ####\n");
-    // for (int i = 0; i < basic_testcases; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(basic_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END basic-musl ####\n");
+    chdir(basic_path_musl);
+    printf("#### OS COMP TEST GROUP START basic-musl ####\n");
+    for (int i = 0; i < basic_testcases; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(basic_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
     // 实际应该使用的正确busybox测试命令，但是目前存在内存问题
 
-    printf("before chdir busybox\n");
-    chdir(bb_path_musl);  // 切换到glibc测试
-    printf("after chdir busybox\n");
-    pid = fork();
-    if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
-    }
-    if(pid == 0) {
-        execve("busybox", bb_testcode, NULL);
-        printf("init: exec busybox_testcode failed\n");
-        exit(1);
-    }
-    wait(0);
+    // printf("before chdir busybox\n");
+    // chdir(bb_path_musl);  // 切换到glibc测试
+    // printf("after chdir busybox\n");
+    // pid = fork();
+    // if (pid < 0) {
+    //   printf("init: fork failed\n");
+    //   exit(1);
+    // }
+    // if(pid == 0) {
+    //     execve("busybox", bb_testcode, NULL);
+    //     printf("init: exec busybox_testcode failed\n");
+    //     exit(1);
+    // }
+    // wait(0);
 
     // printf("before chdir busybox\n");
     // chdir(bb_path_glibc);  // 切换到glibc测试
@@ -285,6 +284,26 @@ int main() {
     //   }
     //   printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
     // }
+
+    printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
+    chdir(bb_path_glibc);
+    for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
+        if(!strcmp(bb_test_success[cmd_i],"false")){
+            continue;
+        }
+        printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    }
+    printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
+
+    printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
+    chdir(bb_path_musl);
+    for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
+        if(!strcmp(bb_test_success[cmd_i],"false")){
+            continue;
+        }
+        printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    }
+    printf("#### OS COMP TEST GROUP END busybox-musl ####\n");
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

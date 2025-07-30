@@ -452,9 +452,13 @@ uint64 sys_execve(void) {
         envp[0] = 0;
     }
 
+    // printf("the absolute path is %s\n", absolute_path);
+    // printf("the argv is %s\n", argv[0]);
+    // printf("the envp is %s\n", envp[0]);
+
     // printf("------------------- before execve ------------------- trapframe->era=%lx
     // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
-    int ret = execve(path, argv, envp);
+    int ret = execve(absolute_path, argv, envp);
     // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx
     // r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry()); Clean up
     // allocated memory - only free non-null pointers
@@ -468,6 +472,7 @@ uint64 sys_execve(void) {
             envp[i] = 0;  // Mark as freed
         }
     }
+    // printf("the ret is %d\n", ret);
 
     return ret;
 

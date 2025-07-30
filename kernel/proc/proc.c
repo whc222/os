@@ -9,6 +9,7 @@
 
 #include "defs.h"
 #include "mem.h"
+#include "errno.h"
 
 struct cpu cpus[NCPU];
 
@@ -652,7 +653,7 @@ int wait(uint64 addr) {
         // No point waiting if we don't have any children.
         if (!havekids || killed(p)) {
             release(&wait_lock);
-            return -1;
+            return -ECHILD;
         }
 
         // Wait for a child to exit.
@@ -728,7 +729,7 @@ int waitpid(int target_pid, uint64 wstatus_addr, int options) {
         // No point waiting if we don't have any children
         if (!havekids) {
             release(&wait_lock);
-            return -1;
+            return -ECHILD;
         }
 
         // If waiting for a specific PID, verify it exists as our child
@@ -742,7 +743,7 @@ int waitpid(int target_pid, uint64 wstatus_addr, int options) {
             }
             if (!child_exists) {
                 release(&wait_lock);
-                return -1;  // No such living child
+                return -ECHILD;  // No such living child
             }
         }
 
@@ -769,10 +770,10 @@ int wait4(int pid, uint64 wstatus_addr, int options) {
     for (;;) {
         havekids = 0;
         found_pid = 0;
+        
         for (pp = proc; pp < &proc[NPROC]; pp++) {
             if (pp->parent == p) {
                 acquire(&pp->lock);
-
                 havekids = 1;
 
                 if (pid != -1 && pp->pid != pid) {
@@ -802,7 +803,19 @@ int wait4(int pid, uint64 wstatus_addr, int options) {
                 release(&pp->lock);
             }
         }
-        if (!havekids || killed(p)) {
+               
+        if (!havekids) {
+            release(&wait_lock);
+            return -ECHILD;
+        }
+        
+        // If WNOHANG is set and no children are ready, return 0
+        if (options & WNOHANG) {
+            release(&wait_lock);
+            return 0;
+        }
+        
+        if (killed(p)) {
             release(&wait_lock);
             return -1;
         }

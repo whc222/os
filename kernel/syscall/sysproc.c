@@ -210,77 +210,26 @@ uint64 sys_shutdown(void) {
     return 0;
 }
 
-uint64 sys_brk(void) {
+uint64
+sys_brk(void)
+{
     uint64 addr;
-    struct proc *p = myproc();
+    uint64 n;
 
-    argaddr(0, &addr);
-
-    // If addr is 0, return current break (end of heap)
-    if (addr == 0) {
-        return p->sz;
+    argaddr(0, &n);
+    addr = myproc()->sz;
+    if (n == 0) {
+        return addr;
     }
 
-    // Acquire process lock to prevent race conditions
-    acquire(&p->lock);
-
-    uint64 old_sz = p->sz;
-
-    // Check if the new address is valid
-    if (addr < old_sz) {
-        // Shrinking - deallocate memory
-        uint64 new_sz = uvmdealloc(p->pagetable, old_sz, addr);
-        if (new_sz != addr) {
-            release(&p->lock);
-            return old_sz; // Return old break instead of -1 for compatibility
-        }
-        p->sz = new_sz;
-    } else if (addr > old_sz) {
-        // Check for reasonable limit to prevent excessive allocation
-        uint64 max_growth = 64 * 1024 * 1024; // 64MB limit per brk call
-        if (addr - old_sz > max_growth) {
-            release(&p->lock);
-            return old_sz; // Return old break, don't fail completely
-        }
-        
-        // Growing - allocate memory
-        uint64 new_sz;
-#ifdef RISCV
-        new_sz = uvmalloc(p->pagetable, old_sz, addr, PTE_W);
-#elif defined(LOONGARCH)
-        new_sz = uvmalloc(p->pagetable, old_sz, addr, PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D);
-#endif
-        if (new_sz == 0) {
-            // Instead of failing completely, try smaller increments
-            uint64 increment = PGSIZE;
-            uint64 target = old_sz + increment;
-            while (target <= addr && increment <= (addr - old_sz)) {
-#ifdef RISCV
-                new_sz = uvmalloc(p->pagetable, old_sz, target, PTE_W);
-#elif defined(LOONGARCH)
-                new_sz = uvmalloc(p->pagetable, old_sz, target, PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D);
-#endif
-                if (new_sz != 0) {
-                    p->sz = new_sz;
-                    break;
-                }
-                increment += PGSIZE;
-                target = old_sz + increment;
-            }
-            if (new_sz == 0) {
-                release(&p->lock);
-                return old_sz; // Return current break instead of -1
-            }
-        } else {
-            p->sz = new_sz;
-        }
+    if(growproc(n - addr) < 0) {
+        // printf("failed to growproc\n");
+        return -1;
     }
-
-    uint64 result = p->sz;
-    release(&p->lock);
-
-    return result;
+    // printf("ret:%p\n", myproc()->sz);
+    return n;
 }
+
 
 int sys_clone(void) {
     int flags;

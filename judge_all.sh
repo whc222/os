@@ -34,7 +34,7 @@ echo ">>> 步骤 2: 构建并运行内核 (输出将被重定向到 ${LOG_FILE})
 echo "⏳ 这将需要一些时间，请耐心等待..."
 
 # 运行 make qemu，捕获所有输出
-make qemu 2>&1 | tee ${LOG_FILE} || true
+make qemu-la 2>&1 | tee ${LOG_FILE} || true
 
 echo ">>> QEMU 执行完毕。"
 echo ">>> 步骤 3: 分析日志并进行多项评测..."
