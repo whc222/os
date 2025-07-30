@@ -596,7 +596,7 @@ vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
     if(*pte & PTE_V){
       uint64 pa = PTE2PA(*pte);
       
-      if((*pte & PTE_D) && (v->flags & MAP_SHARED)) { // dirty, need to write back to disk
+      if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write back to disk
         uint64 aoff = a - v->addr; // offset relative to the start of memory range
         if(aoff < 0) { // if the first page is not a full 4k page
           get_fops()->writeat(v->f, pa + (-aoff), PGSIZE + aoff, v->offset);

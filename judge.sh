@@ -7,7 +7,7 @@ set -e
 # 日志文件名
 LOG_FILE="qemu.log"
 # 你要运行的测试组名称 (对应 #### START/END basic ####)
-TEST_NAME="busybox"
+TEST_NAME="basic"
 # 你的评测脚本路径
 JUDGE_SCRIPT="judge/judge_${TEST_NAME}.py" # 假设评测脚本在 judge/ 目录下
 # 临时结果文件

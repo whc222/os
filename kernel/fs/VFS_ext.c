@@ -129,52 +129,42 @@ int vfs_ext_ioctl(struct file *f, int cmd, void *args) {
 
 int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
     int r = 0;
     if (user_addr) {
-        char *buf = kalloc();
-        uint64 mread = 0;
+        char *buf = kmalloc(n + 1);
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
         }
-        uint64 uaddr = addr, expect = 0;
-        for (uint64 tot = 0; tot < n; tot += mread, uaddr += mread) {
-            expect = min(n - tot, PGSIZE);
-            mread = 0;
-            r = ext4_fread(file, buf, expect, &mread);
-            if (r != EOK) {
-                kfree(buf);
-                return 0;
-            }
-            if (mread == 0) {
-                break;
-            }
-            if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
-                kfree(buf);
-                return 0;
-            }
-            byteread += mread;
+        r = ext4_fread(file, buf, n, &byteread);
+        if (r != EOK) {
+            kfree(buf);
+            return 0;
+        }
+        if (copyout(myproc()->pagetable, addr, buf, byteread) != 0) {
+            kfree(buf);
+            return 0;
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *)addr;
+        char *kbuf = (char *) addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *)addr, kbuf, byteread);
+        memmove((char *) addr, kbuf, byteread);
     }
-    f->f_pos = file->fpos;
+    f -> f_pos = file->fpos;
 
     return byteread;
 }
 
 int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int offset) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
@@ -183,37 +173,27 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
         return -1;
     }
     if (user_addr) {
-        char *buf = kalloc();
-        uint64 mread = 0;
+        char *buf = kmalloc(n + 1);
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
         }
-        uint64 uaddr = addr, expect = 0;
-        for (uint64 tot = 0; tot < n; tot += mread, uaddr += mread) {
-            expect = min(n - tot, PGSIZE);
-            mread = 0;
-            r = ext4_fread(file, buf, expect, &mread);
-            if (r != EOK) {
-                kfree(buf);
-                return 0;
-            }
-            if (mread == 0) {
-                break;
-            }
-            if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
-                kfree(buf);
-                return 0;
-            }
-            byteread += mread;
+        r = ext4_fread(file, buf, n, &byteread);
+        if (r != EOK) {
+            kfree(buf);
+            return 0;
+        }
+        if (copyout(myproc()->pagetable, addr, buf, byteread) != 0) {
+            kfree(buf);
+            return 0;
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *)addr;
+        char *kbuf = (char *) addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *)addr, kbuf, byteread);
+        memmove((char *) addr, kbuf, byteread);
     }
     r = ext4_fseek(file, f->f_pos, SEEK_SET);
     if (r != EOK) {
@@ -224,44 +204,34 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
 
 int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 bytewrite = 0;
-    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
     if (file == NULL) {
         panic("vfs_ext_write: cannot get ext4 file\n");
     }
     int r = 0;
     if (user_addr) {
-        char *buf = kalloc();
-        uint64 mwrite = 0;
+        char *buf = kmalloc(n + 1);
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
         }
-        uint64 uaddr = addr, expect = 0;
-        for (uint64 tot = 0; tot < n; tot += mwrite, uaddr += mwrite) {
-            expect = min(n - tot, PGSIZE);
-            mwrite = 0;
-            if (either_copyin((void *)buf, user_addr, uaddr, expect) == -1) {
-                kfree(buf);
-                return 0;
-            }
-            r = ext4_fwrite(file, buf, expect, &mwrite);
-            if (r != EOK) {
-                kfree(buf);
-                return 0;
-            }
-            if (mwrite == 0) {
-                break;
-            }
-            bytewrite += mwrite;
+        if (copyin(myproc()->pagetable, buf, addr, n) != 0) {
+            kfree(buf);
+            return 0;
+        }
+        int r = ext4_fwrite(file, buf, n, &bytewrite);
+        if (r != EOK) {
+            kfree(buf);
+            return 0;
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *)addr;
+        char *kbuf = (char *) addr;
         r = ext4_fwrite(file, kbuf, n, &bytewrite);
         if (r != EOK) {
             return 0;
         }
     }
-    f->f_pos = file->fpos;
+    f -> f_pos = file->fpos;
     return bytewrite;
 }
 
@@ -753,6 +723,8 @@ struct inode *vfs_ext_namei(const char *name) {
 ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, uint n) {
     struct ext4_file file;
     int r;
+    size_t bytesread = 0;
+    char *kbuf = NULL;
 
     uint64 byteread = 0;
     r = ext4_fopen2(&file, self->i_info.fname, O_RDONLY);
@@ -766,34 +738,24 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
         return -1;
     }
     if (user_addr) {
-        char *buf = kalloc();
-        uint64 mread = 0;
+        char *buf = kmalloc(n + 1);
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
         }
-        uint64 uaddr = addr, expect = 0;
-        for (uint64 tot = 0; tot < n; tot += mread, uaddr += mread) {
-            expect = min(n - tot, PGSIZE);
-            mread = 0;
-            r = ext4_fread(&file, buf, expect, &mread);
-            if (r != EOK) {
-                kfree(buf);
-                return 0;
-            }
-            if (either_copyout(user_addr, uaddr, buf, mread) == -1) {
-                kfree(buf);
-                return 0;
-            }
-            byteread += mread;
+        r = ext4_fread(&file, kbuf, n, &bytesread);
+        if (r != EOK) {
+            kfree(kbuf);
+            return 0;
         }
+
         kfree(buf);
     } else {
-        char *kbuf = (char *)addr;
+        char *kbuf = (char *) addr;
         r = ext4_fread(&file, kbuf, n, &byteread);
         if (r != EOK) {
             return 0;
         }
-        memmove((char *)addr, kbuf, byteread);
+        memmove((char *) addr, kbuf, byteread);
     }
     r = ext4_fseek(&file, oldoff, SEEK_SET);
     if (r != EOK) {

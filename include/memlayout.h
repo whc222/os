@@ -136,6 +136,8 @@
 #define TRAPFRAME (MAXVA - PGSIZE)
 #define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
 
+#define MMAPEND SIG_TRAMPOLINE
+
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
 
 #endif
