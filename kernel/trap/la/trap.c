@@ -36,6 +36,50 @@ void trapinit(void) {
     intr_on();
 }
 
+struct vma *findvma(struct proc *p, uint64 va) {
+    for (int i = 0; i < NVMA; i++) {
+        struct vma *vv = &p->vmas[i];
+        if (vv->valid == 1 && va >= vv->addr && va < vv->addr + vv->length) {
+            return vv;
+        }
+    }
+    return 0;
+}
+
+int vmatrylazytouch(uint64 va) {
+    struct proc *p = myproc();
+    struct vma *v = findvma(p, va);
+    if (v == 0) return 0;
+
+    void *pa = kalloc();
+    if (pa == NULL) panic("vmalazytouch : kalloc");
+    memset(pa, 0, PGSIZE);
+
+    uint64 va_aligned = PGROUNDDOWN(va);
+    
+    // For file-backed mappings, read from file
+    if (v->f != NULL) {
+        int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
+        if (read_bytes < 0) {
+            kfree(pa);
+            return 0;
+        }
+    }
+    // For anonymous mappings, memory is already zeroed
+
+    int perm = PTE_U | PTE_D | PTE_MAT | PTE_P;
+    if (!(v->prot & PROT_READ)) perm |= PTE_NR;
+    if (v->prot & PROT_WRITE) perm |= PTE_W;
+    if (!(v->prot & PROT_EXEC)) perm |= PTE_NX;
+
+    if (mappages(p->pagetable, va_aligned, PGSIZE, (uint64)pa, perm) != 0) {
+        kfree(pa);
+        return 0;
+    }
+
+    return 1;
+}
+
 //
 // handle an interrupt, exception, or system call from user space.
 // called from uservec.S
@@ -68,9 +112,17 @@ void usertrap(void) {
         intr_on();
 
         syscall();
+    } else if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2) {
+        // Page fault: Load page fault (13) or Store/AMO page fault (15)
+        uint64 va = r_csr_badv();
+        if (!vmatrylazytouch(va)) {
+            printf("vma lazy touch failed\n");
+            goto unexpected_scause;
+        }
     } else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
+unexpected_scause:
         printf("usertrap(): unexpected trapcause %x pid=%d\n", r_csr_estat(), p->pid);
         printf("            era=%ld badi=%x\n", r_csr_era(), r_csr_badi());
         p->killed = 1;

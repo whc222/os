@@ -594,7 +594,11 @@ vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
     if((pte = walk(pagetable, a, 0)) == 0) continue;
     if(PTE_FLAGS(*pte) == PTE_V) panic("sys_munmap: not a leaf");
     if(*pte & PTE_V){
-      uint64 pa = PTE2PA(*pte);
+#ifdef RISCV
+        uint64 pa = PTE2PA(*pte);
+#elif defined(LOONGARCH)
+        uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
+#endif
       
       if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write back to disk
         uint64 aoff = a - v->addr; // offset relative to the start of memory range
