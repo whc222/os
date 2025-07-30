@@ -493,7 +493,7 @@ QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_SH_LA += -rtc base=utc
 
-qemu: kernel-rv sdcard-rv.img
+qemu: kernel-rv sdcard-rv-final.img
 	$(QEMU_RV) $(QEMUOPTS_RV)
 
 qemu-la: kernel-la sdcard-la.img

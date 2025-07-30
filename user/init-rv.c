@@ -16,6 +16,7 @@ char basic_path_glibc[] = "/glibc/basic/";
 char bb_path_musl[] = "/musl/";
 char bb_path_glibc[] = "/glibc/";
 char *bb_testcode[10] = {"busybox", "sh", "busybox_testcode.sh", NULL};
+char *interrupts_testcode[10] = {"busybox", "sh", "interrupts_testcode.sh", NULL};
 
 // char *basic_name[] = {"pipe"};
 
@@ -28,30 +29,30 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 
 char *bb_cmds[][10] = {
-    // {"echo", "#### independent command test", NULL},
-    // {"ash", "-c", "exit", NULL},
-    // {"sh", "-c", "exit", NULL},
-    // {"basename", "/aaa/bbb", NULL},
-    // {"cal", NULL},
-    // {"clear", NULL},
-    // {"date", NULL},
-    // {"df", NULL},
-    // {"dirname", "/aaa/bbb", NULL},
-    // {"dmesg", NULL},
-    // {"du", NULL},
-    // {"expr", "1", "+", "1", NULL},
-    // {"false", NULL},
-    // {"true", NULL},
+    {"echo", "#### independent command test", NULL},
+    {"ash", "-c", "exit", NULL},
+    {"sh", "-c", "exit", NULL},
+    {"basename", "/aaa/bbb", NULL},
+    {"cal", NULL},
+    {"clear", NULL},
+    {"date", NULL},
+    {"df", NULL},
+    {"dirname", "/aaa/bbb", NULL},
+    {"dmesg", NULL},
+    {"du", NULL},
+    {"expr", "1", "+", "1", NULL},
+    {"false", NULL},
+    {"true", NULL},
     {"which", "ls", NULL},
-    // {"uname", NULL},
-    // {"uptime", NULL},
-    // {"printf", "abc\\n", NULL},
-    // {"ps", NULL},
-    // {"pwd", NULL},
-    // {"free", NULL},
-    // {"hwclock", NULL},
-    // {"kill", "10", NULL},
-    // {"ls", NULL},
+    {"uname", NULL},
+    {"uptime", NULL},
+    {"printf", "abc\\n", NULL},
+    {"ps", NULL},
+    {"pwd", NULL},
+    {"free", NULL},
+    {"hwclock", NULL},
+    {"kill", "10", NULL},
+    {"ls", NULL},
     {"sleep", "1", NULL},
     {"echo", "#### file operation test", NULL},
     {"touch", "test.txt", NULL},
@@ -221,6 +222,26 @@ void test_pre() {
     return ;
 }
 
+void test_final() {
+
+    int pid;
+    printf("before chdir final\n");
+    chdir(bb_path_musl);
+    printf("after chdir final\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", interrupts_testcode, NULL);
+        printf("init: exec interrupts_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+    return ;
+}
+
 int main() {
 
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
@@ -234,7 +255,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    test_pre();
+    // test_pre();
+
+    test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
