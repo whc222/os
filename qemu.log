@@ -197,7 +197,9 @@ pid:5
   from fd 100
 ========== END test_dup2 ==========
 ========== START test_execve ==========
-  execve error.
+  I am test_echo.
+execve success.
+========== END main ==========
 ========== START test_exit ==========
 exit OK.
 ========== END test_exit ==========
@@ -228,7 +230,7 @@ pid = 17
 ========== END test_getppid ==========
 ========== START test_gettimeofday ==========
 gettimeofday success.
-start:39296538, end:39296562
+start:39296568, end:39296592
 interval: 24
 ========== END test_gettimeofday ==========
 ========== START test_mkdir ==========
@@ -346,7 +348,9 @@ pid:46
   from fd 100
 ========== END test_dup2 ==========
 ========== START test_execve ==========
-  execve error.
+  I am test_echo.
+execve success.
+========== END main ==========
 ========== START test_exit ==========
 exit OK.
 ========== END test_exit ==========
@@ -377,8 +381,8 @@ pid = 58
 ========== END test_getppid ==========
 ========== START test_gettimeofday ==========
 gettimeofday success.
-start:39298313, end:39298337
-interval: 24
+start:39298265, end:39298288
+interval: 23
 ========== END test_gettimeofday ==========
 ========== START test_mkdir ==========
 mkdir ret: 0

@@ -7,3 +7,4 @@ _*
 *.img
 .gdbinit
 .vscode/
+basic/user/build/
