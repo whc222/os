@@ -44,12 +44,16 @@ int vmatrylazytouch(uint64 va) {
     memset(pa, 0, PGSIZE);
 
     uint64 va_aligned = PGROUNDDOWN(va);
-
-    int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
-      if (read_bytes < 0) {
-          kfree(pa);
-          return 0;
+    
+    // For file-backed mappings, read from file
+    if (v->f != NULL) {
+        int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
+        if (read_bytes < 0) {
+            kfree(pa);
+            return 0;
+        }
     }
+    // For anonymous mappings, memory is already zeroed
 
     int perm = PTE_U;
     if (v->prot & PROT_READ) perm |= PTE_R;

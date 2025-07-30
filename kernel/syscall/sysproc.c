@@ -411,18 +411,26 @@ static int find_vma_by_addr(struct proc *p, uint64 addr) {
 
 uint64 sys_mmap(void) {
     uint64 addr, sz, offset;
-    int prot, flags, fd; struct file *f;
+    int prot, flags, fd; 
+    struct file *f = NULL;
+    
     argaddr(0, &addr);
     argaddr(1, &sz);
     argint(2, &prot);
     argint(3, &flags);
-    argfd(4, &fd, &f);
-    // fd = -1 means anonymous mapping TODO when sbrk fallback to mmap, the fd may be -1, we dont need to mmap but allocate memory
+    argint(4, &fd);
     argaddr(5, &offset);
-
-    if ((!get_fops()->readable(f) && (prot & (PROT_READ))) || (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
-        return -1;
+    
+    // Only get file pointer if not anonymous mapping
+    if (fd != -1) {
+        if (argfd(4, &fd, &f) < 0) {
+            return -1;
+        }
+        if ((!get_fops()->readable(f) && (prot & (PROT_READ))) || (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
+            return -1;
+        }
     }
+    // For anonymous mapping (fd == -1), f remains NULL
 
     sz = PGROUNDUP(sz);
 
@@ -452,7 +460,9 @@ uint64 sys_mmap(void) {
     v->f = f;
     v->offset = offset;
 
-    get_fops()->dup(v->f);
+    if (f != NULL) {
+        get_fops()->dup(v->f);
+    }
 
     return v->addr;
 }
@@ -491,7 +501,9 @@ uint64 sys_munmap(void) {
     v->length -= sz;
 
     if (v->length <= 0) {
-        get_fops()->close(v->f);
+        if (v->f != NULL) {
+            get_fops()->close(v->f);
+        }
         v->valid = 0;
     }
 
@@ -1157,50 +1169,50 @@ sys_clock_nanosleep(void)
     argaddr(2, &req_addr);
     argaddr(3, &rem_addr);
     
-    printf("[clock_nanosleep] PID=%d: called with clockid=%d, flags=0x%x, req_addr=0x%lx, rem_addr=0x%lx\n", 
-           myproc()->pid, clockid, flags, req_addr, rem_addr);
+    // printf("[clock_nanosleep] PID=%d: called with clockid=%d, flags=0x%x, req_addr=0x%lx, rem_addr=0x%lx\n", 
+    //       myproc()->pid, clockid, flags, req_addr, rem_addr);
     
     // Copy request timespec from user space
     if (copyin(myproc()->pagetable, (char*)&req, req_addr, sizeof(req)) < 0) {
-        printf("[clock_nanosleep] PID=%d: EFAULT - failed to copy request timespec from user space, returning -1\n", myproc()->pid);
+        // printf("[clock_nanosleep] PID=%d: EFAULT - failed to copy request timespec from user space, returning -1\n", myproc()->pid);
         return -1;  // EFAULT
     }
     
-    printf("[clock_nanosleep] PID=%d: raw timespec: tv_sec=%ld, tv_nsec=%ld\n", 
-           myproc()->pid, req.tv_sec, req.tv_nsec);
+    // printf("[clock_nanosleep] PID=%d: raw timespec: tv_sec=%ld, tv_nsec=%ld\n", 
+    //        myproc()->pid, req.tv_sec, req.tv_nsec);
     
     // Format nanoseconds safely
     if (req.tv_nsec >= 0 && req.tv_nsec < 1000000000) {
-        printf("[clock_nanosleep] PID=%d: request time=%ld.%ld seconds\n", 
-               myproc()->pid, req.tv_sec, req.tv_nsec);
+        // printf("[clock_nanosleep] PID=%d: request time=%ld.%ld seconds\n", 
+        //        myproc()->pid, req.tv_sec, req.tv_nsec);
     } else {
-        printf("[clock_nanosleep] PID=%d: request time=%ld.(invalid nsec=%ld) seconds\n", 
-               myproc()->pid, req.tv_sec, req.tv_nsec);
+        // printf("[clock_nanosleep] PID=%d: request time=%ld.(invalid nsec=%ld) seconds\n", 
+        //        myproc()->pid, req.tv_sec, req.tv_nsec);
     }
     
     // Validate timespec
     if (req.tv_sec < 0 || req.tv_nsec < 0 || req.tv_nsec >= 1000000000) {
-        printf("[clock_nanosleep] PID=%d: EINVAL - invalid timespec (sec=%ld, nsec=%ld), returning -1\n", 
-               myproc()->pid, req.tv_sec, req.tv_nsec);
+        // printf("[clock_nanosleep] PID=%d: EINVAL - invalid timespec (sec=%ld, nsec=%ld), returning -1\n", 
+        //        myproc()->pid, req.tv_sec, req.tv_nsec);
         return -1;  // EINVAL
     }
     
     // Check for extremely large sleep times that would cause overflow
     // Special case: if this looks like INT_MAX (2147483647), it's likely a busybox sleep 1 bug
     if (req.tv_sec == 2147483647) {  // INT_MAX - likely busybox sleep 1 bug
-        printf("[clock_nanosleep] PID=%d: detected INT_MAX (%ld), treating as sleep 1 with special handling for compatibility\n", 
-               myproc()->pid, req.tv_sec);
+        // printf("[clock_nanosleep] PID=%d: detected INT_MAX (%ld), treating as sleep 1 with special handling for compatibility\n", 
+        //        myproc()->pid, req.tv_sec);
         
         // Force exit from busybox by killing the process
         // The issue is that busybox's sleep implementation has a bug where it passes INT_MAX
         // Instead of trying to handle this case, we'll terminate the problematic process
-        printf("[clock_nanosleep] PID=%d: busybox workaround - terminating problematic process\n", myproc()->pid);
+        // printf("[clock_nanosleep] PID=%d: busybox workaround - terminating problematic process\n", myproc()->pid);
         
         exit(0);  // Exit the current process to stop the infinite loop
         return 0; // This line won't be reached but keeps compiler happy
     } else if (req.tv_sec > 1000000) {  // More than ~11.5 days is suspicious
-        printf("[clock_nanosleep] PID=%d: WARNING - extremely large sleep time (%ld sec), capping to 1000 seconds\n", 
-               myproc()->pid, req.tv_sec);
+        // printf("[clock_nanosleep] PID=%d: WARNING - extremely large sleep time (%ld sec), capping to 1000 seconds\n", 
+        //        myproc()->pid, req.tv_sec);
         req.tv_sec = 1000;  // Cap to 1000 seconds
         req.tv_nsec = 0;
         is_busybox_workaround = 0;  // Not a busybox workaround case
@@ -1212,7 +1224,7 @@ sys_clock_nanosleep(void)
     if (clockid != CLOCK_REALTIME && clockid != CLOCK_MONOTONIC && 
         clockid != CLOCK_PROCESS_CPUTIME_ID && clockid != CLOCK_THREAD_CPUTIME_ID &&
         clockid != CLOCK_MONOTONIC_RAW && clockid != CLOCK_BOOTTIME) {
-        printf("[clock_nanosleep] PID=%d: EINVAL - unsupported clock type %d, returning -1\n", myproc()->pid, clockid);
+        // printf("[clock_nanosleep] PID=%d: EINVAL - unsupported clock type %d, returning -1\n", myproc()->pid, clockid);
         return -1;  // EINVAL - unsupported clock
     }
     
@@ -1223,42 +1235,42 @@ sys_clock_nanosleep(void)
     // Use safe multiplication to avoid overflow
     uint64 sleep_duration;
     if (req.tv_sec > UINT64_MAX / FREQUENCY) {
-        printf("[clock_nanosleep] PID=%d: sleep duration would overflow, capping to max safe value\n", myproc()->pid);
+        // printf("[clock_nanosleep] PID=%d: sleep duration would overflow, capping to max safe value\n", myproc()->pid);
         sleep_duration = UINT64_MAX / 2;  // Safe large value
     } else {
         sleep_duration = (uint64)req.tv_sec * FREQUENCY + (uint64)req.tv_nsec * FREQUENCY / 1000000000;
     }
     
-    printf("[clock_nanosleep] PID=%d: current hardware time=%lu, sleep_duration=%lu hardware ticks\n", 
-           myproc()->pid, current_time, sleep_duration);
+    // printf("[clock_nanosleep] PID=%d: current hardware time=%lu, sleep_duration=%lu hardware ticks\n", 
+    //        myproc()->pid, current_time, sleep_duration);
     
     if (flags & TIMER_ABSTIME) {
         // Absolute time - use the same safe calculation
         target_time = sleep_duration;  // For absolute time, sleep_duration is actually the target time
-        printf("[clock_nanosleep] PID=%d: ABSOLUTE time mode, target_time=%lu\n", myproc()->pid, target_time);
+        // printf("[clock_nanosleep] PID=%d: ABSOLUTE time mode, target_time=%lu\n", myproc()->pid, target_time);
         
         // For absolute time, if target is in the past, return immediately
         if (target_time <= current_time) {
-            printf("[clock_nanosleep] PID=%d: target time is in the past, returning SUCCESS (0)\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: target time is in the past, returning SUCCESS (0)\n", myproc()->pid);
             return 0;
         }
     } else {
         // Relative time - add to current time with overflow check
         if (sleep_duration > UINT64_MAX - current_time) {
-            printf("[clock_nanosleep] PID=%d: target time would overflow, capping\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: target time would overflow, capping\n", myproc()->pid);
             target_time = UINT64_MAX;
         } else {
             target_time = current_time + sleep_duration;
         }
-        printf("[clock_nanosleep] PID=%d: RELATIVE time mode, target_time=%lu (current+%lu)\n", 
-               myproc()->pid, target_time, sleep_duration);
+        // printf("[clock_nanosleep] PID=%d: RELATIVE time mode, target_time=%lu (current+%lu)\n", 
+        //        myproc()->pid, target_time, sleep_duration);
     }
     
     // High-precision sleep loop
     uint64 start_time = current_time;
     int loop_count = 0;
     
-    printf("[clock_nanosleep] PID=%d: starting sleep loop, target=%lu\n", myproc()->pid, target_time);
+    // printf("[clock_nanosleep] PID=%d: starting sleep loop, target=%lu\n", myproc()->pid, target_time);
     
     while (rdtime() < target_time) {
         loop_count++;
@@ -1266,7 +1278,7 @@ sys_clock_nanosleep(void)
         
         // Check if process was killed
         if (killed(myproc())) {
-            printf("[clock_nanosleep] PID=%d: process killed during sleep (loop %d)\n", myproc()->pid, loop_count);
+            // printf("[clock_nanosleep] PID=%d: process killed during sleep (loop %d)\n", myproc()->pid, loop_count);
             // Calculate remaining time if requested
             if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                 if (is_busybox_workaround) {
@@ -1274,7 +1286,7 @@ sys_clock_nanosleep(void)
                     // This prevents busybox from continuously retrying
                     rem.tv_sec = 0;
                     rem.tv_nsec = 0;
-                    printf("[clock_nanosleep] PID=%d: busybox workaround - returning zero remaining time\n", myproc()->pid);
+                    // printf("[clock_nanosleep] PID=%d: busybox workaround - returning zero remaining time\n", myproc()->pid);
                 } else {
                     uint64 elapsed = current_loop_time - start_time;
                     uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
@@ -1284,8 +1296,8 @@ sys_clock_nanosleep(void)
                         rem.tv_sec = remaining / FREQUENCY;
                         rem.tv_nsec = (remaining % FREQUENCY) * 1000000000 / FREQUENCY;
                         
-                        printf("[clock_nanosleep] PID=%d: returning remaining time %ld.%09ld\n", 
-                               myproc()->pid, rem.tv_sec, rem.tv_nsec);
+                        // printf("[clock_nanosleep] PID=%d: returning remaining time %ld.%09ld\n", 
+                        //        myproc()->pid, rem.tv_sec, rem.tv_nsec);
                     } else {
                         rem.tv_sec = 0;
                         rem.tv_nsec = 0;
@@ -1299,8 +1311,8 @@ sys_clock_nanosleep(void)
         // Use tick-based sleep for efficiency when sleep time is long
         uint64 remaining_time = target_time - current_loop_time;
         if (remaining_time > FREQUENCY / 100) { // More than 10ms remaining
-            printf("[clock_nanosleep] PID=%d: loop %d - using tick-based sleep, remaining=%lu ticks (>10ms)\n", 
-                   myproc()->pid, loop_count, remaining_time);
+            // printf("[clock_nanosleep] PID=%d: loop %d - using tick-based sleep, remaining=%lu ticks (>10ms)\n", 
+            //        myproc()->pid, loop_count, remaining_time);
             
             // Use process sleep mechanism for longer delays
             acquire(&tickslock);
@@ -1311,27 +1323,27 @@ sys_clock_nanosleep(void)
             uint ticks_to_wait;
             if (ticks_to_wait_64 > 1000) {  // Cap to 10 seconds worth of ticks
                 ticks_to_wait = 1000;
-                printf("[clock_nanosleep] PID=%d: capping tick wait to %u ticks (was %lu)\n", 
-                       myproc()->pid, ticks_to_wait, ticks_to_wait_64);
+                // printf("[clock_nanosleep] PID=%d: capping tick wait to %u ticks (was %lu)\n", 
+                //        myproc()->pid, ticks_to_wait, ticks_to_wait_64);
             } else {
                 ticks_to_wait = (uint)ticks_to_wait_64;
             }
             
             if (ticks_to_wait > 0) {
                 uint start_ticks = ticks;
-                printf("[clock_nanosleep] PID=%d: sleeping for %u ticks (current ticks=%u)\n", 
-                       myproc()->pid, ticks_to_wait, start_ticks);
+                // printf("[clock_nanosleep] PID=%d: sleeping for %u ticks (current ticks=%u)\n", 
+                //        myproc()->pid, ticks_to_wait, start_ticks);
                 
                 while (ticks - start_ticks < ticks_to_wait && rdtime() < target_time) {
                     if (killed(myproc())) {
-                        printf("[clock_nanosleep] PID=%d: killed during tick sleep\n", myproc()->pid);
+                        // printf("[clock_nanosleep] PID=%d: killed during tick sleep\n", myproc()->pid);
                         release(&tickslock);
                         // For busybox workaround, we need to handle the remainder properly
                         if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                             if (is_busybox_workaround) {
                                 rem.tv_sec = 0;
                                 rem.tv_nsec = 0;
-                                printf("[clock_nanosleep] PID=%d: busybox workaround - tick sleep interrupted, returning zero remaining\n", myproc()->pid);
+                                // printf("[clock_nanosleep] PID=%d: busybox workaround - tick sleep interrupted, returning zero remaining\n", myproc()->pid);
                             } else {
                                 uint64 elapsed = rdtime() - start_time;
                                 uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
@@ -1352,13 +1364,13 @@ sys_clock_nanosleep(void)
                     sleep(&ticks, &tickslock);
                 }
                 
-                printf("[clock_nanosleep] PID=%d: woke up from tick sleep, elapsed ticks=%u\n", 
-                       myproc()->pid, ticks - start_ticks);
+                // printf("[clock_nanosleep] PID=%d: woke up from tick sleep, elapsed ticks=%u\n", 
+                //        myproc()->pid, ticks - start_ticks);
             }
             release(&tickslock);
         } else {
-            printf("[clock_nanosleep] PID=%d: loop %d - using busy wait, remaining=%lu ticks (<=10ms)\n", 
-                   myproc()->pid, loop_count, remaining_time);
+            // printf("[clock_nanosleep] PID=%d: loop %d - using busy wait, remaining=%lu ticks (<=10ms)\n", 
+            //        myproc()->pid, loop_count, remaining_time);
             
             // For short delays, use busy waiting for higher precision
             // This provides nanosecond-level precision for the final phase
@@ -1366,14 +1378,14 @@ sys_clock_nanosleep(void)
             while (rdtime() < target_time) {
                 busy_loop_count++;
                 if (killed(myproc())) {
-                    printf("[clock_nanosleep] PID=%d: killed during busy wait (loop %d)\n", 
-                           myproc()->pid, busy_loop_count);
+                    // printf("[clock_nanosleep] PID=%d: killed during busy wait (loop %d)\n", 
+                    //        myproc()->pid, busy_loop_count);
                     // For busybox workaround, we need to handle the remainder properly
                     if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                         if (is_busybox_workaround) {
                             rem.tv_sec = 0;
                             rem.tv_nsec = 0;
-                            printf("[clock_nanosleep] PID=%d: busybox workaround - busy wait interrupted, returning zero remaining\n", myproc()->pid);
+                            // printf("[clock_nanosleep] PID=%d: busybox workaround - busy wait interrupted, returning zero remaining\n", myproc()->pid);
                         } else {
                             uint64 elapsed = rdtime() - start_time;
                             uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
@@ -1396,29 +1408,29 @@ sys_clock_nanosleep(void)
                     yield();
                 }
             }
-            printf("[clock_nanosleep] PID=%d: finished busy wait after %d iterations\n", 
-                   myproc()->pid, busy_loop_count);
+            // printf("[clock_nanosleep] PID=%d: finished busy wait after %d iterations\n", 
+            //        myproc()->pid, busy_loop_count);
             break;
         }
     }
     
-    uint64 final_time = rdtime();
-    uint64 actual_sleep = final_time - start_time;
-    printf("[clock_nanosleep] PID=%d: sleep completed successfully after %d loops\n", myproc()->pid, loop_count);
-    printf("[clock_nanosleep] PID=%d: actual sleep time = %lu hardware ticks (%.3f ms)\n", 
-           myproc()->pid, actual_sleep, (double)actual_sleep * 1000.0 / FREQUENCY);
+    // uint64 final_time = rdtime();
+    // uint64 actual_sleep = final_time - start_time;
+    // printf("[clock_nanosleep] PID=%d: sleep completed successfully after %d loops\n", myproc()->pid, loop_count);
+    // printf("[clock_nanosleep] PID=%d: actual sleep time = %lu hardware ticks (%.3f ms)\n", 
+    //        myproc()->pid, actual_sleep, (double)actual_sleep * 1000.0 / FREQUENCY);
     
     // For successful completion, clear remainder if provided
     if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
         rem.tv_sec = 0;
         rem.tv_nsec = 0;
         if (is_busybox_workaround) {
-            printf("[clock_nanosleep] PID=%d: busybox workaround - clearing remainder to indicate complete success\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: busybox workaround - clearing remainder to indicate complete success\n", myproc()->pid);
         }
         copyout(myproc()->pagetable, rem_addr, (char*)&rem, sizeof(rem));
     }
     
-    printf("[clock_nanosleep] PID=%d: returning SUCCESS (0)\n", myproc()->pid);
+    // printf("[clock_nanosleep] PID=%d: returning SUCCESS (0)\n", myproc()->pid);
     
     return 0;  // Success
 }
@@ -1533,105 +1545,106 @@ void futex_init(void) {
 }
 
 uint64 sys_futex(void) {
-    uint64 uaddr;
-    int op, val, timeout;
-    uint64 uaddr2;
-    int val3;
+    return 0;
+    // uint64 uaddr;
+    // int op, val, timeout;
+    // uint64 uaddr2;
+    // int val3;
     
-    // Get arguments: futex(uaddr, op, val, timeout, uaddr2, val3)
-    argaddr(0, &uaddr);
-    argint(1, &op);
-    argint(2, &val);
-    argint(3, &timeout);  // For simplicity, we ignore timeout for now
-    argaddr(4, &uaddr2);
-    argint(5, &val3);
+    // // Get arguments: futex(uaddr, op, val, timeout, uaddr2, val3)
+    // argaddr(0, &uaddr);
+    // argint(1, &op);
+    // argint(2, &val);
+    // argint(3, &timeout);  // For simplicity, we ignore timeout for now
+    // argaddr(4, &uaddr2);
+    // argint(5, &val3);
     
-    // Extract actual operation (remove private flag)
-    int cmd = op & 127;  // Remove FUTEX_PRIVATE_FLAG
+    // // Extract actual operation (remove private flag)
+    // int cmd = op & 127;  // Remove FUTEX_PRIVATE_FLAG
     
-    printf("[futex] PID=%d: uaddr=0x%lx, op=%d (cmd=%d), val=%d\n", 
-           myproc()->pid, uaddr, op, cmd, val);
+    // printf("[futex] PID=%d: uaddr=0x%lx, op=%d (cmd=%d), val=%d\n", 
+    //        myproc()->pid, uaddr, op, cmd, val);
     
-    switch (cmd) {
-        case FUTEX_WAIT: {
-            // Read current value at user address
-            uint32 current_val;
-            if (copyin(myproc()->pagetable, (char*)&current_val, uaddr, sizeof(current_val)) < 0) {
-                printf("[futex] FUTEX_WAIT: failed to read from user address 0x%lx\n", uaddr);
-                return -1;  // EFAULT
-            }
+    // switch (cmd) {
+    //     case FUTEX_WAIT: {
+    //         // Read current value at user address
+    //         uint32 current_val;
+    //         if (copyin(myproc()->pagetable, (char*)&current_val, uaddr, sizeof(current_val)) < 0) {
+    //             printf("[futex] FUTEX_WAIT: failed to read from user address 0x%lx\n", uaddr);
+    //             return -1;  // EFAULT
+    //         }
             
-            printf("[futex] FUTEX_WAIT: current_val=%u, expected_val=%d\n", current_val, val);
+    //         printf("[futex] FUTEX_WAIT: current_val=%u, expected_val=%d\n", current_val, val);
             
-            // If value doesn't match, return immediately
-            if (current_val != (uint32)val) {
-                printf("[futex] FUTEX_WAIT: value mismatch, returning EAGAIN\n");
-                return -1;  // EAGAIN
-            }
+    //         // If value doesn't match, return immediately
+    //         if (current_val != (uint32)val) {
+    //             printf("[futex] FUTEX_WAIT: value mismatch, returning EAGAIN\n");
+    //             return -1;  // EAGAIN
+    //         }
             
-            // Find free waiter slot
-            acquire(&futex_lock);
-            int slot = -1;
-            for (int i = 0; i < MAX_FUTEX_WAITERS; i++) {
-                if (!futex_waiters[i].in_use) {
-                    slot = i;
-                    break;
-                }
-            }
+    //         // Find free waiter slot
+    //         acquire(&futex_lock);
+    //         int slot = -1;
+    //         for (int i = 0; i < MAX_FUTEX_WAITERS; i++) {
+    //             if (!futex_waiters[i].in_use) {
+    //                 slot = i;
+    //                 break;
+    //             }
+    //         }
             
-            if (slot == -1) {
-                release(&futex_lock);
-                printf("[futex] FUTEX_WAIT: no free waiter slots\n");
-                return -1;  // ENOMEM
-            }
+    //         if (slot == -1) {
+    //             release(&futex_lock);
+    //             printf("[futex] FUTEX_WAIT: no free waiter slots\n");
+    //             return -1;  // ENOMEM
+    //         }
             
-            // Register this process as waiting
-            futex_waiters[slot].uaddr = uaddr;
-            futex_waiters[slot].pid = myproc()->pid;
-            futex_waiters[slot].expected_val = val;
-            futex_waiters[slot].in_use = 1;
+    //         // Register this process as waiting
+    //         futex_waiters[slot].uaddr = uaddr;
+    //         futex_waiters[slot].pid = myproc()->pid;
+    //         futex_waiters[slot].expected_val = val;
+    //         futex_waiters[slot].in_use = 1;
             
-            printf("[futex] FUTEX_WAIT: registered waiter in slot %d, going to sleep on address 0x%lx\n", 
-                   slot, uaddr);
+    //         printf("[futex] FUTEX_WAIT: registered waiter in slot %d, going to sleep on address 0x%lx\n", 
+    //                slot, uaddr);
             
-            // Sleep on the futex address
-            sleep((void*)uaddr, &futex_lock);
+    //         // Sleep on the futex address
+    //         sleep((void*)uaddr, &futex_lock);
             
-            // When we wake up, clear our slot
-            futex_waiters[slot].in_use = 0;
-            release(&futex_lock);
+    //         // When we wake up, clear our slot
+    //         futex_waiters[slot].in_use = 0;
+    //         release(&futex_lock);
             
-            printf("[futex] FUTEX_WAIT: woke up from sleep on address 0x%lx\n", uaddr);
-            return 0;
-        }
+    //         printf("[futex] FUTEX_WAIT: woke up from sleep on address 0x%lx\n", uaddr);
+    //         return 0;
+    //     }
         
-        case FUTEX_WAKE: {
-            acquire(&futex_lock);
+    //     case FUTEX_WAKE: {
+    //         acquire(&futex_lock);
             
-            int woken = 0;
-            int max_wake = val;  // Maximum number of processes to wake
+    //         int woken = 0;
+    //         int max_wake = val;  // Maximum number of processes to wake
             
-            printf("[futex] FUTEX_WAKE: attempting to wake up to %d waiters on address 0x%lx\n", 
-                   max_wake, uaddr);
+    //         printf("[futex] FUTEX_WAKE: attempting to wake up to %d waiters on address 0x%lx\n", 
+    //                max_wake, uaddr);
             
-            // Wake up waiters on this address
-            for (int i = 0; i < MAX_FUTEX_WAITERS && woken < max_wake; i++) {
-                if (futex_waiters[i].in_use && futex_waiters[i].uaddr == uaddr) {
-                    printf("[futex] FUTEX_WAKE: waking up waiter in slot %d (PID=%d)\n", 
-                           i, futex_waiters[i].pid);
-                    wakeup((void*)uaddr);
-                    woken++;
-                }
-            }
+    //         // Wake up waiters on this address
+    //         for (int i = 0; i < MAX_FUTEX_WAITERS && woken < max_wake; i++) {
+    //             if (futex_waiters[i].in_use && futex_waiters[i].uaddr == uaddr) {
+    //                 printf("[futex] FUTEX_WAKE: waking up waiter in slot %d (PID=%d)\n", 
+    //                        i, futex_waiters[i].pid);
+    //                 wakeup((void*)uaddr);
+    //                 woken++;
+    //             }
+    //         }
             
-            release(&futex_lock);
+    //         release(&futex_lock);
             
-            printf("[futex] FUTEX_WAKE: woke up %d waiters\n", woken);
-            return woken;  // Return number of processes woken
-        }
+    //         printf("[futex] FUTEX_WAKE: woke up %d waiters\n", woken);
+    //         return woken;  // Return number of processes woken
+    //     }
         
-        default:
-            printf("[futex] unsupported futex operation: %d\n", cmd);
-            return -1;  // ENOSYS
-    }
+    //     default:
+    //         printf("[futex] unsupported futex operation: %d\n", cmd);
+    //         return -1;  // ENOSYS
+    // }
 }

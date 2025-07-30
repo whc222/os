@@ -199,21 +199,36 @@ int main() {
     printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
     // 实际应该使用的正确busybox测试命令，但是目前存在内存问题
-    
-    // printf("before chdir busybox\n");
-    // chdir(bb_path_musl);
-    // printf("after chdir busybox\n");
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", bb_testcode, NULL);
-    //     printf("init: exec busybox_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
+
+    printf("before chdir busybox\n");
+    chdir(bb_path_musl);  // 切换到glibc测试
+    printf("after chdir busybox\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", bb_testcode, NULL);
+        printf("init: exec busybox_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    printf("before chdir busybox\n");
+    chdir(bb_path_glibc);  // 切换到glibc测试
+    printf("after chdir busybox\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", bb_testcode, NULL);
+        printf("init: exec busybox_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
 
     // 内嵌命令，属于刚开始实现busybox时进行的测试
 

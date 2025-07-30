@@ -448,6 +448,9 @@ int vfs_ext_stat(const char *path, struct kstat *st) {
     if (strcmp(statpath, "/sbin/ls") == 0) {
         return vfs_ext_stat("/musl/busybox", st);
     }
+    if (strcmp(statpath, "/sbin/sleep") == 0) {
+        return vfs_ext_stat("/musl/busybox", st);
+    }
 
     int r = ext4_raw_inode_fill(statpath, &ino, &inode);
     if (r != EOK) {

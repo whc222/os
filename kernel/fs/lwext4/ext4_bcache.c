@@ -160,6 +160,10 @@ struct ext4_buf *ext4_buf_lowest_lru(struct ext4_bcache *bc)
 
 void ext4_bcache_drop_buf(struct ext4_bcache *bc, struct ext4_buf *buf)
 {
+	/* Check for NULL buffer pointer */
+	if (!buf)
+		return;
+
 	/* Warn on dropping any referenced buffers.*/
 	if (buf->refctr) {
 		ext4_dbg(DEBUG_BCACHE, DBG_WARN "Buffer is still referenced. "
@@ -181,6 +185,10 @@ void ext4_bcache_drop_buf(struct ext4_bcache *bc, struct ext4_buf *buf)
 void ext4_bcache_invalidate_buf(struct ext4_bcache *bc,
 				struct ext4_buf *buf)
 {
+	/* Check for NULL buffer pointer */
+	if (!buf)
+		return;
+
 	buf->end_write = NULL;
 	buf->end_write_arg = NULL;
 
@@ -282,6 +290,11 @@ int ext4_bcache_free(struct ext4_bcache *bc, struct ext4_block *b)
 
 	/*Block should have a valid pointer to ext4_buf.*/
 	ext4_assert(buf);
+	
+	/* Defensive check for NULL buffer pointer */
+	if (!buf) {
+		return -1;  // Return error for NULL buffer
+	}
 
 	/*Check if someone don't try free unreferenced block cache.*/
 	ext4_assert(buf->refctr);

@@ -38,10 +38,10 @@ void proc_mapstacks(pagetable_t kpgtbl) {
     struct proc *p;
 #ifdef RISCV
     for (p = proc; p < &proc[NPROC]; p++) {
-        char *pa = kalloc();
+        char *pa = kmalloc(4 * PGSIZE);
         if (pa == 0) panic("kalloc");
         uint64 va = KSTACK((int)(p - proc));
-        kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
+        kvmmap(kpgtbl, va, (uint64)pa, 4 * PGSIZE, PTE_R | PTE_W);
     }
 #elif defined(LOONGARCH)
 
@@ -408,7 +408,9 @@ int fork(void) {
     for (i = 0; i < NVMA; i++) {
         if(p->vmas[i].valid) {
             np->vmas[i] = p->vmas[i];
-            get_fops()->dup(p->vmas[i].f);
+            if (p->vmas[i].f != NULL) {
+                get_fops()->dup(p->vmas[i].f);
+            }
           }
     }
 
@@ -490,10 +492,14 @@ int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint
         if(p->vmas[i].valid) {
           if(!(flags & CLONE_VM)) {
             memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
-            get_fops()->dup(p->vmas[i].f);
-          } else {
+            if (p->vmas[i].f != NULL) {
+                get_fops()->dup(p->vmas[i].f);
+            }
+            } else {
             np->vmas[i] = p->vmas[i];
-            get_fops()->dup(p->vmas[i].f);
+            if (p->vmas[i].f != NULL) {
+                get_fops()->dup(p->vmas[i].f);
+            }
           }
         }
     }

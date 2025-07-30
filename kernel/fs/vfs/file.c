@@ -48,6 +48,9 @@ struct file *filealloc(void) {
 
 /* Increment ref count for file f. */
 struct file *filedup(struct file *f) {
+    if (f == NULL) {
+        return NULL;
+    }
     acquire(&ftable.lock);
     if (f->f_count < 1) panic("filedup");
     f->f_count++;
