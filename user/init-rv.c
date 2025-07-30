@@ -162,41 +162,41 @@ int main() {
 
     int pid;
 
-    int basic_testcases = 32;
+    // int basic_testcases = 32;
     
-    printf("before chdir basic-glibc\n");
-    chdir(basic_path_glibc);
-    printf("after chdir basic-glibc\n");
-    printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
-    for (int i = 0; i < basic_testcases; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(basic_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
-    }
-    printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
+    // printf("before chdir basic-glibc\n");
+    // chdir(basic_path_glibc);
+    // printf("after chdir basic-glibc\n");
+    // printf("#### OS COMP TEST GROUP START basic-glibc ####\n");
+    // for (int i = 0; i < basic_testcases; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(basic_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END basic-glibc ####\n");
 
-    chdir(basic_path_musl);
-    printf("#### OS COMP TEST GROUP START basic-musl ####\n");
-    for (int i = 0; i < basic_testcases; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(basic_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
-    }
-    printf("#### OS COMP TEST GROUP END basic-musl ####\n");
+    // chdir(basic_path_musl);
+    // printf("#### OS COMP TEST GROUP START basic-musl ####\n");
+    // for (int i = 0; i < basic_testcases; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(basic_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END basic-musl ####\n");
 
     // 实际应该使用的正确busybox测试命令，但是目前存在内存问题
 

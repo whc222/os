@@ -453,8 +453,8 @@ static inline uint32 r_csr_badi() {
     return x;
 }
 
-static inline uint32 r_csr_badv() {
-    uint32 x;
+static inline uint64 r_csr_badv() {
+    uint64 x;
     asm volatile("csrrd %0, 0x7" : "=r"(x));
     return x;
 }

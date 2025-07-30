@@ -76,7 +76,7 @@ OBJCOPY_LA = $(TOOLPREFIX_LA)objcopy
 OBJDUMP_LA = $(TOOLPREFIX_LA)objdump
 
 # Common CFLAGS
-CFLAGS_COMMON = -Wall -Werror -O0 -fno-omit-frame-pointer -ggdb -gdwarf-2
+CFLAGS_COMMON = -Wall -Werror -O -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS_COMMON += -MD
 CFLAGS_COMMON += -ffreestanding -fno-common -nostdlib
 CFLAGS_COMMON += -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset
