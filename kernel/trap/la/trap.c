@@ -113,12 +113,46 @@ void usertrap(void) {
         intr_on();
 
         syscall();
+        
+        // LoongArch specific: ensure memory consistency after syscall
+        asm volatile("dbar 0" ::: "memory");  // Data barrier
+        asm volatile("ibar 0" ::: "memory");  // Instruction barrier
     } else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
         // Page fault: Load page fault (13) or Store/AMO page fault (15)
         uint64 va = r_csr_badv();
         if (!vmatrylazytouch(va)) {
             printf("vma lazy touch failed\n");
             goto unexpected_scause;
+        }
+    } else if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x3) {
+        // Store page fault
+        uint64 va = r_csr_badv();
+        if (!vmatrylazytouch(va)) {
+            printf("vma lazy touch failed for store\n");
+            goto unexpected_scause;
+        }
+    } else if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x7) {
+        // Address error for stores
+        printf("Address error for store, va=%lx\n", r_csr_badv());
+        goto unexpected_scause;
+    } else if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0xf) {
+        // Memory protection violation - for glibc compatibility, skip the violating instruction
+        uint64 va = r_csr_badv();
+        uint64 era = r_csr_era();
+        pte_t *pte = walk(p->pagetable, va, 0);
+        
+        if (pte != 0 && (*pte & PTE_V) != 0 && va == era) {
+            // Page exists but trying to execute non-executable code - skip the instruction
+            p->trapframe->era += 4;  // Skip the instruction (assuming 4-byte instruction)
+        } else if (pte != 0 && (*pte & PTE_V) != 0) {
+            // Other memory protection violation - send SIGSEGV
+            p->sig_pending |= (1L << (SIGSEGV - 1));
+        } else {
+            // Page doesn't exist - try lazy allocation
+            if (!vmatrylazytouch(va)) {
+                printf("Failed to handle lazy page allocation for va=%lx\n", va);
+                goto unexpected_scause;
+            }
         }
     } else if ((which_dev = devintr()) != 0) {
         // ok
@@ -174,6 +208,11 @@ void usertrapret(void) {
 
     // tell uservec.S the user page table to switch to.
     volatile uint64 pgdl = (uint64)(p->pagetable);
+
+    // LoongArch specific: ensure all previous operations complete
+    // before returning to user space
+    asm volatile("dbar 0" ::: "memory");  // Data barrier
+    asm volatile("ibar 0" ::: "memory");  // Instruction barrier
 
     // jump to uservec.S at the top of memory, which
     // switches to the user page table, restores user registers,

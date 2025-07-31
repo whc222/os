@@ -126,6 +126,11 @@ userret:
         ld.d   $s7, $a0, 232
         ld.d   $s8, $a0, 240
 
+        # CRITICAL FIX: restore user program counter from trapframe->era (offset 264)
+        # Must do this BEFORE we overwrite a0!
+        ld.d   $t0, $a0, 264
+        csrwr  $t0, LOONGARCH_CSR_ERAISE
+
 	# restore user a0, and save TRAPFRAME in SAVE0
         csrwr  $a0, LOONGARCH_CSR_SAVE0
         

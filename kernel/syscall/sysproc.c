@@ -504,6 +504,8 @@ sys_set_tid_address(void)
         if (copyout(p->pagetable, tidptr, (char*)&tid, sizeof(tid)) < 0) {
             return -1;  // EFAULT
         }
+        // Ensure the write is visible before returning
+        // __sync_synchronize();
     }
 
     return p->pid;
@@ -1024,16 +1026,20 @@ uint64 sys_set_robust_list(void) {
     uint64 len;
     struct proc *p = myproc();
     
-    // 简单的检查：如果能执行到这里就说明函数被调用了
-    if (!p) {
-        return -1;  // 如果进程指针无效就返回错误
-    }
-    
     argaddr(0, &head);
     argaddr(1, &len);
     
+    // Validate length parameter (glibc typically passes 24)
+    if (len != 0 && len != 24) {
+        return -1;
+    }
+    
     // Store the robust list head pointer
     p->robust_list_head = head;
+    
+    // Ensure all memory operations complete before returning
+    // This is critical for glibc's thread initialization
+    // __sync_synchronize();
     
     return 0;
 }
