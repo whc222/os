@@ -1553,3 +1553,117 @@ uint64 sys_futex(void) {
             return -1; // ENOSYS equivalent
     }
 }
+
+#define COPY_SIZE 4096
+
+uint64 sys_copy_file_range(void) {
+    int fd_in, fd_out;
+    uint64 off_in, off_out, len;
+    int flags;
+    struct file *in_file, *out_file;
+
+    argint(0, &fd_in);
+    argaddr(1, &off_in);
+    argint(2, &fd_out);
+    argaddr(3, &off_out);
+    argaddr(4, &len);
+    argint(5, &flags);
+
+    if (len == 0) return 0;
+    if (flags != 0) return -1; // flags always zero
+
+    if (argfd(0, &fd_in, &in_file) < 0) return -1;
+    if (argfd(2, &fd_out, &out_file) < 0) return -1;
+
+    if (!get_fops()->readable(in_file)) return -1;
+    if (!get_fops()->writable(out_file)) return -1;
+
+    if (in_file->f_type != FD_REG || out_file->f_type != FD_REG) return -1;
+    // file type always zero
+
+    struct proc *p = myproc();
+
+    uint64 current_off_in, current_off_out;
+    int update_in = 0, update_out = 0;
+
+    if (off_in == 0) {
+        current_off_in = in_file->f_pos;
+        update_in = 1;
+    } else {
+        if (copyin(p->pagetable, (char *)&current_off_in, off_in, sizeof(uint64)) < 0) {
+            return -1;
+        }
+    }
+
+    if (off_out == 0) {
+        current_off_out = out_file->f_pos;
+        update_out = 1;
+    } else {
+        if (copyin(p->pagetable, (char *)&current_off_out, off_out, sizeof(uint64)) < 0) {
+            return -1;
+        }
+    }
+
+    void *buf = kmalloc(COPY_SIZE);
+    if (!buf) return -1;
+
+    uint64 total_copied = 0;
+    uint64 remaining = len;
+
+    while (remaining > 0) {
+        int chunk = (remaining > COPY_SIZE) ? COPY_SIZE : (int)remaining;
+
+        int bytes_read = vfs_ext_readat(in_file, 0, (uint64)buf, chunk, current_off_in);
+        if (bytes_read < 0) {
+            kfree(buf);
+            return total_copied > 0 ? total_copied : -1;
+        }
+        if (bytes_read == 0) break; // file eof
+        int bytes_written = vfs_ext_writeat(out_file, 0, (uint64)buf, bytes_read, current_off_out);
+        if (bytes_written < 0) {
+            kfree(buf);
+            return total_copied > 0 ? total_copied : -1;
+        }
+
+        total_copied += bytes_written;
+        current_off_in += bytes_written;
+        current_off_out += bytes_written;
+        remaining -= bytes_written;
+
+        if (bytes_written < bytes_read) break;
+
+        if (killed(p)) {
+            kfree(buf);
+            return -1;
+        }
+    }
+
+    kfree(buf);
+    if (update_in) in_file->f_pos = current_off_in;
+    if (update_out) out_file->f_pos = current_off_out;
+
+    if (off_in != 0) {
+        copyout(p->pagetable, off_in, (char *)&current_off_in, sizeof(uint64));
+    }
+    if (off_out != 0) {
+        copyout(p->pagetable, off_out, (char *)&current_off_out, sizeof(uint64));
+    }
+
+    return total_copied;
+
+}
+
+uint64 sys_ftruncate(void) {
+    int fd;
+    uint64 length;
+    struct file *f;
+
+    argint(0, &fd);
+    argaddr(1, &length);
+
+    if (argfd(0, &fd, &f) < 0) return -1;
+    if (!get_fops()->writable(f)) return -1;
+    if (f->f_type != FD_REG) return -1;
+
+    return vfs_ext_ftruncate(f, length);
+}

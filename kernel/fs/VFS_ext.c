@@ -284,8 +284,13 @@ int vfs_ext_flush(struct filesystem *fs) {
 }
 
 int vfs_ext_lseek(struct file *f, int offset, int whence) {
+
+    printf("vfs_ext_lseek: offset = %d, whence = %d\n", offset, whence);
+    printf("vfs_ext_lseek: f->f_pos = %ld\n", f->f_pos);
+    
     int r = 0;
     struct ext4_file *file = (struct ext4_file *)f->f_extfile;
+    printf("f->fsize = %ld\n", file->fsize);
     if (file == NULL) {
         panic("vfs_ext_lseek: cannot get ext4 file\n");
     }
@@ -794,4 +799,16 @@ int vfs_ext_readlink(const char *path, uint64 ubuf, size_t bufsize) {
         return -1;
     }
     return EOK;
+}
+
+int vfs_ext_ftruncate(struct file *f, uint64 length) {
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
+    if (file == NULL) return -1;
+    int r = ext4_ftruncate(file, length);
+    if (r != EOK) return -1;
+    if (length < f->f_pos) {
+        f->f_pos = length;
+        ext4_fseek(file, length, SEEK_SET);
+    }
+    return 0;
 }

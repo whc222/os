@@ -746,11 +746,11 @@ uint64 sys_readv(void) {
 
 uint64 sys_lseek(void) {
     struct file *f;
-    uint64 offset;
+    int offset;
     int whence;
     
     if (argfd(0, 0, &f) < 0) return -1;
-    argaddr(1, &offset);
+    argint(1, &offset);
     argint(2, &whence);
     
     return vfs_ext_lseek(f, offset, whence);
