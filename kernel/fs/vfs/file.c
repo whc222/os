@@ -219,6 +219,8 @@ int fileread(struct file *f, uint64 addr, int n)
 {
     int r = 0;
 
+    // printf("fileread addr = %lx, n = %d\n", addr, n);
+
     if(get_fops()->readable(f) == 0)
         return -1;
 
@@ -233,6 +235,7 @@ int fileread(struct file *f, uint64 addr, int n)
             return -1;
         r = devsw[f->f_major].read(1, addr, n);
     } else if(f->f_type == FD_REG){
+        // printf("here1\n");
         r = vfs_ext_read(f, 1, addr, n);
     } else if (f->f_type == 9) {
         char a = 0;
@@ -243,6 +246,7 @@ int fileread(struct file *f, uint64 addr, int n)
     } else{
         panic("fileread");
     }
+    // printf("fileread done r = %d\n", r);
 
     return r;
 }

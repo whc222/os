@@ -87,6 +87,24 @@ uint64 sys_read(void) {
     return get_fops()->read(f, p, n);
 }
 
+uint64 sys_pread64(void) {
+    struct file *f;
+    int n;
+    uint64 p;
+    uint64 offset;
+
+    argaddr(1, &p);
+    argint(2, &n);
+    argaddr(3, &offset);
+    if (argfd(0, 0, &f) < 0) return -1;
+    
+    // pread64 requires user address handling
+    if (f->f_type == FD_REG) {
+        return vfs_ext_readat(f, 1, p, n, offset);
+    }
+    return -1;
+}
+
 uint64 sys_write(void) {
     struct file *f;
     int n;
@@ -753,7 +771,9 @@ uint64 sys_lseek(void) {
     argint(1, &offset);
     argint(2, &whence);
     
-    return vfs_ext_lseek(f, offset, whence);
+    int result = vfs_ext_lseek(f, offset, whence);
+    // printf("sys_lseek: fd=%p, offset=%d, whence=%d, result=%d\n", f, offset, whence, result);
+    return result;
 }
 
 uint64 sys_renameat2(void) {

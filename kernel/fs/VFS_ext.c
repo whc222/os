@@ -140,14 +140,18 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
             panic("vfs_ext_read: kalloc failed\n");
         }
         r = ext4_fread(file, buf, n, &byteread);
+        // printf("ext4_fread: r = %d, byteread = %ld\n", r, byteread);
         if (r != EOK) {
             kfree(buf);
             return 0;
         }
+       //  printf("copyout: addr = %lx, byteread = %ld\n", addr, byteread);
         if (copyout(myproc()->pagetable, addr, buf, byteread) != 0) {
+            printf("copyout failed\n");
             kfree(buf);
             return 0;
         }
+        // printf("here2\n");
         kfree(buf);
     } else {
         char *kbuf = (char *) addr;
@@ -158,7 +162,7 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         memmove((char *) addr, kbuf, byteread);
     }
     f -> f_pos = file->fpos;
-
+    // printf("vfs_ext_read: return byteread = %ld\n", byteread);
     return byteread;
 }
 
@@ -168,6 +172,10 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
+    
+    // Save original file position
+    uint64 original_pos = file->fpos;
+    
     int r = ext4_fseek(file, offset, SEEK_SET);
     if (r != EOK) {
         return -1;
@@ -180,10 +188,14 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
         r = ext4_fread(file, buf, n, &byteread);
         if (r != EOK) {
             kfree(buf);
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
         if (copyout(myproc()->pagetable, addr, buf, byteread) != 0) {
             kfree(buf);
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
         kfree(buf);
@@ -191,11 +203,15 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
         char *kbuf = (char *) addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
         memmove((char *) addr, kbuf, byteread);
     }
-    r = ext4_fseek(file, f->f_pos, SEEK_SET);
+    
+    // Restore original file position
+    r = ext4_fseek(file, original_pos, SEEK_SET);
     if (r != EOK) {
         return -1;
     }
@@ -241,8 +257,44 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
     if (file == NULL) {
         panic("vfs_ext_writeat: cannot get ext4 file\n");
     }
+    
+    // Save original file position
+    uint64 original_pos = file->fpos;
+    
+    // Handle hole filling: if writing beyond current file size, fill with zeros
+    if (offset > file->fsize) {
+        // Seek to current end of file
+        int r = ext4_fseek(file, file->fsize, SEEK_SET);
+        if (r != EOK) {
+            return -1;
+        }
+        
+        // Fill the gap with zeros
+        uint64 hole_size = offset - file->fsize;
+        char *zero_buf = kalloc();
+        if (zero_buf == NULL) {
+            return -1;
+        }
+        memset(zero_buf, 0, PGSIZE);
+        
+        uint64 remaining_hole = hole_size;
+        while (remaining_hole > 0) {
+            uint64 chunk = (remaining_hole > PGSIZE) ? PGSIZE : remaining_hole;
+            uint64 written;
+            r = ext4_fwrite(file, zero_buf, chunk, &written);
+            if (r != EOK || written != chunk) {
+                kfree(zero_buf);
+                ext4_fseek(file, original_pos, SEEK_SET);
+                return -1;
+            }
+            remaining_hole -= written;
+        }
+        kfree(zero_buf);
+    }
+    
     int r = ext4_fseek(file, offset, SEEK_SET);
     if (r != EOK) {
+        ext4_fseek(file, original_pos, SEEK_SET);
         return -1;
     }
     if (user_addr) {
@@ -252,11 +304,15 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
         }
         if (copyin(myproc()->pagetable, buf, addr, n) != 0) {
             kfree(buf);
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
         r = ext4_fwrite(file, buf, n, &bytewrite);
         if (r != EOK) {
             kfree(buf);
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
         kfree(buf);
@@ -264,10 +320,14 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
         char *kbuf = (char *) addr;
         r = ext4_fwrite(file, kbuf, n, &bytewrite);
         if (r != EOK) {
+            // Restore original position before returning
+            ext4_fseek(file, original_pos, SEEK_SET);
             return 0;
         }
     }
-    r = ext4_fseek(file, f->f_pos, SEEK_SET);
+    
+    // Restore original file position
+    r = ext4_fseek(file, original_pos, SEEK_SET);
     if (r != EOK) {
         return -1;
     }

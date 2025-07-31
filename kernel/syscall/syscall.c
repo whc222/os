@@ -72,6 +72,7 @@ extern uint64 sys_fork(void);
 extern uint64 sys_exit(void);
 extern uint64 sys_wait(void);
 extern uint64 sys_read(void);
+extern uint64 sys_pread64(void);
 extern uint64 sys_kill(void);
 extern uint64 sys_execve(void);
 extern uint64 sys_fstat(void);
@@ -161,6 +162,7 @@ static uint64 (*syscalls[])(void) = {
     [SYS_wait] sys_wait,           
     [SYS_pipe2] sys_pipe2,
     [SYS_read] sys_read,           
+    [SYS_pread64] sys_pread64,           
     [SYS_kill] sys_kill,
     [SYS_execve] sys_execve,       
     [SYS_fstat] sys_fstat,

@@ -389,7 +389,7 @@ uint64 sys_mmap(void) {
     if (sz == 0) {
         sz_zero = 1;
         // printf("mmap: sz is 0 and allocate 2 * PGSIZE\n");
-        sz = 2 * PGSIZE;
+        sz = 32 * PGSIZE;
     }
 
     // Only get file pointer if not anonymous mapping
@@ -1569,6 +1569,8 @@ uint64 sys_copy_file_range(void) {
     argaddr(4, &len);
     argint(5, &flags);
 
+    // printf("sys_copy_file_range: fd_in = %d, fd_out = %d, off_in = %ld, off_out = %ld, len = %ld, flags = %d\n", fd_in, fd_out, off_in, off_out, len, flags);
+
     if (len == 0) return 0;
     if (flags != 0) return -1; // flags always zero
 
@@ -1577,6 +1579,9 @@ uint64 sys_copy_file_range(void) {
 
     if (!get_fops()->readable(in_file)) return -1;
     if (!get_fops()->writable(out_file)) return -1;
+
+    // printf("sys_copy_file_range: in_file->f_pos = %ld\n", in_file->f_pos);
+    // printf("sys_copy_file_range: out_file->f_pos = %ld\n", out_file->f_pos);
 
     if (in_file->f_type != FD_REG || out_file->f_type != FD_REG) return -1;
     // file type always zero
@@ -1639,8 +1644,24 @@ uint64 sys_copy_file_range(void) {
     }
 
     kfree(buf);
-    if (update_in) in_file->f_pos = current_off_in;
-    if (update_out) out_file->f_pos = current_off_out;
+    if (update_in) {
+        in_file->f_pos = current_off_in;
+        // 同步更新底层 ext4_file 的位置
+        struct ext4_file *ext4_in = (struct ext4_file *)in_file->f_extfile;
+        if (ext4_in) {
+            ext4_fseek(ext4_in, current_off_in, SEEK_SET);
+        }
+        // printf("sys_copy_file_range: in_file->f_pos = %ld\n", in_file->f_pos);
+    }
+    if (update_out) {
+        out_file->f_pos = current_off_out;
+        // 同步更新底层 ext4_file 的位置
+        struct ext4_file *ext4_out = (struct ext4_file *)out_file->f_extfile;
+        if (ext4_out) {
+            ext4_fseek(ext4_out, current_off_out, SEEK_SET);
+        }
+        // printf("sys_copy_file_range: out_file->f_pos = %ld\n", out_file->f_pos);
+    }
 
     if (off_in != 0) {
         copyout(p->pagetable, off_in, (char *)&current_off_in, sizeof(uint64));

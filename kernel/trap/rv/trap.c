@@ -29,6 +29,9 @@ void trapinit(void) {
 struct vma *findvma(struct proc *p, uint64 va) {
     for (int i = 0; i < NVMA; i++) {
         struct vma *vv = &p->vmas[i];
+        // if (vv->valid == 1) {
+        //     printf("findvma: vma[%d] = %lx\n", i, vv->addr);
+        // }
         if (vv->valid == 1 && va >= vv->addr && va < vv->addr + vv->length) {
             //printf("findvma: vma[%d] = %lx\n", i, vv->addr);
             return vv;
@@ -42,7 +45,7 @@ int vmatrylazytouch(uint64 va) {
     struct vma *v = findvma(p, va);
     // printf("here1\n");
     if (v == 0) return 0;
-    //printf("here2\n");
+    // printf("here2\n");
 
     void *pa = kalloc();
     if (pa == NULL) panic("vmalazytouch : kalloc");

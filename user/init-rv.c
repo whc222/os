@@ -266,6 +266,19 @@ void test_final() {
     }
     wait(0);
 
+    chdir(bb_path_glibc);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", copy_file_range_testcode, NULL);
+        printf("init: exec copy_file_range_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
     return ;
 }
 

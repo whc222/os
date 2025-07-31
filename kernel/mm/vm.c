@@ -503,11 +503,25 @@ void uvmclear(pagetable_t pagetable, uint64 va) {
 // Return 0 on success, -1 on error.
 int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len) {
     uint64 n, va0, pa0;
+    uint64 original_len = len;
 
     while (len > 0) {
         va0 = PGROUNDDOWN(dstva);
         pa0 = walkaddr(pagetable, va0);
-        if (pa0 == 0) return -1;
+        if (pa0 == 0) {
+            // Try lazy allocation for user pages
+            if (!vmatrylazytouch(va0)) {
+                printf("copyout failed: va0 = %lx, dstva = %lx, remaining len = %ld, copied = %ld\n", 
+                       va0, dstva, len, original_len - len);
+                return -1;
+            }
+            // Retry after lazy allocation
+            pa0 = walkaddr(pagetable, va0);
+            if (pa0 == 0) {
+                printf("copyout failed after lazy touch: va0 = %lx\n", va0);
+                return -1;
+            }
+        }
         n = PGSIZE - (dstva - va0);
         if (n > len) n = len;
         memmove((void *)(pa0 + (dstva - va0)), src, n);

@@ -27,6 +27,7 @@
 #define SYS_read 63
 #define SYS_write 64
 #define SYS_readv 65
+#define SYS_pread64 67
 #define SYS_fstat 80
 #define SYS_utimensat 88
 #define SYS_shutdown 300
