@@ -8,6 +8,7 @@
 #include <lib/sbi.h>
 #include <mem.h>
 
+struct spinlock interrupt;
 struct spinlock tickslock;
 uint ticks;
 
@@ -20,6 +21,7 @@ extern int devintr();
 
 void trapinit(void) {
     initlock(&tickslock, "time");
+    initlock(&interrupt, "interrupt");
     // 设置初始的时钟中断
     SBI_SET_TIMER(r_time() + 1000000);
 }
@@ -28,6 +30,7 @@ struct vma *findvma(struct proc *p, uint64 va) {
     for (int i = 0; i < NVMA; i++) {
         struct vma *vv = &p->vmas[i];
         if (vv->valid == 1 && va >= vv->addr && va < vv->addr + vv->length) {
+            //printf("findvma: vma[%d] = %lx\n", i, vv->addr);
             return vv;
         }
     }
@@ -37,7 +40,9 @@ struct vma *findvma(struct proc *p, uint64 va) {
 int vmatrylazytouch(uint64 va) {
     struct proc *p = myproc();
     struct vma *v = findvma(p, va);
+    // printf("here1\n");
     if (v == 0) return 0;
+    //printf("here2\n");
 
     void *pa = kalloc();
     if (pa == NULL) panic("vmalazytouch : kalloc");
@@ -108,6 +113,7 @@ void usertrap(void) {
     } else if (r_scause() == 13 || r_scause() == 15) {
         // Page fault: Load page fault (13) or Store/AMO page fault (15)
         uint64 va = r_stval();
+        // printf("va = %lx\n", va);
         if (!vmatrylazytouch(va)) {
             printf("vma lazy touch failed\n");
             goto unexpected_scause;
@@ -203,6 +209,7 @@ void kerneltrap() {
 
 void clockintr() {
     acquire(&tickslock);
+    // printf("clockintr\n");
     ticks++;
     wakeup(&ticks);
     release(&tickslock);
@@ -217,6 +224,41 @@ void clockintr() {
 // returns 2 if timer interrupt,
 // 1 if other device,
 // 0 if not recognized.
+
+volatile uint64 clock_counter = 0;
+volatile uint64 virtio_counter = 0;
+volatile uint64 uart_counter = 0;
+
+inline uint64 get_clock() {
+    // printf("clock_counter = %lu\n", clock_counter);
+    return clock_counter;
+}
+
+inline uint64 get_virtio() {
+    return virtio_counter;
+}
+
+inline uint64 get_uart() {
+    return uart_counter;
+}
+
+void counter(int irq) {
+    acquire(&interrupt);
+    switch (irq) {
+        case CLOCK_IRQ: // 5
+            clock_counter++;
+            break;
+        case VIRTIO0_IRQ: // 1
+            virtio_counter++;
+            break;
+        case UART0_IRQ: // 10
+            uart_counter++;
+            break;
+    }
+    release(&interrupt);
+    return ;
+}
+
 int devintr() {
     uint64 scause = r_scause();
 
@@ -227,8 +269,10 @@ int devintr() {
         int irq = plic_claim();
 
         if (irq == UART0_IRQ) {
+            counter(irq);
             uartintr();
         } else if (irq == VIRTIO0_IRQ) {
+            counter(irq);
             virtio_disk_intr();
         } else if (irq) {
             printf("unexpected interrupt irq=%d\n", irq);
@@ -242,6 +286,7 @@ int devintr() {
         return 1;
     } else if (scause == 0x8000000000000005L) {
         // timer interrupt.
+        counter(CLOCK_IRQ);
         clockintr();
         return 2;
     } else {

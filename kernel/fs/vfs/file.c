@@ -6,11 +6,15 @@
 #include "fs/stat.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
-
+#include "memlayout.h"
 #include <fs/ext4/ext4_oflags.h>
 
 #include "proc/proc.h"
 #include "fs/vfs_ext4_ext.h"
+
+#ifdef LOONGARCH
+#include "dev/pci/pci.h"
+#endif
 
 struct devsw devsw[NDEV];
 struct {
@@ -164,6 +168,51 @@ int filestatx(struct file *f, uint64 addr) {
     return -1;
 }
 
+int read_interrupt(struct file *f, uint64 addr, int n) {
+    char buf[1024];
+    int len = 0;
+    acquire(&interrupt);
+    uint64 virtio_counter = get_virtio();
+    uint64 clock_counter = get_clock();
+    uint64 uart_counter = get_uart();
+    release(&interrupt);
+
+#ifdef RISCV
+    if (virtio_counter > 0) {
+        // printf("get_virtio() = %lu\n", get_virtio());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", VIRTIO0_IRQ, virtio_counter);
+    }
+    if (clock_counter > 0) {
+        // printf("get_clock() = %lu\n", get_clock());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", CLOCK_IRQ, clock_counter);
+    }
+    if (uart_counter > 0) {
+        // printf("get_uart() = %lu\n", get_uart());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", UART0_IRQ, uart_counter);
+    }
+#elif defined(LOONGARCH)
+    if (uart_counter > 0) {
+        // printf("get_uart() = %lu\n", get_uart());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", UART0_IRQ, uart_counter);
+    }
+    if (clock_counter > 0) {
+        // printf("get_clock() = %lu\n", get_clock());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", CLOCK_IRQ, clock_counter);
+    }
+    if (virtio_counter > 0) {
+        // printf("get_virtio() = %lu\n", get_virtio());
+        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", PCIE_IRQ, virtio_counter);
+    }
+#endif
+
+    if (f->f_pos >= len) return 0; // EOF
+    int remain = len - f->f_pos;
+    int tocopy = (remain < n) ? remain : n;
+    if (copyout(myproc()->pagetable, addr, buf + f->f_pos, tocopy) < 0) return -1;
+    f->f_pos += tocopy;
+    return tocopy;
+}
+
 /* Read from file f. */
 /* addr is a user virtual address. */
 int fileread(struct file *f, uint64 addr, int n)
@@ -172,6 +221,10 @@ int fileread(struct file *f, uint64 addr, int n)
 
     if(get_fops()->readable(f) == 0)
         return -1;
+
+    if (f->f_type == FD_INTERRUPT) {
+        return read_interrupt(f, addr, n);
+    }
 
     if(f->f_type == FD_PIPE){
         r = piperead(f->f_pipe, addr, n);
@@ -202,6 +255,8 @@ int filewrite(struct file *f, uint64 addr, int n)
 
     if(get_fops()->writable(f) == 0)
         return -1;
+
+    if (f->f_type == FD_INTERRUPT) return -1;
 
     if(f->f_type == FD_PIPE){
         ret = pipewrite(f->f_pipe, addr, n);

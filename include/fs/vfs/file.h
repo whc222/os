@@ -28,6 +28,8 @@ struct file_vnode {
     void *data;            /* file-specific data */
 };
 
+#define FD_INTERRUPT 18
+
 struct file {
     enum { FD_NONE, FD_PIPE, FD_REG, FD_DEVICE } f_type;
     uint8 f_mode;  /* 访问模式 */

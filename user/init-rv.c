@@ -227,9 +227,20 @@ void test_pre() {
 void test_final() {
 
     int pid;
-    printf("before chdir final\n");
     chdir(bb_path_musl);
-    printf("after chdir final\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", interrupts_testcode, NULL);
+        printf("init: exec interrupts_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    chdir(bb_path_glibc);
     pid = fork();
     if (pid < 0) {
       printf("init: fork failed\n");

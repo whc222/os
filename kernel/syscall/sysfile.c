@@ -267,6 +267,17 @@ uint64 sys_openat(void)
     return fd;
   }
 
+  if (!strcmp(path, "/proc/interrupts")) {
+    if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0) {
+        return -1;
+    }
+    f->f_type = FD_INTERRUPT;
+    f->f_pos = 0;
+    f->f_flags = flags;
+    strcpy(f->f_path, path);
+    return fd;
+  }   
+
   if(!strcmp(path, "/etc/localtime") || !strcmp(path, "/etc/adjtime") || !strcmp(path, "/proc/mounts") || !strcmp(path, "/proc/meminfo")
      || !strcmp(path, "/dev/rtc") || !strcmp(path, "/dev/rtc0") || !strcmp(path, "/dev/misc/rtc") || !strcmp(path, "/dev/null")) {
       // sdcard doesn't have these files, we have to create them, or return dummy files instead
@@ -772,6 +783,10 @@ uint64 sys_renameat2(void) {
     char newpath_abs[MAXPATH] = {0};
     get_absolute_path(oldpath, old_dirpath, oldpath_abs);
     get_absolute_path(newpath, new_dirpath, newpath_abs);
+
+    if (!strcmp(oldpath_abs, "/proc/interrupts")) {
+        return -1;
+    }
     
     struct filesystem *fs = get_fs_from_path(oldpath_abs);
     if (fs == NULL) return -1;

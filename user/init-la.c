@@ -26,7 +26,8 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
                       "sleep",        "times",  "umount", "uname",  "unlink",   "wait",   "waitpid",
                       "write",        "yield",  "mmap",   "munmap"};
 
-// char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
+
+char *interrupt_name[] = {"interrupts-test-1", "interrupts-test-2"};                    
 
 char *bb_cmds[][10] = {
     // {"echo", "#### independent command test", NULL},
@@ -297,22 +298,38 @@ void test_pre() {
 }
 
 void test_final() {
-
     int pid;
-    printf("before chdir final\n");
-    chdir(bb_path_musl);  // 切换到glibc测试
-    printf("after chdir final\n");
-    pid = fork();
-    if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
+    chdir(bb_path_musl);
+    printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
+    for (int i = 0; i < 2; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(interrupt_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
     }
-    if(pid == 0) {
-        exec("interrupts-test-2", argv2);
-        printf("init: exec busybox_testcode failed\n");
-        exit(1);
+    printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
+
+    chdir(bb_path_glibc);
+    printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
+    for (int i = 0; i < 2; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(interrupt_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
     }
-    wait(0);
+    printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
 
     return ;
 }

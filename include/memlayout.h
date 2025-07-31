@@ -29,6 +29,8 @@
 #define VIRTIO0 0x10001000
 #define VIRTIO0_IRQ 1
 
+#define CLOCK_IRQ 5
+
 // core local interruptor (CLINT), which contains the timer.
 #define CLINT 0x2000000L
 #define CLINT_MTIMECMP(hartid) (CLINT + 0x4000 + 8 * (hartid))
@@ -97,6 +99,8 @@
 // qemu puts UART registers here in virtual memory.
 #define UART0 (0x1fe001e0UL | DMWIN_MASK)
 #define UART0_IRQ 2
+
+#define CLOCK_IRQ 5
 
 /* ============== LS7A registers =============== */
 #define LS7A_PCH_REG_BASE (0x10000000UL | DMWIN_MASK)

@@ -12,6 +12,7 @@
 #include "dev/virtio.h"
 #include "mem.h"
 
+struct spinlock interrupt;
 struct spinlock tickslock;
 uint ticks;
 
@@ -214,6 +215,40 @@ void clockintr() {
     release(&tickslock);
 }
 
+volatile uint64 clock_counter = 0;
+volatile uint64 virtio_counter = 0;
+volatile uint64 uart_counter = 0;
+
+inline uint64 get_clock() {
+    // printf("clock_counter = %lu\n", clock_counter);
+    return clock_counter;
+}
+
+inline uint64 get_virtio() {
+    return virtio_counter;
+}
+
+inline uint64 get_uart() {
+    return uart_counter;
+}
+
+void counter(int irq) {
+    acquire(&interrupt);
+    switch (irq) {
+        case CLOCK_IRQ: // 5
+            clock_counter++;
+            break;
+        case PCIE_IRQ: // 32
+            virtio_counter++;
+            break;
+        case UART0_IRQ: // 2
+            uart_counter++;
+            break;
+    }
+    release(&interrupt);
+    return ;
+}
+
 // check if it's an external interrupt or software interrupt,
 // and handle it.
 // returns 2 if timer interrupt,
@@ -229,6 +264,7 @@ int devintr() {
         // irq indicates which device interrupted.
         uint64 irq = extioi_claim();
         if (irq & (1UL << UART0_IRQ)) {
+            counter(UART0_IRQ);
             uartintr();
 
             // tell the apic the device is
@@ -236,6 +272,7 @@ int devintr() {
 
             extioi_complete(1UL << UART0_IRQ);
         } else if (irq & (1UL << PCIE_IRQ)) {
+            counter(PCIE_IRQ);
             virtio_disk_intr();
         } else if (irq) {
             printf("unexpected interrupt irq=%ld\n", irq);
@@ -249,6 +286,7 @@ int devintr() {
         // timer interrupt,
 
         if (cpuid() == 0) {
+            counter(CLOCK_IRQ);
             clockintr();
         }
 

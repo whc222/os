@@ -252,10 +252,19 @@ uint64 sys_nanosleep(void) {
     if (copyin(myproc()->pagetable, (char*)(&req), req_addr, sizeof(req)) < 0) {
         return -1;
     }
-    if (copyin(myproc()->pagetable, (char*)(&rem), rem_addr, sizeof(rem)) < 0) {
-        return -1;
+    if (rem_addr != 0 && copyin(myproc()->pagetable, (char*)(&rem), rem_addr, sizeof(rem)) < 0) {
+        // do nothing, as we don't write back to 'rem'
     }
-    uint64 n = req.tv_sec;
+    uint64 n = req.tv_sec * 10 + req.tv_nsec / 100000000;
+    if (n == 0 && (req.tv_sec > 0 || req.tv_nsec > 0)) {
+        n = 1;
+    }
+    if (n == 0) {
+        return 0;
+    }
+
+    uint64 ticks0;
+
     acquire(&tickslock);
     ticks0 = ticks;
     while(ticks - ticks0 < n){
@@ -266,6 +275,9 @@ uint64 sys_nanosleep(void) {
         sleep(&ticks, &tickslock);
     }
     release(&tickslock);
+
+    // TODO: calculate remaining time and write back to rem_addr
+    
     return 0;
 }
 
@@ -362,6 +374,7 @@ uint64 sys_mmap(void) {
     uint64 addr, sz, offset;
     int prot, flags, fd; 
     struct file *f = NULL;
+    int sz_zero = 0;
     
     argaddr(0, &addr);
     argaddr(1, &sz);
@@ -370,6 +383,14 @@ uint64 sys_mmap(void) {
     argint(4, &fd);
     argaddr(5, &offset);
     
+    // printf("mmap: addr = %lx, sz = %lx, prot = %d, flags = %d, fd = %d, offset = %lx\n", addr, sz, prot, flags, fd, offset);
+
+    if (sz == 0) {
+        sz_zero = 1;
+        // printf("mmap: sz is 0 and allocate 2 * PGSIZE\n");
+        sz = 2 * PGSIZE;
+    }
+
     // Only get file pointer if not anonymous mapping
     if (fd != -1) {
         if (argfd(4, &fd, &f) < 0) {
@@ -413,7 +434,13 @@ uint64 sys_mmap(void) {
         get_fops()->dup(v->f);
     }
 
-    return v->addr;
+    // printf("mmap: v->addr + PGSIZE = %lx\n", v->addr + PGSIZE);
+
+    if (sz_zero) {
+        return v->addr + PGSIZE;
+    } else {
+        return v->addr;
+    }
 }
 
 
@@ -1438,18 +1465,47 @@ uint64 sys_mprotect(void) {
     
     struct proc *p = myproc();
     
-    // Round to page boundaries
-    addr = PGROUNDDOWN(addr);
+    if (len == 0) return 0;
+    if (prot & ~(PROT_READ | PROT_WRITE | PROT_EXEC)) return -1;
+    if (addr & (PGSIZE - 1)) return -1;
     len = PGROUNDUP(len);
+
+    if (addr + len < addr) return -1;
     
-    // Check if the address range is valid
-    int vma_idx = find_vma_by_addr(p, addr);
-    if (vma_idx < 0) {
-        return -1;
+    for (uint64 va = addr; va < addr + len; va += PGSIZE) {
+        pte_t *pte = walk(p->pagetable, va, 0);
+        if (pte == 0 || (*pte & PTE_V) == 0) return -1;
     }
     
-    // For busybox compatibility, we'll return success
-    // In a full implementation, this would change memory protection
+    for (uint64 va = addr; va < addr + len; va += PGSIZE) {
+        pte_t *pte = walk(p->pagetable, va, 0);
+        if (pte == 0) continue;
+        
+        *pte &= ~(PTE_R | PTE_W | PTE_X);
+        
+        if (prot & PROT_READ) *pte |= PTE_R;
+        if (prot & PROT_WRITE) *pte |= PTE_W;
+        if (prot & PROT_EXEC) *pte |= PTE_X;
+        
+        *pte |= PTE_U;
+    }
+    
+    int vma_idx = find_vma_by_addr(p, addr);
+    if (vma_idx >= 0) {
+        struct vma *v = &p->vmas[vma_idx];
+        if (v->addr == addr && v->length == len) {
+            v->prot = prot;
+        }
+    }
+    
+    // Flush TLB to ensure changes take effect
+#ifdef RISCV
+    sfence_vma();
+#endif
+#ifdef LOONGARCH
+    asm volatile("invtlb 0x0,$zero,$zero");
+#endif
+    
     return 0;
 }
 

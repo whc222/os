@@ -139,6 +139,7 @@ char *strchr(const char *, int);
 int str_split(const char *, char, char *, char *);
 char *strcat(char *dest, const char *src);
 char *safestrcpy(char *dest, const char *src, int n);
+int snprintf(char *str, size_t size, const char *fmt, ...);
 
 // syscall.c
 void argint(int, int *);
@@ -159,7 +160,11 @@ extern uint ticks;
 void trapinit(void);
 void trapinithart(void);
 extern struct spinlock tickslock;
+extern struct spinlock interrupt;
 void usertrapret(void);
+uint64 get_clock(void);
+uint64 get_virtio(void);
+uint64 get_uart(void);
 
 // uart.c
 void uartinit(void);
