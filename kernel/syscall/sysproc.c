@@ -489,14 +489,23 @@ uint64 sys_munmap(void) {
 uint64
 sys_set_tid_address(void)
 {
-  struct proc *p = myproc();
-  uint64 tidptr;
+    struct proc *p = myproc();
+    uint64 tidptr;
 
-  argaddr(0, &tidptr);
+    argaddr(0, &tidptr);
 
-  p->clear_child_tid = tidptr;
+    // Store the clear_child_tid pointer
+    p->clear_child_tid = tidptr;
+    
+    // For glibc compatibility, write TID to user space if requested
+    if (tidptr != 0) {
+        int tid = p->pid;
+        if (copyout(p->pagetable, tidptr, (char*)&tid, sizeof(tid)) < 0) {
+            return -1;  // EFAULT
+        }
+    }
 
-  return p->pid;
+    return p->pid;
 }
 
 // getuid - 返回real user ID
@@ -1012,13 +1021,14 @@ uint64 sys_writev(void) {
 uint64 sys_set_robust_list(void) {
     uint64 head;
     size_t len;
+    struct proc *p = myproc();
 
     argaddr(0, &head);
     argaddr(1, (uint64*)&len);
     
-    if (len != sizeof(void*)) {
-        return -1;  // EINVAL
-    }
+    // Store the robust list head pointer
+    p->robust_list_head = head;
+    
     return 0;
 }
 

@@ -127,6 +127,7 @@ found:
     p->pid = allocpid();
     p->state = USED;
     p->clear_child_tid = 0;
+    p->robust_list_head = 0;
     p->uid = 0;
     p->euid = 0;
     p->suid = 0;
@@ -389,6 +390,7 @@ int fork(void) {
     np->trapframe->a0 = 0;
     
     np->clear_child_tid = 0;
+    np->robust_list_head = 0;
     np->uid = p->uid;
     np->euid = p->euid;
     np->suid = p->suid;

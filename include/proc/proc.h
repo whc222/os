@@ -193,6 +193,7 @@ struct proc {
     char name[16];                // Process name (debugging)
     struct vma vmas[NVMA];        // Virtual Memory Areas for mmap
     uint64 clear_child_tid;         // Clear child tid
+    uint64 robust_list_head;        // Robust futex list head
     int uid;                 // Real user ID
     int euid;                // Effective user ID
     int suid;                // Saved set-user-ID
