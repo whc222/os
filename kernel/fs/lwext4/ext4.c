@@ -1896,7 +1896,7 @@ Finish:
 int ext4_fseek(ext4_file *file, int64_t offset, uint32_t origin) {
     switch (origin) {
         case SEEK_SET:
-            if (offset < 0 || (uint64_t) offset > file->fsize)
+            if (offset < 0)
                 return EINVAL;
 
             file->fpos = offset;
@@ -1909,10 +1909,10 @@ int ext4_fseek(ext4_file *file, int64_t offset, uint32_t origin) {
             file->fpos += offset;
             return EOK;
         case SEEK_END:
-            if (offset < 0 || (uint64_t) offset > file->fsize)
+            if ((int64_t)file->fsize + offset < 0)
                 return EINVAL;
 
-            file->fpos = file->fsize - offset;
+            file->fpos = file->fsize + offset;
             return EOK;
     }
     return EINVAL;
