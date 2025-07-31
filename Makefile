@@ -466,13 +466,13 @@ endif
 
 # RISC-V QEMU options
 QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
-QEMUOPTS_RV += -drive file=sdcard-rv-final.img,if=none,format=raw,id=x0
+QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 
 # LoongArch QEMU options
 QEMUOPTS_LA = -kernel kernel-la -m 1G -nographic -smp 1
-QEMUOPTS_LA += -drive file=sdcard-la-final.img,if=none,format=raw,id=x0
+QEMUOPTS_LA += -drive file=sdcard-la.img,if=none,format=raw,id=x0
 QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
@@ -490,10 +490,10 @@ QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_SH_LA += -rtc base=utc
 
-qemu: kernel-rv sdcard-rv-final.img
+qemu: kernel-rv sdcard-rv.img
 	$(QEMU_RV) $(QEMUOPTS_RV)
 
-qemu-la: kernel-la sdcard-la-final.img
+qemu-la: kernel-la sdcard-la.img
 	$(QEMU_LA) $(QEMUOPTS_LA)
 
 # New qemu targets for sh variant
