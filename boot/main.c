@@ -99,6 +99,7 @@ void main() {
         kvminit();      // create kernel page table
         kvminithart();  // turn on paging
         procinit();     // process table
+        futex_init();   // futex synchronization
 
         init_fs_table();  // fs_table init
         binit();          // buffer cache

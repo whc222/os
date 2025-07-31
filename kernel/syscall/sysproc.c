@@ -14,6 +14,7 @@
 #include "pipe.h"
 #include "poll.h"
 #include "fs/vfs/ops.h"
+#include "futex.h"
 
 uint ticks0;
 
@@ -877,10 +878,10 @@ static inline uint64 ppoll_calc(struct proc *p, uint64 timeout_addr) {
 
 uint64 sys_ppoll(void) {
     uint64 fds_addr, timeout_addr, sigmask_addr;
-    nfds_t nfds;
+    uint64 nfds;  // 修复：使用uint64而不是nfds_t
     
     argaddr(0, &fds_addr);
-    argaddr(1, (uint64*)&nfds);
+    argaddr(1, &nfds);  // 修复：直接传递uint64指针
     argaddr(2, &timeout_addr);
     argaddr(3, &sigmask_addr);
     
@@ -1020,11 +1021,16 @@ uint64 sys_writev(void) {
 
 uint64 sys_set_robust_list(void) {
     uint64 head;
-    size_t len;
+    uint64 len;
     struct proc *p = myproc();
-
+    
+    // 简单的检查：如果能执行到这里就说明函数被调用了
+    if (!p) {
+        return -1;  // 如果进程指针无效就返回错误
+    }
+    
     argaddr(0, &head);
-    argaddr(1, (uint64*)&len);
+    argaddr(1, &len);
     
     // Store the robust list head pointer
     p->robust_list_head = head;
@@ -1423,11 +1429,11 @@ sys_clock_nanosleep(void)
 
 uint64 sys_madvise(void) {
     uint64 addr;
-    size_t length;
+    uint64 length;  // 修复：使用uint64而不是size_t
     int advice;
     
     argaddr(0, &addr);
-    argaddr(1, (uint64*)&length);
+    argaddr(1, &length);  // 修复：直接传递uint64指针
     argint(2, &advice);
     
     // For busybox compatibility, we'll always return success
@@ -1437,13 +1443,13 @@ uint64 sys_madvise(void) {
 
 uint64 sys_mremap(void) {
     uint64 old_addr;
-    size_t old_size;
-    size_t new_size;
+    uint64 old_size;  // 修复：使用uint64而不是size_t
+    uint64 new_size;  // 修复：使用uint64而不是size_t
     int flags;
     
     argaddr(0, &old_addr);
-    argaddr(1, (uint64*)&old_size);
-    argaddr(2, (uint64*)&new_size);
+    argaddr(1, &old_size);  // 修复：直接传递uint64指针
+    argaddr(2, &new_size);  // 修复：直接传递uint64指针
     argint(3, &flags);
     
     struct proc *p = myproc();
@@ -1466,11 +1472,11 @@ uint64 sys_mremap(void) {
 
 uint64 sys_mprotect(void) {
     uint64 addr;
-    size_t len;
+    uint64 len;  // 修复：使用uint64而不是size_t
     int prot;
     
     argaddr(0, &addr);
-    argaddr(1, (uint64*)&len);
+    argaddr(1, &len);  // 修复：直接传递uint64指针
     argint(2, &prot);
     
     struct proc *p = myproc();
@@ -1519,147 +1525,25 @@ uint64 sys_mprotect(void) {
     return 0;
 }
 
-// Futex constants (from Linux uapi/linux/futex.h)
-#define FUTEX_WAIT      0
-#define FUTEX_WAKE      1
-#define FUTEX_FD        2
-#define FUTEX_REQUEUE   3
-#define FUTEX_CMP_REQUEUE 4
-#define FUTEX_WAKE_OP   5
-#define FUTEX_LOCK_PI   6
-#define FUTEX_UNLOCK_PI 7
-#define FUTEX_TRYLOCK_PI 8
-#define FUTEX_WAIT_BITSET 9
-#define FUTEX_WAKE_BITSET 10
-#define FUTEX_WAIT_REQUEUE_PI 11
-#define FUTEX_CMP_REQUEUE_PI 12
-
-// Futex private flag
-#define FUTEX_PRIVATE_FLAG 128
-
-// Maximum number of futex wait channels
-#define MAX_FUTEX_WAITERS 64
-
-// Global futex wait table
-struct futex_waiter {
-    uint64 uaddr;        // User space address
-    int pid;             // Process ID waiting
-    uint32 expected_val; // Expected value at address
-    int in_use;          // Whether this slot is in use
-};
-
-static struct futex_waiter futex_waiters[MAX_FUTEX_WAITERS];
-static struct spinlock futex_lock;
-
-// Initialize futex subsystem (call this during kernel boot)
-void futex_init(void) {
-    initlock(&futex_lock, "futex");
-    for (int i = 0; i < MAX_FUTEX_WAITERS; i++) {
-        futex_waiters[i].in_use = 0;
-    }
-}
-
 uint64 sys_futex(void) {
-    return 0;
-    // uint64 uaddr;
-    // int op, val, timeout;
-    // uint64 uaddr2;
-    // int val3;
+    uint64 uaddr;
+    int op, val;
     
-    // // Get arguments: futex(uaddr, op, val, timeout, uaddr2, val3)
-    // argaddr(0, &uaddr);
-    // argint(1, &op);
-    // argint(2, &val);
-    // argint(3, &timeout);  // For simplicity, we ignore timeout for now
-    // argaddr(4, &uaddr2);
-    // argint(5, &val3);
+    // Get arguments: futex(uaddr, op, val, timeout, uaddr2, val3)
+    argaddr(0, &uaddr);
+    argint(1, &op);
+    argint(2, &val);
+    // We ignore timeout, uaddr2, val3 for basic implementation
     
-    // // Extract actual operation (remove private flag)
-    // int cmd = op & 127;  // Remove FUTEX_PRIVATE_FLAG
+    // Extract actual operation (remove private flag)
+    op = op & 0xF;
     
-    // printf("[futex] PID=%d: uaddr=0x%lx, op=%d (cmd=%d), val=%d\n", 
-    //        myproc()->pid, uaddr, op, cmd, val);
-    
-    // switch (cmd) {
-    //     case FUTEX_WAIT: {
-    //         // Read current value at user address
-    //         uint32 current_val;
-    //         if (copyin(myproc()->pagetable, (char*)&current_val, uaddr, sizeof(current_val)) < 0) {
-    //             printf("[futex] FUTEX_WAIT: failed to read from user address 0x%lx\n", uaddr);
-    //             return -1;  // EFAULT
-    //         }
-            
-    //         printf("[futex] FUTEX_WAIT: current_val=%u, expected_val=%d\n", current_val, val);
-            
-    //         // If value doesn't match, return immediately
-    //         if (current_val != (uint32)val) {
-    //             printf("[futex] FUTEX_WAIT: value mismatch, returning EAGAIN\n");
-    //             return -1;  // EAGAIN
-    //         }
-            
-    //         // Find free waiter slot
-    //         acquire(&futex_lock);
-    //         int slot = -1;
-    //         for (int i = 0; i < MAX_FUTEX_WAITERS; i++) {
-    //             if (!futex_waiters[i].in_use) {
-    //                 slot = i;
-    //                 break;
-    //             }
-    //         }
-            
-    //         if (slot == -1) {
-    //             release(&futex_lock);
-    //             printf("[futex] FUTEX_WAIT: no free waiter slots\n");
-    //             return -1;  // ENOMEM
-    //         }
-            
-    //         // Register this process as waiting
-    //         futex_waiters[slot].uaddr = uaddr;
-    //         futex_waiters[slot].pid = myproc()->pid;
-    //         futex_waiters[slot].expected_val = val;
-    //         futex_waiters[slot].in_use = 1;
-            
-    //         printf("[futex] FUTEX_WAIT: registered waiter in slot %d, going to sleep on address 0x%lx\n", 
-    //                slot, uaddr);
-            
-    //         // Sleep on the futex address
-    //         sleep((void*)uaddr, &futex_lock);
-            
-    //         // When we wake up, clear our slot
-    //         futex_waiters[slot].in_use = 0;
-    //         release(&futex_lock);
-            
-    //         printf("[futex] FUTEX_WAIT: woke up from sleep on address 0x%lx\n", uaddr);
-    //         return 0;
-    //     }
-        
-    //     case FUTEX_WAKE: {
-    //         acquire(&futex_lock);
-            
-    //         int woken = 0;
-    //         int max_wake = val;  // Maximum number of processes to wake
-            
-    //         printf("[futex] FUTEX_WAKE: attempting to wake up to %d waiters on address 0x%lx\n", 
-    //                max_wake, uaddr);
-            
-    //         // Wake up waiters on this address
-    //         for (int i = 0; i < MAX_FUTEX_WAITERS && woken < max_wake; i++) {
-    //             if (futex_waiters[i].in_use && futex_waiters[i].uaddr == uaddr) {
-    //                 printf("[futex] FUTEX_WAKE: waking up waiter in slot %d (PID=%d)\n", 
-    //                        i, futex_waiters[i].pid);
-    //                 wakeup((void*)uaddr);
-    //                 woken++;
-    //             }
-    //         }
-            
-    //         release(&futex_lock);
-            
-    //         printf("[futex] FUTEX_WAKE: woke up %d waiters\n", woken);
-    //         return woken;  // Return number of processes woken
-    //     }
-        
-    //     default:
-    //         printf("[futex] unsupported futex operation: %d\n", cmd);
-    //         return -1;  // ENOSYS
-    // }
+    switch (op) {
+        case FUTEX_WAIT:
+            return futex_wait(uaddr, (uint32)val);
+        case FUTEX_WAKE:
+            return futex_wake(uaddr, val);
+        default:
+            return -1; // ENOSYS equivalent
+    }
 }

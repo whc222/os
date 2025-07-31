@@ -109,6 +109,7 @@ int setreuid(int ruid, int euid);
 int setregid(int rgid, int egid);
 int fcntl(int fd, int cmd, int arg);
 int exit_group(int status);
+int futex(uint64 uaddr, int op, uint32 val, void *timeout, uint64 uaddr2, uint32 val3);
 
 
 #define SIGHUP      1

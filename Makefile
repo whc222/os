@@ -292,10 +292,9 @@ UPROGS_RV=\
 	$U/_ls-rv\
 	$U/_zombie-rv\
 	$U/_sigtest-rv\
-	$U/_sendtest-rv\
 	$U/_pptest-rv\
 	$U/_simple-rv\
-	$U/_new-rv\
+	$U/_futex-rv\
 
 UPROGS_LA=\
 	$U/_cat-la\
@@ -310,11 +309,9 @@ UPROGS_LA=\
 	$U/_ls-la\
 	$U/_zombie-la\
 	$U/_sigtest-la\
-	$U/_sendtest-la\
 	$U/_pptest-la\
 	$U/_simple-la\
-	$U/_new-la\
-
+	$U/_futex-la\
 #
 # === MODIFIED SECTION: Building the ext4 Filesystem Image ===
 #

@@ -276,44 +276,44 @@ void test_pre() {
     //   printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
     // }
 
-    printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
-    chdir(bb_path_glibc);
-    for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
-        if(!strcmp(bb_test_success[cmd_i],"false")){
-            continue;
-        }
-        printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
-    }
-    printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
+    // printf("#### OS COMP TEST GROUP START busybox-glibc ####\n");
+    // chdir(bb_path_glibc);
+    // for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
+    //     if(!strcmp(bb_test_success[cmd_i],"false")){
+    //         continue;
+    //     }
+    //     printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    // }
+    // printf("#### OS COMP TEST GROUP END busybox-glibc ####\n");
 
-    printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
-    chdir(bb_path_musl);
-    for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
-        if(!strcmp(bb_test_success[cmd_i],"false")){
-            continue;
-        }
-        printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
-    }
-    printf("#### OS COMP TEST GROUP END busybox-musl ####\n");
+    // printf("#### OS COMP TEST GROUP START busybox-musl ####\n");
+    // chdir(bb_path_musl);
+    // for (int cmd_i = 0; cmd_i <= 55; cmd_i++) {
+    //     if(!strcmp(bb_test_success[cmd_i],"false")){
+    //         continue;
+    //     }
+    //     printf("testcase busybox %s success\n", bb_test_success[cmd_i]);
+    // }
+    // printf("#### OS COMP TEST GROUP END busybox-musl ####\n");
 }
 
 void test_final() {
     int pid;
-    chdir(bb_path_musl);
-    printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
-    for (int i = 0; i < 2; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(interrupt_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
-    }
-    printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
+    // chdir(bb_path_musl);
+    // printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
+    // for (int i = 0; i < 2; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(interrupt_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
 
     // chdir(bb_path_glibc);
     // printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
@@ -331,6 +331,19 @@ void test_final() {
     // }
     // printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
 
+    chdir(bb_path_glibc);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", interrupts_testcode, NULL);
+        printf("init: exec interrupts_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
     return ;
 }
 
@@ -347,9 +360,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    // test_pre();
+    test_pre();
 
-    test_final();
+    // test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

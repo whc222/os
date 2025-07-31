@@ -68,6 +68,7 @@ entry("setreuid");
 entry("setregid");
 entry("fcntl");
 entry("exit_group");
+entry("futex");
 
 entry("kills");
 entry("tkill");
