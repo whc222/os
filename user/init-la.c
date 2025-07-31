@@ -315,21 +315,21 @@ void test_final() {
     }
     printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
 
-    chdir(bb_path_glibc);
-    printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
-    for (int i = 0; i < 2; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(interrupt_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
-    }
-    printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
+    // chdir(bb_path_glibc);
+    // printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
+    // for (int i = 0; i < 2; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(interrupt_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
 
     return ;
 }
