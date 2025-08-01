@@ -29,6 +29,7 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
 char *interrupt_name[] = {"interrupts-test-1", "interrupts-test-2"};
+char *copy_file_range_name[] = {"copy-file-range-test-1", "copy-file-range-test-2", "copy-file-range-test-3", "copy-file-range-test-4"};
 
 char *bb_cmds[][10] = {
     // {"echo", "#### independent command test", NULL},
@@ -228,88 +229,58 @@ void test_pre() {
 void test_final() {
 
     int pid;
+
     chdir(bb_path_musl);
-    printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
-    for (int i = 0; i < 2; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(interrupt_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
     }
-    printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
+    if(pid == 0) {
+        execve("busybox", interrupts_testcode, NULL);
+        printf("init: exec interrupts_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
 
     chdir(bb_path_glibc);
-    printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
-    for (int i = 0; i < 2; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(interrupt_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
     }
-    printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
-    // chdir(bb_path_musl);
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", interrupts_testcode, NULL);
-    //     printf("init: exec interrupts_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
+    if(pid == 0) {
+        execve("busybox", interrupts_testcode, NULL);
+        printf("init: exec interrupts_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
 
-    // chdir(bb_path_glibc);
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", interrupts_testcode, NULL);
-    //     printf("init: exec interrupts_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
+    chdir(bb_path_musl);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", copy_file_range_testcode, NULL);
+        printf("init: exec copy_file_range_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
 
-    // chdir(bb_path_musl);
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", copy_file_range_testcode, NULL);
-    //     printf("init: exec copy_file_range_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
-
-    // chdir(bb_path_glibc);
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", copy_file_range_testcode, NULL);
-    //     printf("init: exec copy_file_range_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
+    chdir(bb_path_glibc);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", copy_file_range_testcode, NULL);
+        printf("init: exec copy_file_range_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
 
     return ;
 }

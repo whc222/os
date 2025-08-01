@@ -50,7 +50,9 @@ struct vma *findvma(struct proc *p, uint64 va) {
 int vmatrylazytouch(uint64 va) {
     struct proc *p = myproc();
     struct vma *v = findvma(p, va);
+    // printf("before judge vma\n");
     if (v == 0) return 0;
+    // printf("after judge vma\n");
 
     void *pa = kalloc();
     if (pa == NULL) panic("vmalazytouch : kalloc");
@@ -175,11 +177,6 @@ void usertrapret(void) {
 
     // tell uservec.S the user page table to switch to.
     volatile uint64 pgdl = (uint64)(p->pagetable);
-
-    // LoongArch specific: ensure all previous operations complete
-    // before returning to user space
-    asm volatile("dbar 0" ::: "memory");  // Data barrier
-    asm volatile("ibar 0" ::: "memory");  // Instruction barrier
 
     // jump to uservec.S at the top of memory, which
     // switches to the user page table, restores user registers,

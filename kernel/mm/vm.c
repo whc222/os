@@ -606,6 +606,42 @@ uint64 kwalkaddr(uint64 va) {
     return pa + off;
 }
 
+// void
+// vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
+// {
+//   uint64 a;
+//   pte_t *pte;
+//   struct ext4_file *file = (struct ext4_file *)v->f->f_extfile;
+//   printf("file->fsize = %ld\n", file->fsize);
+//   for(a = va; a < va + nbytes; a += PGSIZE){
+//     if((pte = walk(pagetable, a, 0)) == 0) continue;
+//     if(PTE_FLAGS(*pte) == PTE_V) panic("sys_munmap: not a leaf");
+//     if(*pte & PTE_V){
+// #ifdef RISCV
+//         uint64 pa = PTE2PA(*pte);
+// #elif defined(LOONGARCH)
+//         uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
+// #endif
+//       if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write back to disk
+//         uint64 aoff = a - v->addr; // offset relative to the start of memory range
+//         if(aoff < 0) { // if the first page is not a full 4k page
+//           printf("here1\n");
+//           get_fops()->writeat(v->f, pa + (-aoff), PGSIZE + aoff, v->offset);
+//         } else if(aoff + PGSIZE > file->fsize){  // if the last page is not a full 4k page
+//           printf("here2\n");
+//           get_fops()->writeat(v->f, pa, file->fsize - aoff, v->offset + aoff);
+//         } else { // full 4k pages
+//           printf("here3\n");
+//           get_fops()->writeat(v->f, pa, PGSIZE, v->offset + aoff);
+//         }
+//       }
+//       kfree((void*)pa);
+//       *pte = 0;
+//     }
+//   }
+// }
+
+
 void
 vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
 {
