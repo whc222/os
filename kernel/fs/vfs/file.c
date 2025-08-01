@@ -134,6 +134,7 @@ int filestatx(struct file *f, uint64 addr) {
     if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
         // Check if this is a special system file without ext4 backing
         if (f->f_extfile == NULL) {
+            printf("here1\n");
             // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
             memset(&st, 0, sizeof(st));
             st.stx_mask = 0;
@@ -160,6 +161,7 @@ int filestatx(struct file *f, uint64 addr) {
             st.stx_dev_major = 0;
             st.stx_dev_minor = 0;
         } else {
+            printf("here2\n");
             vfs_ext_statx(f, &st);
         }
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;

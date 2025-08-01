@@ -544,6 +544,10 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     st->st_atime_sec = ext4_inode_get_access_time(ref.inode);
     st->st_ctime_sec = ext4_inode_get_change_inode_time(ref.inode);
     st->st_mtime_sec = ext4_inode_get_modif_time(ref.inode);
+    
+    printf("DEBUG vfs_ext_fstat: path=%s, size_lo=%u, blocks=%u, blksize=%u, st_size=%lu, st_blocks=%lu\n", 
+           f->f_path, ref.inode->size_lo, ref.inode->blocks_count_lo, st->st_blksize, st->st_size, st->st_blocks);
+    
     return EOK;
 }
 
@@ -572,6 +576,10 @@ int vfs_ext_statx(struct file *f, struct statx *st) {
     st->stx_atime.tv_sec = ext4_inode_get_access_time(ref.inode);
     st->stx_ctime.tv_sec = ext4_inode_get_change_inode_time(ref.inode);
     st->stx_mtime.tv_sec = ext4_inode_get_modif_time(ref.inode);
+    
+    printf("DEBUG vfs_ext_statx: path=%s, size_lo=%u, blocks=%u, blksize=%u, stx_size=%lu, stx_blocks=%lu\n", 
+           f->f_path, ref.inode->size_lo, ref.inode->blocks_count_lo, st->stx_blksize, st->stx_size, st->stx_blocks);
+    
     return EOK;
 }
 
