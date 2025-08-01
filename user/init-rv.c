@@ -28,6 +28,7 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
                       "write",        "yield",  "mmap",   "munmap"};
 
 // char *basic_name[] = {"fork", "pipe", "wait", "waitpid", "yield"};
+char *interrupt_name[] = {"interrupts-test-1", "interrupts-test-2"};
 
 char *bb_cmds[][10] = {
     // {"echo", "#### independent command test", NULL},
@@ -227,6 +228,37 @@ void test_pre() {
 void test_final() {
 
     int pid;
+    chdir(bb_path_musl);
+    printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
+    for (int i = 0; i < 2; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(interrupt_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
+
+    chdir(bb_path_glibc);
+    printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
+    for (int i = 0; i < 2; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            exec(interrupt_name[i], argv2);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
     // chdir(bb_path_musl);
     // pid = fork();
     // if (pid < 0) {
@@ -253,31 +285,31 @@ void test_final() {
     // }
     // wait(0);
 
-    chdir(bb_path_musl);
-    pid = fork();
-    if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
-    }
-    if(pid == 0) {
-        execve("busybox", copy_file_range_testcode, NULL);
-        printf("init: exec copy_file_range_testcode failed\n");
-        exit(1);
-    }
-    wait(0);
+    // chdir(bb_path_musl);
+    // pid = fork();
+    // if (pid < 0) {
+    //   printf("init: fork failed\n");
+    //   exit(1);
+    // }
+    // if(pid == 0) {
+    //     execve("busybox", copy_file_range_testcode, NULL);
+    //     printf("init: exec copy_file_range_testcode failed\n");
+    //     exit(1);
+    // }
+    // wait(0);
 
-    chdir(bb_path_glibc);
-    pid = fork();
-    if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
-    }
-    if(pid == 0) {
-        execve("busybox", copy_file_range_testcode, NULL);
-        printf("init: exec copy_file_range_testcode failed\n");
-        exit(1);
-    }
-    wait(0);
+    // chdir(bb_path_glibc);
+    // pid = fork();
+    // if (pid < 0) {
+    //   printf("init: fork failed\n");
+    //   exit(1);
+    // }
+    // if(pid == 0) {
+    //     execve("busybox", copy_file_range_testcode, NULL);
+    //     printf("init: exec copy_file_range_testcode failed\n");
+    //     exit(1);
+    // }
+    // wait(0);
 
     return ;
 }
@@ -295,9 +327,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    test_pre();
+    // test_pre();
 
-    // test_final();
+    test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

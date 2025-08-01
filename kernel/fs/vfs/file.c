@@ -161,7 +161,7 @@ int filestatx(struct file *f, uint64 addr) {
             st.stx_dev_major = 0;
             st.stx_dev_minor = 0;
         } else {
-            printf("here2\n");
+            // printf("here2\n");
             vfs_ext_statx(f, &st);
         }
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;

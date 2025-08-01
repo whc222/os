@@ -300,69 +300,69 @@ void test_pre() {
 
 void test_final() {
     int pid;
-    // chdir(bb_path_musl);
-    // printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
-    // for (int i = 0; i < 2; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(interrupt_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
-
-    // chdir(bb_path_glibc);
-    // printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
-    // for (int i = 0; i < 2; i++) {
-    //     pid = fork();
-    //     if (pid < 0) {
-    //         printf("init: fork failed\n");
-    //         exit(1);
-    //     }
-    //     if (pid == 0) {
-    //         exec(interrupt_name[i], argv2);
-    //         exit(1);
-    //     }
-    //     wait(0);
-    // }
-    // printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
-
     chdir(bb_path_musl);
-    printf("#### OS COMP TEST GROUP START copyfilerange-musl ####\n");
-    for (int i = 0; i < 4; i++) {
+    printf("#### OS COMP TEST GROUP START interrupts-musl ####\n");
+    for (int i = 0; i < 2; i++) {
         pid = fork();
         if (pid < 0) {
             printf("init: fork failed\n");
             exit(1);
         }
         if (pid == 0) {
-            exec(copy_file_range_name[i], argv2);
+            exec(interrupt_name[i], argv2);
             exit(1);
         }
         wait(0);
     }
-    printf("#### OS COMP TEST GROUP END copyfilerange-musl ####\n");
+    printf("#### OS COMP TEST GROUP END interrupts-musl ####\n");
 
     chdir(bb_path_glibc);
-    printf("#### OS COMP TEST GROUP START copyfilerange-glibc ####\n");
-    for (int i = 0; i < 4; i++) {
+    printf("#### OS COMP TEST GROUP START interrupts-glibc ####\n");
+    for (int i = 0; i < 2; i++) {
         pid = fork();
         if (pid < 0) {
             printf("init: fork failed\n");
             exit(1);
         }
         if (pid == 0) {
-            exec(copy_file_range_name[i], argv2);
+            exec(interrupt_name[i], argv2);
             exit(1);
         }
         wait(0);
     }
-    printf("#### OS COMP TEST GROUP END copyfilerange-glibc ####\n");
+    printf("#### OS COMP TEST GROUP END interrupts-glibc ####\n");
+
+    // chdir(bb_path_musl);
+    // printf("#### OS COMP TEST GROUP START copyfilerange-musl ####\n");
+    // for (int i = 0; i < 4; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(copy_file_range_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END copyfilerange-musl ####\n");
+
+    // chdir(bb_path_glibc);
+    // printf("#### OS COMP TEST GROUP START copyfilerange-glibc ####\n");
+    // for (int i = 0; i < 4; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(copy_file_range_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END copyfilerange-glibc ####\n");
 
     return ;
 }
@@ -380,9 +380,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    test_pre();
+    // test_pre();
 
-    // test_final();
+    test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

@@ -466,13 +466,13 @@ endif
 
 # RISC-V QEMU options
 QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
-QEMUOPTS_RV += -drive file=sdcard-rv-pre.img,if=none,format=raw,id=x0
+QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 
 # LoongArch QEMU options
 QEMUOPTS_LA = -kernel kernel-la -m 1G -nographic -smp 1
-QEMUOPTS_LA += -drive file=sdcard-la-pre.img,if=none,format=raw,id=x0
+QEMUOPTS_LA += -drive file=sdcard-la.img,if=none,format=raw,id=x0
 QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
