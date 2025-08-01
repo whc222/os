@@ -380,9 +380,9 @@ int main() {
 
     // basic测试，目前是正确的
 
-    // test_pre();
+    test_pre();
 
-    test_final();
+    // test_final();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
