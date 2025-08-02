@@ -12,6 +12,7 @@
 #include "dev/virtio.h"
 #include "mem.h"
 
+extern int era_set;
 struct spinlock interrupt;
 struct spinlock tickslock;
 uint ticks;
@@ -142,6 +143,46 @@ unexpected_scause:
     usertrapret();
 }
 
+void trapframedump(void) {
+    struct proc *p = myproc();
+    printf("trapframe dump: ra=%ld\n", p->trapframe->ra);
+    printf("trapframe dump: tp=%ld\n", p->trapframe->tp);
+    printf("trapframe dump: sp=%ld\n", p->trapframe->sp);
+    printf("trapframe dump: a0=%ld\n", p->trapframe->a0);
+    printf("trapframe dump: a1=%ld\n", p->trapframe->a1);
+    printf("trapframe dump: a2=%ld\n", p->trapframe->a2);
+    printf("trapframe dump: a3=%ld\n", p->trapframe->a3);
+    printf("trapframe dump: a4=%ld\n", p->trapframe->a4);
+    printf("trapframe dump: a5=%ld\n", p->trapframe->a5);
+    printf("trapframe dump: a6=%ld\n", p->trapframe->a6);
+    printf("trapframe dump: a7=%ld\n", p->trapframe->a7);
+    printf("trapframe dump: t0=%ld\n", p->trapframe->t0);
+    printf("trapframe dump: t1=%ld\n", p->trapframe->t1);
+    printf("trapframe dump: t2=%ld\n", p->trapframe->t2);
+    printf("trapframe dump: t3=%ld\n", p->trapframe->t3);
+    printf("trapframe dump: t4=%ld\n", p->trapframe->t4);
+    printf("trapframe dump: t5=%ld\n", p->trapframe->t5);
+    printf("trapframe dump: t6=%ld\n", p->trapframe->t6);
+    printf("trapframe dump: t7=%ld\n", p->trapframe->t7);
+    printf("trapframe dump: t8=%ld\n", p->trapframe->t8);
+    printf("trapframe dump: r21=%ld\n", p->trapframe->r21);
+    printf("trapframe dump: fp=%ld\n", p->trapframe->fp);
+    printf("trapframe dump: s0=%ld\n", p->trapframe->s0);
+    printf("trapframe dump: s1=%ld\n", p->trapframe->s1);
+    printf("trapframe dump: s2=%ld\n", p->trapframe->s2);
+    printf("trapframe dump: s3=%ld\n", p->trapframe->s3);
+    printf("trapframe dump: s4=%ld\n", p->trapframe->s4);
+    printf("trapframe dump: s5=%ld\n", p->trapframe->s5);
+    printf("trapframe dump: s6=%ld\n", p->trapframe->s6);
+    printf("trapframe dump: s7=%ld\n", p->trapframe->s7);
+    printf("trapframe dump: s8=%ld\n", p->trapframe->s8);
+    printf("trapframe dump: kernel_sp=%ld\n", p->trapframe->kernel_sp);
+    printf("trapframe dump: kernel_trap=%ld\n", p->trapframe->kernel_trap);
+    printf("trapframe dump: era=%ld\n", p->trapframe->era);
+    printf("trapframe dump: kernel_hartid=%ld\n", p->trapframe->kernel_hartid);
+    printf("trapframe dump: kernel_pgdl=%ld\n", p->trapframe->kernel_pgdl);
+    return ;
+}
 //
 // return to user space
 //
@@ -172,11 +213,24 @@ void usertrapret(void) {
     x |= PRMD_PIE;   // enable interrupts in user mode
     w_csr_prmd(x);
 
+    if (era_set == 1) {
+        printf("========================before w_csr_era=========================\n");
+        trapframedump();
+        printf("the trapframe->era is %ld and the r_csr_era is %ld\n", p->trapframe->era, r_csr_era());
+    }
     // set S Exception Program Counter to the saved user pc.
     w_csr_era(p->trapframe->era);
+    if (era_set == 1) {
+        printf("=======================after w_csr_era=========================\n");
+        trapframedump();
+        printf("================================================\n");
+        printf("the trapframe->era is %ld and the r_csr_era is %ld\n", p->trapframe->era, r_csr_era());
+        printf("p->pagetable = %ld\n", (uint64)(p->pagetable));
+    }
+    era_set = 0;
 
     // tell uservec.S the user page table to switch to.
-    volatile uint64 pgdl = (uint64)(p->pagetable);
+    volatile uint64 pgdl = VIRT2PHY((uint64)(p->pagetable));;
 
     // jump to uservec.S at the top of memory, which
     // switches to the user page table, restores user registers,

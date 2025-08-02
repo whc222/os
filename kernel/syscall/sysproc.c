@@ -17,6 +17,7 @@
 #include "futex.h"
 
 uint ticks0;
+int era_set = 0;
 
 char syslogbuffer[1024];
 int bufferlength = 0;
@@ -1037,6 +1038,8 @@ uint64 sys_set_robust_list(void) {
     // Store the robust list head pointer
     p->robust_list_head = head;
     
+    era_set = 1;
+
     // Ensure all memory operations complete before returning
     // This is critical for glibc's thread initialization
     // __sync_synchronize();
@@ -1457,6 +1460,8 @@ uint64 sys_mremap(void) {
     argaddr(1, &old_size);  // 修复：直接传递uint64指针
     argaddr(2, &new_size);  // 修复：直接传递uint64指针
     argint(3, &flags);
+
+    printf("here\n");
     
     struct proc *p = myproc();
     
