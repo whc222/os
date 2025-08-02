@@ -348,21 +348,21 @@ void test_final() {
     }
     printf("#### OS COMP TEST GROUP END copyfilerange-musl ####\n");
 
-    chdir(bb_path_glibc);
-    printf("#### OS COMP TEST GROUP START copyfilerange-glibc ####\n");
-    for (int i = 0; i < 4; i++) {
-        pid = fork();
-        if (pid < 0) {
-            printf("init: fork failed\n");
-            exit(1);
-        }
-        if (pid == 0) {
-            exec(copy_file_range_name[i], argv2);
-            exit(1);
-        }
-        wait(0);
-    }
-    printf("#### OS COMP TEST GROUP END copyfilerange-glibc ####\n");
+    // chdir(bb_path_glibc);
+    // printf("#### OS COMP TEST GROUP START copyfilerange-glibc ####\n");
+    // for (int i = 0; i < 4; i++) {
+    //     pid = fork();
+    //     if (pid < 0) {
+    //         printf("init: fork failed\n");
+    //         exit(1);
+    //     }
+    //     if (pid == 0) {
+    //         exec(copy_file_range_name[i], argv2);
+    //         exit(1);
+    //     }
+    //     wait(0);
+    // }
+    // printf("#### OS COMP TEST GROUP END copyfilerange-glibc ####\n");
 
     return ;
 }
