@@ -12,7 +12,6 @@
 #include "dev/virtio.h"
 #include "mem.h"
 
-extern int era_set;
 struct spinlock interrupt;
 struct spinlock tickslock;
 uint ticks;
@@ -207,27 +206,20 @@ void usertrapret(void) {
     // set up the registers that uservec.S's ertn will use
     // to get to user space.
 
+    // Enable floating point unit for user mode - critical for glibc
+    // Do this BEFORE setting privilege mode
+    uint32 euen = r_csr_euen();
+    euen |= CSR_EUEN_FPE;  // enable FPU
+    w_csr_euen(euen);
+
     // set Previous Privilege mode to User Privilege3.
     uint32 x = r_csr_prmd();
     x |= PRMD_PPLV;  // set PPLV to 3 for user mode
     x |= PRMD_PIE;   // enable interrupts in user mode
     w_csr_prmd(x);
 
-    if (era_set == 1) {
-        printf("========================before w_csr_era=========================\n");
-        trapframedump();
-        printf("the trapframe->era is %ld and the r_csr_era is %ld\n", p->trapframe->era, r_csr_era());
-    }
     // set S Exception Program Counter to the saved user pc.
     w_csr_era(p->trapframe->era);
-    if (era_set == 1) {
-        printf("=======================after w_csr_era=========================\n");
-        trapframedump();
-        printf("================================================\n");
-        printf("the trapframe->era is %ld and the r_csr_era is %ld\n", p->trapframe->era, r_csr_era());
-        printf("p->pagetable = %ld\n", (uint64)(p->pagetable));
-    }
-    era_set = 0;
 
     // tell uservec.S the user page table to switch to.
     volatile uint64 pgdl = VIRT2PHY((uint64)(p->pagetable));;

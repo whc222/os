@@ -17,7 +17,6 @@
 #include "futex.h"
 
 uint ticks0;
-int era_set = 0;
 
 char syslogbuffer[1024];
 int bufferlength = 0;
@@ -505,8 +504,6 @@ sys_set_tid_address(void)
         if (copyout(p->pagetable, tidptr, (char*)&tid, sizeof(tid)) < 0) {
             return -1;  // EFAULT
         }
-        // Ensure the write is visible before returning
-        // __sync_synchronize();
     }
 
     return p->pid;
@@ -1030,19 +1027,22 @@ uint64 sys_set_robust_list(void) {
     argaddr(0, &head);
     argaddr(1, &len);
     
-    // Validate length parameter (glibc typically passes 24)
-    if (len != 0 && len != 24) {
-        return -1;
+    // More flexible length validation - accept common glibc values
+    // glibc may pass 24 (typical) or other values depending on version
+    if (len > 128) {  // Reject obviously invalid lengths
+        return -1;  // EINVAL
+    }
+    
+    // For non-zero head, validate it's in user address space
+    if (head != 0) {
+        // Simple check: ensure it's in user space range
+        if (head >= MAXVA) {
+            return -1;  // EFAULT
+        }
     }
     
     // Store the robust list head pointer
     p->robust_list_head = head;
-    
-    era_set = 1;
-
-    // Ensure all memory operations complete before returning
-    // This is critical for glibc's thread initialization
-    // __sync_synchronize();
     
     return 0;
 }

@@ -126,6 +126,18 @@ userret:
         ld.d   $s7, $a0, 232
         ld.d   $s8, $a0, 240
 
+        # Conditional ERA restoration for glibc compatibility
+        # Only restore ERA if it might have been corrupted
+        # Check if this is a potential glibc thread initialization sequence
+        ld.d   $t1, $a0, 80    # Load a7 (syscall number)
+        li.d   $t2, 99         # set_robust_list syscall
+        bne    $t1, $t2, skip_era_fix
+        
+        # This was a set_robust_list call - restore ERA for glibc
+        ld.d   $t0, $a0, 264
+        csrwr  $t0, 0x6        # LOONGARCH_CSR_ERAISE (ERA)
+        
+skip_era_fix:
 	# restore user a0, and save TRAPFRAME in SAVE0
         csrwr  $a0, LOONGARCH_CSR_SAVE0
         

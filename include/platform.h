@@ -345,6 +345,16 @@ static inline uint64 r_csr_era() {
 
 static inline void w_csr_era(uint64 x) { asm volatile("csrwr %0, 0x6" : : "r"(x)); }
 
+static inline uint32 r_csr_euen() {
+    uint32 x;
+    asm volatile("csrrd %0, 0x2" : "=r"(x));
+    return x;
+}
+
+static inline void w_csr_euen(uint32 x) { asm volatile("csrwr %0, 0x2" : : "r"(x)); }
+
+#define CSR_EUEN_FPE (1U << 0)  // Floating Point Extension enable
+
 #define CSR_ESTAT_ECODE (0x3fU << 16)
 
 static inline uint32 r_csr_estat() {

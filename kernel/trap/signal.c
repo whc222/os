@@ -183,7 +183,7 @@ void sig_handler_entry(struct proc *p, int signum, struct sigaction *sa) {
     p->trapframe->era = (uint64)sa->sa_handler;
 #endif
     
-    p->trapframe->sp -= 128;  // 为信号处理器预留栈空间
+    p->trapframe->sp -= PGSIZE;  // 为信号处理器预留栈空间
     p->trapframe->a0 = signum;
 }
 

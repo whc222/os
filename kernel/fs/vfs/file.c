@@ -134,7 +134,7 @@ int filestatx(struct file *f, uint64 addr) {
     if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
         // Check if this is a special system file without ext4 backing
         if (f->f_extfile == NULL) {
-            printf("here1\n");
+            // printf("here1\n");
             // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
             memset(&st, 0, sizeof(st));
             st.stx_mask = 0;
