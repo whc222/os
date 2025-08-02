@@ -386,6 +386,10 @@ uint64 sys_mmap(void) {
     
     // printf("mmap: addr = %lx, sz = %lx, prot = %d, flags = %d, fd = %d, offset = %lx\n", addr, sz, prot, flags, fd, offset);
 
+    if (flags & MAP_FIXED) {
+        return -1;
+    }
+
     if (sz == 0) {
         sz_zero = 1;
         // printf("mmap: sz is 0 and allocate 2 * PGSIZE\n");

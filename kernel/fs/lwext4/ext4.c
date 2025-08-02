@@ -1565,9 +1565,6 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt) {
     ext4_fsblk_t fblock_start;
     uint32_t fblock_count;
 
-    // printf("fread: file->fpos = %ld\n", file->fpos);
-    // printf("fread: file->fsize = %ld\n", file->fsize);
-
     uint8_t *u8_buf = buf;
     int r;
     struct ext4_inode_ref ref;
@@ -1600,14 +1597,9 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt) {
     block_size = ext4_sb_get_block_size(sb);
     size = ((uint64_t) size > (file->fsize - file->fpos)) ? ((size_t) (file->fsize - file->fpos)) : size;
 
-    // printf("size = %ld\n", size);
-
     iblock_idx = (uint32_t) ((file->fpos) / block_size);
     iblock_last = (uint32_t) ((file->fpos + size) / block_size);
     unalg = (file->fpos) % block_size;
-    
-    // printf("unalg = %u, block_size = %u\n", unalg, block_size);
-    // printf("iblock_idx = %u, iblock_last = %u\n", iblock_idx, iblock_last);
 
     /*If the size of symlink is smaller than 60 bytes*/
     bool softlink;
@@ -1656,8 +1648,6 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt) {
         if (rcnt)
             *rcnt += len;
 
-        // printf("unalg processed, rcnt = %ld\n", *rcnt);
-
         iblock_idx++;
     }
 
@@ -1671,17 +1661,6 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt) {
 
             iblock_idx++;
 
-            if (fblock == 0) {
-                /* Handle sparse file - zero block */
-                memset(u8_buf, 0, block_size);
-                u8_buf += block_size;
-                size -= block_size;
-                file->fpos += block_size;
-                if (rcnt)
-                    *rcnt += block_size;
-                continue;
-            }
-
             if (!fblock_start)
                 fblock_start = fblock;
 
@@ -1691,37 +1670,31 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt) {
             fblock_count++;
         }
 
-        if (fblock_count > 0) {
-            r = ext4_blocks_get_direct(file->mp->fs.bdev, u8_buf, fblock_start, fblock_count);
-            if (r != EOK)
-                goto Finish;
+        r = ext4_blocks_get_direct(file->mp->fs.bdev, u8_buf, fblock_start, fblock_count);
+        if (r != EOK)
+            goto Finish;
 
-            size -= block_size * fblock_count;
-            u8_buf += block_size * fblock_count;
-            file->fpos += block_size * fblock_count;
+        size -= block_size * fblock_count;
+        u8_buf += block_size * fblock_count;
+        file->fpos += block_size * fblock_count;
 
-            if (rcnt)
-                *rcnt += block_size * fblock_count;
-        }
+        if (rcnt)
+            *rcnt += block_size * fblock_count;
 
-        fblock_start = 0;
-        fblock_count = 0;
+        fblock_start = fblock;
+        fblock_count = 1;
     }
 
     if (size) {
+        uint64_t off;
         r = ext4_fs_get_inode_dblk_idx(&ref, iblock_idx, &fblock, true);
         if (r != EOK)
             goto Finish;
 
-        if (fblock == 0) {
-            /* Handle sparse file - zero block */
-            memset(u8_buf, 0, size);
-        } else {
-            uint64_t off = fblock * block_size;
-            r = ext4_block_readbytes(file->mp->fs.bdev, off, u8_buf, size);
-            if (r != EOK)
-                goto Finish;
-        }
+        off = fblock * block_size;
+        r = ext4_block_readbytes(file->mp->fs.bdev, off, u8_buf, size);
+        if (r != EOK)
+            goto Finish;
 
         file->fpos += size;
 
