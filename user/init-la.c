@@ -29,6 +29,8 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
 
 char *interrupt_name[] = {"interrupts-test-1", "interrupts-test-2"};
 char *copy_file_range_name[] = {"copy-file-range-test-1", "copy-file-range-test-2", "copy-file-range-test-3", "copy-file-range-test-4"};
+char *splice_name[] = {"test_splice"};
+char *test_args[] = {"1", "2", "3", "4", "5"};
 
 char *bb_cmds[][10] = {
     // {"echo", "#### independent command test", NULL},
@@ -363,6 +365,42 @@ void test_final() {
         wait(0);
     }
     printf("#### OS COMP TEST GROUP END copyfilerange-glibc ####\n");
+
+    chdir(bb_path_musl);
+    printf("#### OS COMP TEST GROUP START splice-musl ####\n");
+    for (int i = 0; i < 5; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            char *test_argv[] = {splice_name[0], test_args[i], NULL};
+            execve(splice_name[0], test_argv, NULL);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END splice-musl ####\n");
+
+
+    chdir(bb_path_glibc);
+    printf("#### OS COMP TEST GROUP START splice-glibc ####\n");
+    for (int i = 0; i < 5; i++) {
+        pid = fork();
+        if (pid < 0) {
+            printf("init: fork failed\n");
+            exit(1);
+        }
+        if (pid == 0) {
+            char *test_argv[] = {splice_name[0], test_args[i], NULL};
+            execve(splice_name[0], test_argv, NULL);
+            exit(1);
+        }
+        wait(0);
+    }
+    printf("#### OS COMP TEST GROUP END splice-glibc ####\n");
+
 
     return ;
 }

@@ -20,6 +20,7 @@
 #include "fs/vfs/ops.h"
 #include "fs/vfs_ext4_ext.h"
 #include "ioctl.h"
+#include "pipe.h"
 
 int execve(char *path, char **argv, char **envp);
 
@@ -817,4 +818,113 @@ uint64 sys_renameat2(void) {
         }
     }
     return 0;
+}
+
+uint64 sys_splice(void) {
+    int fd_in, fd_out;
+    uint64 off_in_addr, off_out_addr;
+    int len, flags;
+    struct file *f_in, *f_out;
+    off_t off_in, off_out;
+
+    argint(0, &fd_in);
+    argaddr(1, &off_in_addr);
+    argint(2, &fd_out);
+    argaddr(3, &off_out_addr);
+    argint(4, &len);
+    argint(5, &flags);
+
+    if (argfd(0, &fd_in, &f_in) < 0 || argfd(2, &fd_out, &f_out) < 0) return -1;
+
+    if (!((f_in->f_type == FD_PIPE && f_out->f_type == FD_REG) || (f_in->f_type == FD_REG && f_out->f_type == FD_PIPE))) {
+        return -1;
+    }
+
+    struct proc *p = myproc();
+
+    if (f_in->f_type == FD_PIPE) {
+        if (off_in_addr != 0) return -1;
+        if (off_out_addr == 0) return -1;
+        if (copyin(p->pagetable, (char *)&off_out, off_out_addr, sizeof(off_t)) < 0) {
+            return -1;
+        }
+        if (off_out < 0) return -1;
+    } else {
+        if (off_in_addr == 0) return -1;
+        if (copyin(p->pagetable, (char *)&off_in, off_in_addr, sizeof(off_t)) < 0) {
+            return -1;
+        }
+        if (off_in < 0) return -1;
+        if (off_out_addr != 0) return -1;
+    }
+
+    char *buf = kalloc();
+    if (buf == 0) return -1;
+
+    int total_transferred = 0;
+    int remaining = len;
+
+    if (f_in->f_type == FD_REG && f_out->f_type == FD_PIPE) {
+        struct kstat st;
+        if (vfs_ext_fstat(f_in, &st) < 0) {
+            kfree(buf);
+            return -1;
+        }
+
+        if (off_in > st.st_size) {
+            kfree(buf);
+            return 0; // 
+        }
+
+        if (off_in + remaining > st.st_size) {
+            remaining = st.st_size - off_in;
+        }
+
+        while (remaining > 0) {
+            int chunk = remaining > PGSIZE ? PGSIZE : remaining;
+
+            int bytes_read = vfs_ext_readat(f_in, 0, (uint64)buf, chunk, off_in);
+            if (bytes_read <= 0) break;
+
+            int bytes_written = pipewrite_kernel(f_out->f_pipe, (uint64)buf, bytes_read);
+            if (bytes_written <= 0) break;
+
+            total_transferred += bytes_written;
+            off_in += bytes_written;
+            remaining -= bytes_written;
+            if (bytes_written < bytes_read) break;
+        }
+
+        if (copyout(p->pagetable, off_in_addr, (char*)&off_in, sizeof(off_t)) < 0) {
+            kfree(buf);
+            return -1;
+        }
+    } else {
+
+        while (remaining > 0) {
+            int chunk = remaining > PGSIZE ? PGSIZE : remaining;
+
+            int bytes_read = piperead_kernel(f_in->f_pipe, (uint64)buf, chunk);
+            if (bytes_read <= 0) break;
+
+            int bytes_written = vfs_ext_writeat(f_out, 0, (uint64)buf, bytes_read, off_out);
+            if (bytes_written <= 0) break;
+
+            total_transferred += bytes_written;
+            off_out += bytes_written;
+            remaining -= bytes_written;
+
+            if (bytes_written < bytes_read) break;
+            // 如果读取的数据少于请求的数据，说明管道中没有更多数据，停止循环
+            if (bytes_read < chunk) break;
+        }
+
+        if (copyout(p->pagetable, off_out_addr, (char *)&off_out, sizeof(off_t)) < 0) {
+            kfree(buf);
+            return -1;
+        }
+    }
+
+    kfree(buf);
+    return total_transferred;
 }

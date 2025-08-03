@@ -1533,9 +1533,9 @@ uint64 sys_mprotect(void) {
 #ifdef RISCV
     sfence_vma();
 #endif
-#ifdef LOONGARCH
-    asm volatile("invtlb 0x0,$zero,$zero");
-#endif
+// #ifdef LOONGARCH
+//     asm volatile("invtlb 0x0,$zero,$zero");
+// #endif
     
     return 0;
 }

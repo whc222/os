@@ -153,6 +153,7 @@ extern uint64 sys_mprotect(void);
 extern uint64 sys_futex(void);
 extern uint64 sys_copy_file_range(void);
 extern uint64 sys_ftruncate(void);
+extern uint64 sys_splice(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -242,6 +243,7 @@ static uint64 (*syscalls[])(void) = {
     [SYS_futex] sys_futex,
     [SYS_copy_file_range] sys_copy_file_range,
     [SYS_ftruncate] sys_ftruncate,
+    [SYS_splice] sys_splice,
 };
 
 void syscall(void) {

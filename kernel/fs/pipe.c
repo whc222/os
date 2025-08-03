@@ -142,3 +142,24 @@ int pipewrite_kernel(struct pipe *pi, uint64 addr, int n) {
     
     return bytes_written;
 }
+
+int piperead_kernel(struct pipe *pi, uint64 addr, int n) {
+    int i = 0;
+    struct proc *p = myproc();
+
+    acquire(&pi->lock);
+    while (pi->nread == pi->nwrite && pi->writeopen) {
+        if (killed(p)) {
+            release(&pi->lock);
+            return -1;
+        }
+        sleep(&pi->nread, &pi->lock);
+    }
+    for (i = 0; i < n; i++) {
+        if (pi->nread == pi->nwrite) break;
+        ((char*)addr)[i] = pi->data[pi->nread++ % PIPESIZE];
+    }
+    wakeup(&pi->nwrite);
+    release(&pi->lock);
+    return i;
+}

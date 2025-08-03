@@ -94,3 +94,4 @@ entry("sysinfo");
 entry("clock_nanosleep");
 entry("copy_file_range");
 entry("ftruncate");
+entry("splice");

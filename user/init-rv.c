@@ -18,6 +18,7 @@ char bb_path_glibc[] = "/glibc/";
 char *bb_testcode[10] = {"busybox", "sh", "busybox_testcode.sh", NULL};
 char *interrupts_testcode[10] = {"busybox", "sh", "interrupts_testcode.sh", NULL};
 char *copy_file_range_testcode[10] = {"busybox", "sh", "copy-file-range_testcode.sh", NULL};
+char *splice_testcode[10] = {"busybox", "sh", "splice_testcode.sh", NULL};
 
 // char *basic_name[] = {"pipe"};
 
@@ -278,6 +279,32 @@ void test_final() {
     if(pid == 0) {
         execve("busybox", copy_file_range_testcode, NULL);
         printf("init: exec copy_file_range_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    chdir(bb_path_musl);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", splice_testcode, NULL);
+        printf("init: exec splice_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    chdir(bb_path_glibc);
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", splice_testcode, NULL);
+        printf("init: exec splice_testcode failed\n");
         exit(1);
     }
     wait(0);

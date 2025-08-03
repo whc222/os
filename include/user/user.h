@@ -112,6 +112,7 @@ int exit_group(int status);
 int futex(uint64 uaddr, int op, uint32 val, void *timeout, uint64 uaddr2, uint32 val3);
 int copy_file_range(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned int flags);
 int ftruncate(int fd, off_t length);
+int splice(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned int flags);
 
 #define SIGHUP      1
 #define SIGINT      2
