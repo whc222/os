@@ -270,4 +270,10 @@ void apic_init(void);
 void extioi_init(void);
 #endif
 
+// VF2 specific functions
+#ifdef VF2
+void ramdisk_init(void);
+void ramdisk_rw(struct buf *b, int write);
+#endif
+
 #endif

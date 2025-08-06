@@ -67,7 +67,12 @@ void main() {
         inodeinit();      // inode table
 
         vfs_ext4_init();     // 初始化lwext4
+        
+#ifdef VF2
+        ramdisk_init();      // ramdisk for VF2 - 替代 virtio_disk_init()
+#else
         virtio_disk_init();  // emulated hard disk
+#endif
 
         userinit();  // first user process
         __sync_synchronize();
@@ -75,8 +80,13 @@ void main() {
         // 启动其他CPU核心，跳过引导核心自身
         for (int i = 0; i < NCPU; i++) {
             if (i != hartid) {
+#ifdef VF2
+                // VF2不使用OpenSBI，其他核心由u-boot直接启动
+                // 暂时不启动其他核心，单核运行
+#else
                 // 使用SBI调用启动其他核心，起始地址是0x80200000
                 SBI_HART_START(i, 0x80200000, 0);
+#endif
             }
         }
 

@@ -13,6 +13,10 @@ K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 K_SRC_LA := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
 K_ASM_LA := $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/la/*.S)
 
+# VF2 specific sources
+K_SRC_VF2 := $(wildcard $K/*/vf2/*.c) $(wildcard $K/*/*/vf2/*.c)
+K_ASM_VF2 := $(wildcard $K/*/vf2/*.S) $(wildcard $K/*/*/vf2/*.S)
+
 # RISC-V specific objects
 OBJS_RV = \
   boot/rv/entry.o \
@@ -33,6 +37,19 @@ OBJS_LA = \
   $(K_ASM_COMMON:.S=-la.o) \
   $(K_SRC_LA:.c=-la.o) \
   $(K_ASM_LA:.S=-la.o)
+
+# VF2 specific objects
+OBJS_VF2 = \
+  boot/vf2/entry.o \
+  boot/vf2/start-vf2.o \
+  boot/main-rv.o \
+  boot/rv/initcode-sh.o \
+  $(K_SRC_COMMON:.c=-vf2.o) \
+  $(K_ASM_COMMON:.S=-vf2.o) \
+  $(K_SRC_RV:.c=-vf2.o) \
+  $(K_ASM_RV:.S=-vf2.o) \
+  $(K_SRC_VF2:.c=-vf2.o) \
+  $(K_ASM_VF2:.S=-vf2.o)
 
 # RISC-V specific objects for sh variant
 OBJS_RV_SH = \
@@ -98,9 +115,16 @@ CFLAGS_LA = $(CFLAGS_COMMON)
 CFLAGS_LA += -D LOONGARCH
 CFLAGS_LA += -Wno-unused-function
 
+# VF2 specific CFLAGS
+CFLAGS_VF2 = $(CFLAGS_COMMON)
+CFLAGS_VF2 += -mcmodel=medany -mno-relax
+CFLAGS_VF2 += -D VF2 -D RISCV
+CFLAGS_VF2 += -I./kernel/include
+
 # Add stack protector flags if available
 CFLAGS_RV += $(shell $(CC_RV) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 CFLAGS_LA += $(shell $(CC_LA) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
+CFLAGS_VF2 += $(shell $(CC_RV) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
 ifneq ($(shell $(CC_RV) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
@@ -117,10 +141,19 @@ ifneq ($(shell $(CC_LA) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS_LA += -fno-pie -nopie
 endif
 
+ifneq ($(shell $(CC_RV) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
+CFLAGS_VF2 += -fno-pie -no-pie
+endif
+ifneq ($(shell $(CC_RV) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
+CFLAGS_VF2 += -fno-pie -nopie
+endif
+
 # Additional flags for toolchains
 CFLAGS_RV += -static -nostartfiles -fno-pic
 CFLAGS_LA += -static -nostartfiles -fno-pic
 CFLAGS_LA += -Wno-shift-overflow
+
+CFLAGS_VF2 += -static -nostartfiles -fno-pic
 
 LDFLAGS = -z max-page-size=4096
 LDFLAGS_RV = $(LDFLAGS) -static -nostdlib
@@ -155,6 +188,30 @@ kernel-la-sh: $U/initcode-la-sh $(OBJS_LA_SH) $K/la/kernel.ld
 	$(LD_LA) $(LDFLAGS_LA) -T $K/la/kernel.ld -o kernel-la-sh $(OBJS_LA_SH) 
 	$(OBJDUMP_LA) -S kernel-la-sh > kernel-la-sh.asm
 	$(OBJDUMP_LA) -t kernel-la-sh | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la-sh.sym
+
+# === VF2 构建目标 ===
+
+# VF2 main target - builds everything needed for VF2
+vf2: kernel-vf2
+	@echo "=== VF2 build complete ==="
+	@echo "Ready for VF2 deployment!"
+
+# VF2 ramdisk header file generation (depends on user programs)
+include/ramdisk_img.h: $(UPROGS_RV) tools/create_ramdisk.sh
+	@echo "=== Creating RAMDisk for VF2 ==="
+	@$(MAKE) $(UPROGS_RV)
+	@./tools/create_ramdisk.sh
+
+# VF2 kernel with ramdisk (depends on ramdisk header)
+kernel-vf2: $U/initcode-rv-sh $(OBJS_VF2) $K/vf2/kernel.ld include/ramdisk_img.h
+	@echo "=== Building VF2 kernel ==="
+	$(LD_RV) $(LDFLAGS_RV) -T $K/vf2/kernel.ld -o kernel-vf2 $(OBJS_VF2) 
+	$(OBJDUMP_RV) -S kernel-vf2 > kernel-vf2.asm
+	$(OBJDUMP_RV) -t kernel-vf2 | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-vf2.sym
+	$(OBJCOPY_RV) -O binary kernel-vf2 kernel-vf2.bin
+	@echo "=== VF2 kernel build completed ==="
+	@echo "Kernel binary: kernel-vf2.bin"
+	@ls -lh kernel-vf2.bin
 
 # RISC-V initcode build
 $U/initcode-rv: $U/initcode.S $U/init-rv.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_RV)
@@ -434,21 +491,43 @@ boot/rv/initcode-sh.o: boot/rv/initcode-sh.S $U/initcode-rv-sh
 boot/la/initcode-sh.o: boot/la/initcode-sh.S $U/initcode-la-sh
 	$(CC_LA) $(CFLAGS_LA) -c -o $@ $<
 
+# === VF2 编译规则 ===
+
+# VF2 object file compilation rules
+%-vf2.o: %.c
+	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
+
+%-vf2.o: %.S
+	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
+
+boot/vf2/entry.o: boot/vf2/entry.S
+	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
+
+boot/vf2/start-vf2.o: boot/vf2/start.c
+	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
+
+kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c include/ramdisk_img.h
+	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
+
 all: kernel-rv kernel-la
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*/*.o */*/*/*.o */*.d */*/*.d */*/*/*.d */*.asm */*.sym \
-	*/*-rv.o */*-la.o */*/*-rv.o */*/*-la.o */*/*/*-rv.o */*/*/*-la.o \
+	*/*-rv.o */*-la.o */*-vf2.o */*/*-rv.o */*/*-la.o */*/*-vf2.o \
+	*/*/*/*-rv.o */*/*/*-la.o */*/*/*-vf2.o \
 	$U/initcode-rv $U/initcode-la $U/initcode-rv.out $U/initcode-la.out \
-	kernel-rv kernel-la kernel-rv.asm kernel-la.asm kernel-rv.sym kernel-la.sym \
+	$U/initcode-rv-sh $U/initcode-la-sh $U/initcode-rv-sh.out $U/initcode-la-sh.out \
+	kernel-rv kernel-la kernel-vf2 \
+	kernel-rv.asm kernel-la.asm kernel-vf2.asm \
+	kernel-rv.sym kernel-la.sym kernel-vf2.sym \
+	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
+	kernel-rv-sh.sym kernel-la-sh.sym \
+	kernel-vf2.bin \
 	fs.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
+	include/ramdisk_img.h \
 	$(UPROGS_RV) $(UPROGS_LA)
-
-# New clean rules for sh variant
-	rm -f $U/initcode-rv-sh $U/initcode-la-sh $U/initcode-rv-sh.out $U/initcode-la-sh.out \
-	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm kernel-rv-sh.sym kernel-la-sh.sym
 
 # try to generate a unique GDB port
 GDBPORT = $(shell expr `id -u` % 5000 + 26000)
@@ -514,4 +593,4 @@ qemu-gdb-la: kernel-la .gdbinit
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU_LA) $(QEMUOPTS_LA) -S $(QEMUGDB_LA)
 
-.PHONY: all qemu qemu-la qemu-gdb qemu-gdb-la clean tags qemu-sh qemu-la-sh
+.PHONY: all qemu qemu-la qemu-gdb qemu-gdb-la clean tags qemu-sh qemu-la-sh vf2
