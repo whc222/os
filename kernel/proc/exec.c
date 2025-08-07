@@ -161,16 +161,8 @@ int execve(char *path, char **argv, char **envp) {
         goto bad;
     }
 
-    if (envp[0]) {
-        sp -= (envc + 1) * sizeof(uint64);
-        sp -= sp % 16;
-        if (sp < stackbase) {
-            goto bad;
-        }
-        if (copyout(pagetable, sp, (char *)estack, (envc + 1) * sizeof(uint64)) < 0) goto bad;
-    }
-
-    p->trapframe->a2 = sp;
+    // Always push environment pointers array (even if empty)
+    // We'll copy it to the correct location after setting up argv
 
     // push the array of argv[] pointers.
     sp -= (argc + 1) * sizeof(uint64);
@@ -182,6 +174,11 @@ int execve(char *path, char **argv, char **envp) {
     // argc is returned via the system call return
     // value, which goes in a0.
     p->trapframe->a1 = sp;
+    
+    // Calculate correct envp position and copy envp array there
+    uint64 envp_correct = sp + (argc + 1) * sizeof(uint64);
+    if (copyout(pagetable, envp_correct, (char *)estack, (envc + 1) * sizeof(uint64)) < 0) goto bad;
+    p->trapframe->a2 = envp_correct;
 
     sp -= sizeof(uint64);
     if (copyout(pagetable, sp, (char *)&argc, sizeof(uint64)) < 0) goto bad;

@@ -79,6 +79,7 @@ void reset_text_color(void);
 int printf_color(const char *color, char *fmt, ...);
 int printf_bold(char *fmt, ...);
 int printf_highlight(const char *color, char *fmt, ...);
+void backtrace(void);
 
 // proc.c
 int cpuid(void);

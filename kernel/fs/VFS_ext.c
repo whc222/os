@@ -392,6 +392,7 @@ int vfs_ext_fclose(struct file *f) {
 }
 
 int vfs_ext_openat(struct file *f) {
+    printf("DEBUG: vfs_ext_openat called with path='%s', flags=0x%x\n", f->f_path, f->f_flags);
     struct ext4_dir *dir = NULL;
     struct ext4_file *file = NULL;
 
@@ -401,6 +402,7 @@ int vfs_ext_openat(struct file *f) {
     } var;
     int r = ext4_dir_open(&(var.dir), f->f_path);
     if (r == EOK) {
+        printf("DEBUG: vfs_ext_openat - opened as directory: %s\n", f->f_path);
         dir = alloc_ext4_dir();
         if (dir == NULL) {
             return -ENOMEM;
@@ -408,17 +410,22 @@ int vfs_ext_openat(struct file *f) {
         *dir = var.dir;
         f->f_extfile = dir;
     } else {
+        printf("DEBUG: vfs_ext_openat - trying to open as file: %s (dir_open returned %d)\n", f->f_path, r);
         file = alloc_ext4_file();
         if (file == NULL) {
             return -ENOMEM;
         }
         r = ext4_fopen2(file, f->f_path, f->f_flags);
+        printf("DEBUG: vfs_ext_openat - ext4_fopen2 returned %d for %s\n", r, f->f_path);
         if (r != EOK) {
             // If file doesn't exist and O_CREAT/O_CREATE is set, try to create it
             if (r == ENOENT && (f->f_flags & (O_CREAT | O_CREATE))) {
+                printf("DEBUG: vfs_ext_openat - file doesn't exist, trying to create with O_CREAT: %s\n", f->f_path);
                 r = ext4_fopen2(file, f->f_path, f->f_flags);
+                printf("DEBUG: vfs_ext_openat - second ext4_fopen2 with O_CREAT returned %d for %s\n", r, f->f_path);
             }
             if (r != EOK) {
+                printf("DEBUG: vfs_ext_openat - failed to open/create file %s, error=%d\n", f->f_path, r);
                 free_ext4_file(file);
                 return -r;
             }
@@ -439,6 +446,7 @@ int vfs_ext_openat(struct file *f) {
             f->f_type = FD_REG;
         }
     }
+    printf("DEBUG: vfs_ext_openat - successfully opened %s\n", f->f_path);
     return EOK;
 }
 
@@ -648,12 +656,16 @@ int vfs_ext_frename(const char *oldpath, const char *newpath) {
 }
 
 int vfs_ext_mkdir(const char *path, uint64_t mode) {
+    printf("DEBUG: vfs_ext_mkdir called with path='%s', mode=%ld\n", path, mode);
     int r = ext4_dir_mk(path);
+    printf("DEBUG: ext4_dir_mk returned %d for path='%s'\n", r, path);
     if (r != EOK) {
+        printf("DEBUG: vfs_ext_mkdir failed to create directory, returning -%d\n", r);
         return -r;
     }
 
     r = ext4_mode_set(path, mode);
+    printf("DEBUG: ext4_mode_set returned %d for path='%s'\n", r, path);
 
     return -r;
 }

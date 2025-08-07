@@ -20,8 +20,9 @@
 #include "platform.h"
 #include "defs.h"
 #include <proc/proc.h>
+#include <lib/sbi.h>
 
-#define PUTCHAR(c) uartputc_sync(c)
+#define PUTCHAR(c) SBI_PUTCHAR(c)
 
 #define BACKSPACE 0x100
 #define C(x) ((x) - '@')  // Control-x

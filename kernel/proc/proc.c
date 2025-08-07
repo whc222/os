@@ -60,6 +60,14 @@ void proc_mapstacks(pagetable_t kpgtbl) {
 // initialize the proc table.
 void procinit(void) {
     struct proc *p;
+    struct cpu *c;
+
+    // 显式初始化CPU数组，确保noff等字段为0
+    for (c = cpus; c < &cpus[NCPU]; c++) {
+        c->noff = 0;
+        c->intena = 0;
+        c->proc = 0;
+    }
 
     initlock(&pid_lock, "nextpid");
     initlock(&wait_lock, "wait_lock");
@@ -860,6 +868,7 @@ void scheduler(void) {
         }
     }
 }
+
 
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores

@@ -219,6 +219,7 @@ int fstatat(int dirfd, const char *pathname, struct kstat *statbuf, int flags);
 int ioctl(int fd, int request, void *arg);
 int syslog(int type, const char *buf, int len);
 int faccessat(int dirfd, const char *pathname, int mode, int flags);
+int fchmodat(int dirfd, const char *pathname, int mode, int flags);
 int sysinfo(struct sysinfo *info);
 int clock_nanosleep(int clockid, int flags, const struct timespec *req, struct timespec *rem);
 

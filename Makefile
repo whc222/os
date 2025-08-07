@@ -41,8 +41,7 @@ OBJS_LA = \
 # VF2 specific objects
 OBJS_VF2 = \
   boot/vf2/entry.o \
-  boot/vf2/start-vf2.o \
-  boot/main-rv.o \
+  boot/vf2/main-vf2.o \
   boot/rv/initcode-sh.o \
   $(K_SRC_COMMON:.c=-vf2.o) \
   $(K_ASM_COMMON:.S=-vf2.o) \
@@ -503,7 +502,7 @@ boot/la/initcode-sh.o: boot/la/initcode-sh.S $U/initcode-la-sh
 boot/vf2/entry.o: boot/vf2/entry.S
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
-boot/vf2/start-vf2.o: boot/vf2/start.c
+boot/vf2/main-vf2.o: boot/vf2/main.c
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
 kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c include/ramdisk_img.h
@@ -545,7 +544,7 @@ endif
 
 # RISC-V QEMU options
 QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
-QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
+QEMUOPTS_RV += -drive file=sdcard-rv-site.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 

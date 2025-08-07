@@ -1697,3 +1697,15 @@ uint64 sys_ftruncate(void) {
 
     return vfs_ext_ftruncate(f, length);
 }
+
+void backtrace(void) {
+    uint64 fp = r_fp();
+    uint64 ra = 0;
+    printf("backtrace:\n");
+    while (PGROUNDUP(fp) - PGROUNDDOWN(fp) == PGSIZE) {
+        ra = *(uint64 *)(fp - 8);
+        printf("%p\n", (void*)ra);
+        fp = *(uint64 *)(fp - 16);
+    }
+    return ;
+}

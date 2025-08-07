@@ -88,6 +88,7 @@ entry("fstatat");
 entry("ioctl");
 entry("syslog");
 entry("faccessat");
+entry("fchmodat");
 entry("sysinfo");
 entry("clock_nanosleep");
 entry("copy_file_range");

@@ -77,6 +77,7 @@ extern uint64 sys_kill(void);
 extern uint64 sys_execve(void);
 extern uint64 sys_fstat(void);
 extern uint64 sys_chdir(void);
+extern uint64 sys_fchmodat(void);
 extern uint64 sys_dup(void);
 extern uint64 sys_getpid(void);
 extern uint64 sys_getppid(void);
@@ -244,6 +245,7 @@ static uint64 (*syscalls[])(void) = {
     [SYS_copy_file_range] sys_copy_file_range,
     [SYS_ftruncate] sys_ftruncate,
     [SYS_splice] sys_splice,
+    [SYS_fchmodat] sys_fchmodat,
 };
 
 void syscall(void) {

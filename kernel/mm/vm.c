@@ -39,8 +39,12 @@ pagetable_t kvmmake(void) {
     // uart registers
     kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
 
+#ifndef VF2
     // virtio mmio disk interface
     kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
+#endif
+
+    kvmmap(kpgtbl, CLINT, CLINT, 0x10000, PTE_R | PTE_W);
 
     // PLIC
     kvmmap(kpgtbl, PLIC, PLIC, 0x400000, PTE_R | PTE_W);
@@ -75,12 +79,19 @@ void kvminit(void) {
 void kvminithart() {
 #ifdef RISCV
     // wait for any previous writes to the page table memory to finish.
+    printf("kvminithart come here\n");
     sfence_vma();
+    printf("kvminithart finish first sfence_vma\n");
+
+    printf("Current stack pointer: %lx\n", r_sp());
+    printf("etext: %lx, PHYSTOP: %lx\n", (uint64)etext, (uint64)PHYSTOP);
 
     w_satp(MAKE_SATP(kernel_pagetable));
+    printf("kvminithart finish w_satp\n");
 
     // flush stale entries from the TLB.
     sfence_vma();
+    printf("kvminithart finish second sfence_vma\n");
 #endif
 #ifdef LOONGARCH
     w_csr_pgdl((uint64)kernel_pagetable);

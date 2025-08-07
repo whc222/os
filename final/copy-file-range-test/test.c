@@ -102,7 +102,7 @@ void* xmalloc(size_t n) {
 int xopen(const char* path, int flags, mode_t mode) {
   int ret = open(path, flags, mode);
   if (ret < 0)
-    die("open (\"%s\", 0x%x, 0%o)", path, flags, mode);
+    die("open (\"%s\", 0x%x, 0%ld)", path, flags, mode);
   return ret;
 }
 
