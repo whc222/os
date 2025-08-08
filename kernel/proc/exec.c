@@ -139,6 +139,8 @@ int execve(char *path, char **argv, char **envp) {
         ustack[argc] = sp;
     }
     ustack[argc] = 0;
+
+    // Build auxv first (we will lay out as: argc | argv[] | envp[] | auxv[])
     uint64 aux[MAX_AT * 2];
     int index = 0;
     AUXV(AT_HWCAP, 0);
@@ -146,7 +148,7 @@ int execve(char *path, char **argv, char **envp) {
     AUXV(AT_PHDR, elf.phoff);
     AUXV(AT_PHENT, elf.phentsize);
     AUXV(AT_PHNUM, elf.phnum);
-    AUXV(AT_BASE, 0);  // Remain for dynamic linking
+    AUXV(AT_BASE, 0);
     AUXV(AT_ENTRY, elf.entry);
     AUXV(AT_UID, p->uid);
     AUXV(AT_EUID, has_setuid ? file_uid : p->euid);
@@ -156,32 +158,38 @@ int execve(char *path, char **argv, char **envp) {
     AUXV(AT_RANDOM, sp);
     AUXV(AT_NULL, 0);
 
-    sp -= sizeof(aux);
-    if (copyout(pagetable, sp, (char *)aux, sizeof(aux)) < 0) {
-        goto bad;
-    }
+    uint64 aux_bytes = (uint64)index * sizeof(uint64);
+    uint64 argv_bytes = (argc + 1) * sizeof(uint64);
+    uint64 env_bytes = (envc + 1) * sizeof(uint64);
 
-    // Always push environment pointers array (even if empty)
-    // We'll copy it to the correct location after setting up argv
-
-    // push the array of argv[] pointers.
-    sp -= (argc + 1) * sizeof(uint64);
+    // Keep stack 16-byte aligned before laying out pointer tables
     sp -= sp % 16;
+
+    // Place auxv (highest among the tables)
+    sp -= aux_bytes;
     if (sp < stackbase) goto bad;
-    if (copyout(pagetable, sp, (char *)ustack, (argc + 1) * sizeof(uint64)) < 0) goto bad;
+    if (copyout(pagetable, sp, (char *)aux, aux_bytes) < 0) goto bad;
 
-    // arguments to user main(argc, argv)
-    // argc is returned via the system call return
-    // value, which goes in a0.
-    p->trapframe->a1 = sp;
-    
-    // Calculate correct envp position and copy envp array there
-    uint64 envp_correct = sp + (argc + 1) * sizeof(uint64);
-    if (copyout(pagetable, envp_correct, (char *)estack, (envc + 1) * sizeof(uint64)) < 0) goto bad;
-    p->trapframe->a2 = envp_correct;
+    // Place envp[] just below auxv
+    sp -= env_bytes;
+    if (sp < stackbase) goto bad;
+    if (copyout(pagetable, sp, (char *)estack, env_bytes) < 0) goto bad;
+    uint64 envp_ptr = sp;
 
+    // Place argv[] below envp[]
+    sp -= argv_bytes;
+    if (sp < stackbase) goto bad;
+    if (copyout(pagetable, sp, (char *)ustack, argv_bytes) < 0) goto bad;
+    uint64 argv_ptr = sp;
+
+    // Finally place argc at the bottom
     sp -= sizeof(uint64);
+    if (sp < stackbase) goto bad;
     if (copyout(pagetable, sp, (char *)&argc, sizeof(uint64)) < 0) goto bad;
+
+    // Set registers to conventional values (argv/envp pointers)
+    p->trapframe->a1 = argv_ptr;
+    p->trapframe->a2 = envp_ptr;
 
     // Save program name for debugging.
     for (last = s = path; *s; s++)

@@ -219,7 +219,7 @@ void clockintr() {
 
     // 使用SBI调用设置下一次时钟中断
     // 1000000是约0.1秒
-    SBI_SET_TIMER(r_time() + 1000000);
+    SBI_SET_TIMER(r_time() + 100000);
 }
 
 // check if it's an external interrupt or software interrupt,

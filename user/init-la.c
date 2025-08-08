@@ -21,6 +21,9 @@ char *git_testcode[10] = {"busybox", "sh", "git_testcode.sh", NULL};
 char *busybox_echo_testcode[10] = {
     "busybox", "sh", "-c", "echo \"hello world\" > README.md", NULL
   };
+char *busybox_ls_testcode[10] = {
+    "busybox", "ls", NULL
+  };
 
 // char *basic_name[] = {"pipe"};
 
@@ -462,6 +465,8 @@ void test_on_site() {
     }
     wait(0);
 
+    printf("finish the echo\n");
+
     return ;
 }
 
@@ -482,9 +487,9 @@ int main() {
 
     // test_pre();
 
-    test_final();
+    // test_final();
 
-    // test_on_site();
+    test_on_site();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();
