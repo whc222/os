@@ -152,62 +152,12 @@ uint64 sys_fstat(void) {
 }
 
 uint64 sys_statx(void) {
-    int dirfd, flags;
-    uint mask;
-    uint64 stx_uaddr;
-    char pathname[MAXPATH];
-    struct statx stx;
-    struct kstat kst;
+    struct file *f;
+    uint64 st;  // user pointer to struct stat
+    argaddr(4, &st);
+    if (argfd(0, 0, &f) < 0) return -1;
 
-    argint(0, &dirfd);
-    // pathname may be NULL or "" (with AT_EMPTY_PATH)
-    // If user passes a non-NULL pointer, fetch string; otherwise, set empty
-    if (argstr(1, pathname, MAXPATH) < 0) {
-        pathname[0] = '\0';
-    }
-    argint(2, &flags);
-    argint(3, (int*)&mask);
-    argaddr(4, &stx_uaddr);
-
-    // Handle AT_EMPTY_PATH: stat the opened file referred by dirfd
-    if (pathname[0] == '\0' && (flags & 0x1000) /* AT_EMPTY_PATH */) {
-        struct file *f;
-        if (argfd(0, 0, &f) < 0) return -1;
-        // Prefer dedicated statx on file if available, else map from kstat
-        if (get_fops()->statx(f, (uint64)&stx) == 0) {
-            if (copyout(myproc()->pagetable, stx_uaddr, (char*)&stx, sizeof(stx)) < 0) return -1;
-            return 0;
-        }
-        if (get_fops()->fstat(f, (uint64)&kst) < 0) return -1;
-    } else {
-        // Resolve absolute path against dirfd (or cwd)
-        const char *base = (dirfd == AT_FDCWD) ? myproc()->cwd.path
-                                               : myproc()->ofile[dirfd]->f_path;
-        char abs[MAXPATH] = {0};
-        get_absolute_path(pathname, base, abs);
-        // Query via kstat first
-        if (vfs_ext_stat(abs, &kst) < 0) return -1;
-    }
-
-    // Map kstat -> statx (best-effort)
-    memset(&stx, 0, sizeof(stx));
-    stx.stx_blksize = kst.st_blksize;
-    stx.stx_nlink = kst.st_nlink;
-    stx.stx_uid = kst.st_uid;
-    stx.stx_gid = kst.st_gid;
-    stx.stx_mode = (uint16)kst.st_mode;
-    stx.stx_ino = kst.st_ino;
-    stx.stx_size = kst.st_size;
-    stx.stx_blocks = kst.st_blocks;
-    stx.stx_atime.tv_sec = kst.st_atime_sec;
-    stx.stx_atime.tv_nsec = (uint32)kst.st_atime_nsec;
-    stx.stx_ctime.tv_sec = kst.st_ctime_sec;
-    stx.stx_ctime.tv_nsec = (uint32)kst.st_ctime_nsec;
-    stx.stx_mtime.tv_sec = kst.st_mtime_sec;
-    stx.stx_mtime.tv_nsec = (uint32)kst.st_mtime_nsec;
-
-    if (copyout(myproc()->pagetable, stx_uaddr, (char*)&stx, sizeof(stx)) < 0) return -1;
-    return 0;
+    return get_fops()->statx(f, st);
 }
 
 // Create the path new as a link to the same inode as old.
@@ -561,78 +511,62 @@ uint64 sys_execve(void) {
         envp[0] = 0;
     }
 
-    // Lightweight DEBUG: trace git-related exec argv/env; also inject GIT_DIR/GIT_WORK_TREE when缺失
+    // 直接补齐 GIT_DIR/GIT_WORK_TREE/GIT_PAGER（不做 git 检测；使用栈上 cwd 缓冲）
     do {
-        int is_git = 0;
-        if (k_str_contains(path, "git")) is_git = 1;
-        if (!is_git && argv[0] && k_str_contains(argv[0], "git")) is_git = 1;
-        if (is_git) {
-            const char *a0 = argv[0] ? argv[0] : "";
-            const char *a1 = argv[1] ? argv[1] : "";
-            const char *a2 = argv[2] ? argv[2] : "";
-            printf("DEBUG: exec git path='%s' argv0='%s' argv1='%s' argv2='%s'\n", path, a0, a1, a2);
-            int have_git_dir = 0, have_git_work_tree = 0, env_count = 0;
-            for (; envp[env_count] && env_count < NELEM(envp); env_count++) {
-                char *e = envp[env_count];
-                if (!e) break;
-                if (e[0]=='G' && e[1]=='I' && e[2]=='T' && e[3]=='_') {
-                    if (!strncmp(e, "GIT_DIR=", 8)) have_git_dir = 1;
-                    if (!strncmp(e, "GIT_WORK_TREE=", 14)) have_git_work_tree = 1;
-                }
-                if ((e[0]=='P' && e[1]=='W' && e[2]=='D' && e[3]=='=')) {
-                    printf("DEBUG: exec env %s\n", e);
-                }
-            }
-            if (!have_git_dir || !have_git_work_tree) {
-                char gitdir_path[MAXPATH];
-                char worktree_path[MAXPATH];
-                strncpy(worktree_path, myproc()->cwd.path, MAXPATH);
-                worktree_path[MAXPATH-1] = '\0';
-                strncpy(gitdir_path, worktree_path, MAXPATH);
-                gitdir_path[MAXPATH-1] = '\0';
-                if (strlen(gitdir_path) + 5 < MAXPATH) {
-                    strcat(gitdir_path, "/.git");
-                    if (vfs_ext_is_dir(gitdir_path) == EOK) {
-                        if (!have_git_dir && env_count + 2 < NELEM(envp)) {
-                            char *v1 = kalloc();
-                            char *v2 = kalloc();
-                            if (v1 && v2) {
-                                snprintf(v1, PGSIZE, "GIT_DIR=%s", gitdir_path);
-                                snprintf(v2, PGSIZE, "GIT_WORK_TREE=%s", worktree_path);
-                                envp[env_count++] = v1;
-                                envp[env_count++] = v2;
-                                envp[env_count] = 0;
-                                printf("DEBUG: exec env %s\n", v1);
-                                printf("DEBUG: exec env %s\n", v2);
-                            } else {
-                                if (v1) kfree(v1);
-                                if (v2) kfree(v2);
-                            }
-                        }
-                    }
-                }
-            }
+        int env_count = 0;
+        int have_git_dir = 0;
+        int have_git_work_tree = 0;
+        int have_git_pager = 0;
 
-            // Ensure pager does not fail: default to 'cat' when GIT_PAGER is missing
-            {
-                int have_git_pager = 0;
-                for (int ei = 0; envp[ei] && ei < NELEM(envp); ei++) {
-                    char *e = envp[ei];
-                    if (!e) break;
-                    if (!strncmp(e, "GIT_PAGER=", 10)) { have_git_pager = 1; break; }
-                }
-                if (!have_git_pager && env_count + 1 < NELEM(envp)) {
-                    char *v3 = kalloc();
-                    if (v3) {
-                        snprintf(v3, PGSIZE, "GIT_PAGER=cat");
-                        envp[env_count++] = v3;
-                        envp[env_count] = 0;
-                        printf("DEBUG: exec env %s\n", v3);
-                    }
-                }
+        for (; env_count < NELEM(envp) && envp[env_count]; env_count++) {
+            char *e = envp[env_count];
+            if (!e) break;
+            if (e[0]=='G' && e[1]=='I' && e[2]=='T' && e[3]=='_') {
+                if (!strncmp(e, "GIT_DIR=", 8)) have_git_dir = 1;
+                if (!strncmp(e, "GIT_WORK_TREE=", 14)) have_git_work_tree = 1;
+                if (!strncmp(e, "GIT_PAGER=", 10)) have_git_pager = 1;
             }
         }
+
+        int remaining = (int)NELEM(envp) - env_count - 1; // 预留一个NULL
+        if (remaining <= 0) break;
+
+        char *cwd_buf = kalloc();
+        if (!cwd_buf) break;
+        snprintf(cwd_buf, PGSIZE, "%s", myproc()->cwd.path);
+
+        if (!have_git_dir && remaining > 0) {
+            char *v1 = kalloc();
+            if (v1) {
+                snprintf(v1, PGSIZE, "GIT_DIR=%s/.git", cwd_buf);
+                envp[env_count++] = v1;
+                envp[env_count] = 0;
+                remaining--;
+            }
+        }
+
+        if (!have_git_work_tree && remaining > 0) {
+            char *v2 = kalloc();
+            if (v2) {
+                snprintf(v2, PGSIZE, "GIT_WORK_TREE=%s", cwd_buf);
+                envp[env_count++] = v2;
+                envp[env_count] = 0;
+                remaining--;
+            }
+        }
+
+        if (!have_git_pager && remaining > 0) {
+            char *v3 = kalloc();
+            if (v3) {
+                snprintf(v3, PGSIZE, "GIT_PAGER=cat");
+                envp[env_count++] = v3;
+                envp[env_count] = 0;
+            }
+        }
+        kfree(cwd_buf);
     } while (0);
+
+    // printf("come here\n");
 
     // int l = strlen(path);
     // if (strncmp(path + l - 7, "busybox", 7) == 0) {
@@ -662,6 +596,7 @@ uint64 sys_execve(void) {
     // printf("------------------- before execve ------------------- trapframe->era=%lx
     // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
     int ret = execve(path, argv, envp);
+    // printf("after execve\n");
     // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx
     // r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry()); Clean up
     // allocated memory - only free non-null pointers
@@ -680,6 +615,8 @@ uint64 sys_execve(void) {
     return ret;
 
 bad:
+
+    printf("bad\n");
     // Clean up any allocated memory on failure
     for (i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
         kfree(argv[i]);
@@ -694,6 +631,7 @@ bad:
 
 uint64 sys_exec(void) {
     myproc()->trapframe->a2 = 0;
+    // printf("sys_exec call the sys_execve\n");
     return sys_execve();
 }
 

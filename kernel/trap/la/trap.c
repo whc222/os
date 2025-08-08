@@ -242,7 +242,7 @@ void kerneltrap() {
 
     if ((which_dev = devintr()) == 0) {
         printf("estat %x\n", r_csr_estat());
-        printf("era=%ld eentry=%ld\n", r_csr_era(), r_csr_eentry());
+        printf("era=%lx eentry=%lx\n", r_csr_era(), r_csr_eentry());
         panic("kerneltrap");
     }
 

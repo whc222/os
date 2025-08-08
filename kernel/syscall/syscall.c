@@ -269,11 +269,7 @@ void syscall(void) {
         printf("%d %s: syscall %d\n", p->pid, p->name, num);
         p->trapframe->a0 = syscalls[num]();
     } else {
-        if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {
-            printf("DEBUG: unknown sys call pid=%d name=%s num=%d\n", p->pid, p->name, num);
-        } else {
-            printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);
-        }
+        printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);
         p->trapframe->a0 = -1;
     }
 }

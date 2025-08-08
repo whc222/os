@@ -277,7 +277,10 @@ int execve(char *path, char **argv, char **envp) {
     int has_setuid = 0, has_setgid = 0;
     uint file_uid = 0, file_gid = 0;
 
-    if ((ip = namei(path)) == 0) return -1;
+    if ((ip = namei(path)) == 0) {
+        printf("namei failed\n");
+        return -1;
+    }
     ip->i_op->lock(ip);
 
     // 检查文件的setuid/setgid位

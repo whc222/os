@@ -351,7 +351,7 @@ void test_on_site() {
         fchmodat(AT_FDCWD, "/tmp/.gitconfig", 0666, 0);
     }
 
-    chdir(bb_path_musl);
+    chdir(bb_path_glibc);
 
     char *env[] = {"HOME=/tmp", "PATH=/bin", NULL};
 
@@ -388,9 +388,9 @@ int main() {
 
     // test_pre();
 
-    // test_final();
+    test_final();
 
-    test_on_site();
+    // test_on_site();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

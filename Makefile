@@ -544,7 +544,7 @@ endif
 
 # RISC-V QEMU options
 QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
-QEMUOPTS_RV += -drive file=sdcard-rv-site.img,if=none,format=raw,id=x0
+QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 
