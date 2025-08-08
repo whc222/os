@@ -78,6 +78,8 @@ extern uint64 sys_execve(void);
 extern uint64 sys_fstat(void);
 extern uint64 sys_chdir(void);
 extern uint64 sys_fchmodat(void);
+extern uint64 sys_fchown(void);
+extern uint64 sys_fchownat(void);
 extern uint64 sys_dup(void);
 extern uint64 sys_getpid(void);
 extern uint64 sys_getppid(void);
@@ -249,6 +251,8 @@ static uint64 (*syscalls[])(void) = {
     [SYS_ftruncate] sys_ftruncate,
     [SYS_splice] sys_splice,
     [SYS_fchmodat] sys_fchmodat,
+    [SYS_fchown] sys_fchown,
+    [SYS_fchownat] sys_fchownat,
     [SYS_symlinkat] sys_symlinkat,
     [SYS_fsync] sys_fsync,
     [SYS_fdatasync] sys_fdatasync,
@@ -262,7 +266,7 @@ void syscall(void) {
     if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
         // Use num to lookup the system call function for num, call it,
         // and store its return value in p->trapframe->a0
-        // printf("%d %s: syscall %d\n", p->pid, p->name, num);
+        printf("%d %s: syscall %d\n", p->pid, p->name, num);
         p->trapframe->a0 = syscalls[num]();
     } else {
         if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {

@@ -1277,3 +1277,25 @@ uint64 sys_fchmodat(void) {
     
     return 0;
 }
+
+// Minimal stubs for ownership changing to satisfy libc/tools expectations.
+// For our single-user environment, just succeed without changing anything.
+uint64 sys_fchown(void) {
+    int fd, owner, group;
+    argint(0, &fd);
+    argint(1, &owner);
+    argint(2, &group);
+    // Validate fd if desired, but we can just return success.
+    return 0;
+}
+
+uint64 sys_fchownat(void) {
+    int dirfd, owner, group, flags;
+    char path[MAXPATH];
+    argint(0, &dirfd);
+    if (argstr(1, path, MAXPATH) < 0) return -1;
+    argint(2, &owner);
+    argint(3, &group);
+    argint(4, &flags);
+    return 0;
+}

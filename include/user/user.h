@@ -225,6 +225,8 @@ int faccessat(int dirfd, const char *pathname, int mode, int flags);
 int fchmodat(int dirfd, const char *pathname, int mode, int flags);
 int sysinfo(struct sysinfo *info);
 int clock_nanosleep(int clockid, int flags, const struct timespec *req, struct timespec *rem);
+int fchownat(int dirfd, const char *pathname, int owner, int group, int flags);
+int fchown(int fd, int owner, int group);
 
 #define O_RDONLY 0x000
 #define O_WRONLY 0x001

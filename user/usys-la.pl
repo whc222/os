@@ -99,3 +99,5 @@ entry("fchmodat");
 entry("symlinkat");
 entry("fsync");
 entry("fdatasync");
+entry("fchownat");
+entry("fchown");

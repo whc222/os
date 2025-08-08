@@ -475,7 +475,7 @@ int main() {
     dup(0);  // stdout
     dup(0);  // stderr
 
-    // mkdirat(AT_FDCWD, "/proc", 0666);
+    mkdirat(AT_FDCWD, "/proc", 0666);
     mkdirat(AT_FDCWD, "/tmp", 0777);
 
     // basic测试，目前是正确的

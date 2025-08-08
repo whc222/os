@@ -1,0 +1,408 @@
+loongarch64-linux-gnu-gcc -Wall -Werror -O -fno-omit-frame-pointer -ggdb -gdwarf-2 -MD -ffreestanding -fno-common -nostdlib -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc -fno-builtin-free -fno-builtin-memcpy -Wno-main -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf -I./include -I./include/fs/ext4 -D QEMU -D LOONGARCH -Wno-unused-function -fno-stack-protector -fno-pie -no-pie -static -nostartfiles -fno-pic -Wno-shift-overflow -c -o kernel/proc/exec-la.o kernel/proc/exec.c
+loongarch64-linux-gnu-gcc -Wall -Werror -O -fno-omit-frame-pointer -ggdb -gdwarf-2 -MD -ffreestanding -fno-common -nostdlib -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc -fno-builtin-free -fno-builtin-memcpy -Wno-main -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf -I./include -I./include/fs/ext4 -D QEMU -D LOONGARCH -Wno-unused-function -fno-stack-protector -fno-pie -no-pie -static -nostartfiles -fno-pic -Wno-shift-overflow -c -o kernel/syscall/sysfile-la.o kernel/syscall/sysfile.c
+loongarch64-linux-gnu-ld -z max-page-size=4096 -static -nostdlib -T kernel/la/kernel.ld -o kernel-la boot/la/entry.o boot/main-la.o boot/la/initcode.o kernel/drive/uart-la.o kernel/fs/VFS_block-la.o kernel/fs/VFS_ext-la.o kernel/fs/bio-la.o kernel/fs/console-la.o kernel/fs/pipe-la.o kernel/fs/ramdisk-la.o kernel/lock/sleeplock-la.o kernel/lock/spinlock-la.o kernel/mm/buddy-la.o kernel/mm/kalloc-la.o kernel/mm/vm-la.o kernel/proc/exec-la.o kernel/proc/proc-la.o kernel/syscall/syscall-la.o kernel/syscall/sysfile-la.o kernel/syscall/sysproc-la.o kernel/syscall/syssig-la.o kernel/trap/signal-la.o kernel/util/futex-la.o kernel/util/printf-la.o kernel/util/qsort-la.o kernel/util/string-la.o kernel/fs/lwext4/ext4-la.o kernel/fs/lwext4/ext4_balloc-la.o kernel/fs/lwext4/ext4_bcache-la.o kernel/fs/lwext4/ext4_bitmap-la.o kernel/fs/lwext4/ext4_block_group-la.o kernel/fs/lwext4/ext4_blockdev-la.o kernel/fs/lwext4/ext4_crc32-la.o kernel/fs/lwext4/ext4_debug-la.o kernel/fs/lwext4/ext4_dir-la.o kernel/fs/lwext4/ext4_dir_idx-la.o kernel/fs/lwext4/ext4_extent-la.o kernel/fs/lwext4/ext4_fs-la.o kernel/fs/lwext4/ext4_hash-la.o kernel/fs/lwext4/ext4_ialloc-la.o kernel/fs/lwext4/ext4_inode-la.o kernel/fs/lwext4/ext4_journal-la.o kernel/fs/lwext4/ext4_mbr-la.o kernel/fs/lwext4/ext4_mkfs-la.o kernel/fs/lwext4/ext4_super-la.o kernel/fs/lwext4/ext4_trans-la.o kernel/fs/lwext4/ext4_xattr-la.o kernel/fs/vfs/file-la.o kernel/fs/vfs/fs-la.o kernel/fs/vfs/inode-la.o kernel/fs/vfs/ops-la.o  kernel/drive/la/pci-la.o kernel/drive/la/virtio_disk-la.o kernel/drive/la/virtio_pci-la.o kernel/drive/la/virtio_ring-la.o kernel/trap/la/apic-la.o kernel/trap/la/extioi-la.o kernel/trap/la/trap-la.o kernel/trap/la/kernelvec-la.o kernel/trap/la/merror-la.o kernel/trap/la/sigtrampoline-la.o kernel/trap/la/swtch-la.o kernel/trap/la/tlbrefill-la.o kernel/trap/la/uservec-la.o 
+loongarch64-linux-gnu-objdump -S kernel-la > kernel-la.asm
+loongarch64-linux-gnu-objdump -t kernel-la | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$/d' > kernel-la.sym
+qemu-system-loongarch64 -kernel kernel-la -m 1G -nographic -smp 1 -drive file=sdcard-la.img,if=none,format=raw,id=x0 -device virtio-blk-pci,drive=x0 -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0 -rtc base=utc
+
+[1m[95m██████  ██▓███   ██▀███   ██▓ ███▄    █   ▄████  ▒█████    ██████ 
+[0m[1m[95m▒██    ▒ ▓██░  ██▒▓██ ▒ ██▒▓██▒ ██ ▀█   █  ██▒ ▀█▒▒██▒  ██▒▒██    ▒ 
+[0m[1m[95m░ ▓██▄   ▓██░ ██▓▒▓██ ░▄█ ▒▒██▒▓██  ▀█ ██▒▒██░▄▄▄░▒██░  ██▒░ ▓██▄   
+[0m[1m[95m  ▒   ██▒▒██▄█▓▒ ▒▒██▀▀█▄  ░██░▓██▒  ▐▌██▒░▓█  ██▓▒██   ██░  ▒   ██▒
+[0m[1m[95m▒██████▒▒▒██▒ ░  ░░██▓ ▒██▒░██░▒██░   ▓██░░▒▓███▀▒░ ████▓▒░▒██████▒▒
+[0m[1m[95m▒ ▒▓▒ ▒ ░▒▓▒░ ░  ░░ ▒▓ ░▒▓░░▓  ░ ▒░   ▒ ▒  ░▒   ▒ ░ ▒░▒░▒░ ▒ ▒▓▒ ▒ ░
+[0m[1m[95m░ ░▒  ░ ░░▒ ░       ░▒ ░ ▒░ ▒ ░░ ░░   ░ ▒░  ░   ░   ░ ▒ ▒░ ░ ░▒  ░ ░
+[0m[1m[95m░  ░  ░  ░░         ░░   ░  ▒ ░   ░   ░ ░ ░ ░   ░ ░ ░ ░ ▒  ░  ░  ░  
+[0m[1m[95m      ░              ░      ░           ░       ░     ░ ░        ░  
+[0m[1m[95m                                                                    
+[0m
+0 16 0
+buddy_init: memory range [0x9000000090000000, 0x90000000b0000000), size=512 MB, level=15, managing=128 MB
+init_fs_table finished
+found modern virtio pci device.
+use_msix: 0
+common cfg mapped at: 0x0000000040000000
+isr cfg mapped at: 0x0000000040001000
+device cfg mapped at: 0x0000000040002000
+notify base: 0x0000000040003000, notify off multiplier: 4
+queue_0 max size: 256
+sz: 12392
+fs_init done
+vfs_ext4_blockdev_init: ph_bsize=512, ph_bcnt=8388608
+fs_mount done: 0
+1 initcode: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='console', flags=0x2, mode=0384
+1 initcode: syscall 23
+1 initcode: syscall 23
+1 initcode: syscall 34
+DEBUG: sys_mkdirat called with dirfd=-100, path='/proc', mode=0438
+DEBUG: sys_mkdirat - resolved absolute path='/proc'
+DEBUG: vfs_ext_mkdir called with path='/proc', mode=438
+DEBUG: ext4_dir_mk called with path='/proc'
+DEBUG: ext4_dir_mk - checking if directory already exists: /proc
+DEBUG: ext4_dir_mk - directory already exists: /proc
+DEBUG: ext4_dir_mk - returning 0 for path='/proc'
+DEBUG: ext4_dir_mk returned 0 for path='/proc'
+DEBUG: ext4_mode_set returned 0 for path='/proc'
+DEBUG: sys_mkdirat - vfs_ext_mkdir returned 0
+DEBUG: sys_mkdirat - success for path='/proc'
+1 initcode: syscall 34
+DEBUG: sys_mkdirat called with dirfd=-100, path='/tmp', mode=0511
+DEBUG: sys_mkdirat - resolved absolute path='/tmp'
+DEBUG: vfs_ext_mkdir called with path='/tmp', mode=511
+DEBUG: ext4_dir_mk called with path='/tmp'
+DEBUG: ext4_dir_mk - checking if directory already exists: /tmp
+DEBUG: ext4_dir_mk - directory already exists: /tmp
+DEBUG: ext4_dir_mk - returning 0 for path='/tmp'
+DEBUG: ext4_dir_mk returned 0 for path='/tmp'
+DEBUG: ext4_mode_set returned 0 for path='/tmp'
+DEBUG: sys_mkdirat - vfs_ext_mkdir returned 0
+DEBUG: sys_mkdirat - success for path='/tmp'
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START interrupts-musl ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+2 initcode: syscall 55
+2 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+3 initcode: syscall 55
+3 initcode: syscall 93
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END interrupts-musl ####
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START interrupts-glibc ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+4 initcode: syscall 55
+4 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+5 initcode: syscall 55
+5 initcode: syscall 93
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END interrupts-glibc ####
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START copyfilerange-musl ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+6 initcode: syscall 55
+6 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+7 initcode: syscall 55
+7 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+8 initcode: syscall 55
+8 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+9 initcode: syscall 55
+9 initcode: syscall 93
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END copyfilerange-musl ####
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START copyfilerange-glibc ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+10 initcode: syscall 55
+10 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+11 initcode: syscall 55
+11 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+12 initcode: syscall 55
+12 initcode: syscall 93
+1 initcode: syscall 1
+1 initcode: syscall 3
+13 initcode: syscall 55
+13 initcode: syscall 93
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END copyfilerange-glibc ####
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START splice-musl ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+14 initcode: syscall 221
+14 test_splice: syscall 96
+14 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x8242, mode=0420
+DEBUG: vfs_ext_openat called with path='/musl/testfile.txt', flags=0x8242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /musl/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /musl/testfile.txt
+14 test_splice: syscall 64
+14 test_splice: syscall 59
+14 test_splice: syscall 76
+14 test_splice: syscall 29
+14 test_splice: syscall 66
+Test 1: Expected -1, got -1 (errno=1)
+14 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+15 initcode: syscall 221
+15 test_splice: syscall 96
+15 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x8242, mode=0420
+DEBUG: vfs_ext_openat called with path='/musl/testfile.txt', flags=0x8242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /musl/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /musl/testfile.txt
+15 test_splice: syscall 64
+15 test_splice: syscall 59
+15 test_splice: syscall 76
+15 test_splice: syscall 29
+15 test_splice: syscall 66
+Test 2: Expected 0, got 0
+15 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+16 initcode: syscall 221
+16 test_splice: syscall 96
+16 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x8242, mode=0420
+DEBUG: vfs_ext_openat called with path='/musl/testfile.txt', flags=0x8242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /musl/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /musl/testfile.txt
+16 test_splice: syscall 64
+16 test_splice: syscall 59
+16 test_splice: syscall 76
+16 test_splice: syscall 29
+16 test_splice: syscall 66
+Test 3: Expected 5, got 5
+16 test_splice: syscall 63
+16 test_splice: syscall 66
+Test 3 read: world
+16 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+17 initcode: syscall 221
+17 test_splice: syscall 96
+17 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x8242, mode=0420
+DEBUG: vfs_ext_openat called with path='/musl/testfile.txt', flags=0x8242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /musl/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /musl/testfile.txt
+17 test_splice: syscall 64
+17 test_splice: syscall 59
+17 test_splice: syscall 64
+17 test_splice: syscall 76
+17 test_splice: syscall 29
+17 test_splice: syscall 66
+Test 4: Expected 3, got 3
+17 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+18 initcode: syscall 221
+18 test_splice: syscall 96
+18 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x8242, mode=0420
+DEBUG: vfs_ext_openat called with path='/musl/testfile.txt', flags=0x8242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /musl/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /musl/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /musl/testfile.txt
+18 test_splice: syscall 64
+18 test_splice: syscall 59
+18 test_splice: syscall 64
+18 test_splice: syscall 76
+18 test_splice: syscall 29
+18 test_splice: syscall 66
+Test 5: Expected -1, got -1 (errno=1)
+18 test_splice: syscall 57
+18 test_splice: syscall 57
+18 test_splice: syscall 57
+18 test_splice: syscall 35
+18 test_splice: syscall 94
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END splice-musl ####
+1 initcode: syscall 49
+1 initcode: syscall 64
+#### OS COMP TEST GROUP START splice-glibc ####
+1 initcode: syscall 1
+1 initcode: syscall 3
+19 initcode: syscall 221
+19 test_splice: syscall 214
+19 test_splice: syscall 214
+19 test_splice: syscall 96
+19 test_splice: syscall 99
+19 test_splice: syscall 261
+19 test_splice: syscall 78
+DEBUG: sys_readlinkat path='/proc/self/exe' (abs='/proc/self/exe'), bufsize=4096
+DEBUG: sys_readlinkat failed for '/proc/self/exe' rc=-2
+19 test_splice: syscall 278
+19 test_splice: syscall 214
+19 test_splice: syscall 214
+19 test_splice: syscall 214
+19 test_splice: syscall 226
+19 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x242, mode=0420
+DEBUG: vfs_ext_openat called with path='/glibc/testfile.txt', flags=0x242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /glibc/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /glibc/testfile.txt
+19 test_splice: syscall 64
+19 test_splice: syscall 59
+19 test_splice: syscall 76
+19 test_splice: syscall 291
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbd70, remaining len = 256, copied = 0
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbcf8, remaining len = 120, copied = 0
+19 test_splice: syscall 64
+Test 1: Expected -1, got -1 (errno=1)
+19 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+20 initcode: syscall 221
+20 test_splice: syscall 214
+20 test_splice: syscall 214
+20 test_splice: syscall 96
+20 test_splice: syscall 99
+20 test_splice: syscall 261
+20 test_splice: syscall 78
+DEBUG: sys_readlinkat path='/proc/self/exe' (abs='/proc/self/exe'), bufsize=4096
+DEBUG: sys_readlinkat failed for '/proc/self/exe' rc=-2
+20 test_splice: syscall 278
+20 test_splice: syscall 214
+20 test_splice: syscall 214
+20 test_splice: syscall 214
+20 test_splice: syscall 226
+20 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x242, mode=0420
+DEBUG: vfs_ext_openat called with path='/glibc/testfile.txt', flags=0x242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /glibc/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /glibc/testfile.txt
+20 test_splice: syscall 64
+20 test_splice: syscall 59
+20 test_splice: syscall 76
+20 test_splice: syscall 291
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbd70, remaining len = 256, copied = 0
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbcf8, remaining len = 120, copied = 0
+20 test_splice: syscall 64
+Test 2: Expected 0, got 0
+20 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+21 initcode: syscall 221
+21 test_splice: syscall 214
+21 test_splice: syscall 214
+21 test_splice: syscall 96
+21 test_splice: syscall 99
+21 test_splice: syscall 261
+21 test_splice: syscall 78
+DEBUG: sys_readlinkat path='/proc/self/exe' (abs='/proc/self/exe'), bufsize=4096
+DEBUG: sys_readlinkat failed for '/proc/self/exe' rc=-2
+21 test_splice: syscall 278
+21 test_splice: syscall 214
+21 test_splice: syscall 214
+21 test_splice: syscall 214
+21 test_splice: syscall 226
+21 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x242, mode=0420
+DEBUG: vfs_ext_openat called with path='/glibc/testfile.txt', flags=0x242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /glibc/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /glibc/testfile.txt
+21 test_splice: syscall 64
+21 test_splice: syscall 59
+21 test_splice: syscall 76
+21 test_splice: syscall 291
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbd70, remaining len = 256, copied = 0
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbcf8, remaining len = 120, copied = 0
+21 test_splice: syscall 63
+21 test_splice: syscall 64
+Test 3: Expected 5, got 5
+Test 3 read: world
+21 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+22 initcode: syscall 221
+22 test_splice: syscall 214
+22 test_splice: syscall 214
+22 test_splice: syscall 96
+22 test_splice: syscall 99
+22 test_splice: syscall 261
+22 test_splice: syscall 78
+DEBUG: sys_readlinkat path='/proc/self/exe' (abs='/proc/self/exe'), bufsize=4096
+DEBUG: sys_readlinkat failed for '/proc/self/exe' rc=-2
+22 test_splice: syscall 278
+22 test_splice: syscall 214
+22 test_splice: syscall 214
+22 test_splice: syscall 214
+22 test_splice: syscall 226
+22 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x242, mode=0420
+DEBUG: vfs_ext_openat called with path='/glibc/testfile.txt', flags=0x242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /glibc/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /glibc/testfile.txt
+22 test_splice: syscall 64
+22 test_splice: syscall 59
+22 test_splice: syscall 64
+22 test_splice: syscall 76
+22 test_splice: syscall 291
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbd70, remaining len = 256, copied = 0
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbcf8, remaining len = 120, copied = 0
+22 test_splice: syscall 64
+Test 4: Expected 3, got 3
+22 test_splice: syscall 94
+1 initcode: syscall 1
+1 initcode: syscall 3
+23 initcode: syscall 221
+23 test_splice: syscall 214
+23 test_splice: syscall 214
+23 test_splice: syscall 96
+23 test_splice: syscall 99
+23 test_splice: syscall 261
+23 test_splice: syscall 78
+DEBUG: sys_readlinkat path='/proc/self/exe' (abs='/proc/self/exe'), bufsize=4096
+DEBUG: sys_readlinkat failed for '/proc/self/exe' rc=-2
+23 test_splice: syscall 278
+23 test_splice: syscall 214
+23 test_splice: syscall 214
+23 test_splice: syscall 214
+23 test_splice: syscall 226
+23 test_splice: syscall 56
+DEBUG: sys_openat called with dirfd=-100, path='testfile.txt', flags=0x242, mode=0420
+DEBUG: vfs_ext_openat called with path='/glibc/testfile.txt', flags=0x242
+DEBUG: vfs_ext_openat - ext4_dir_open returned 2 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - trying to open as file: /glibc/testfile.txt (dir_open returned 2)
+DEBUG: vfs_ext_openat - ext4_fopen2 returned 0 for /glibc/testfile.txt
+DEBUG: vfs_ext_openat - successfully opened /glibc/testfile.txt
+23 test_splice: syscall 64
+23 test_splice: syscall 59
+23 test_splice: syscall 64
+23 test_splice: syscall 76
+23 test_splice: syscall 291
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbd70, remaining len = 256, copied = 0
+copyout failed: va0 = 3fffffffb000, dstva = 3fffffffbcf8, remaining len = 120, copied = 0
+23 test_splice: syscall 57
+23 test_splice: syscall 57
+23 test_splice: syscall 57
+23 test_splice: syscall 35
+23 test_splice: syscall 64
+Test 5: Expected -1, got -1 (errno=1)
+23 test_splice: syscall 94
+1 initcode: syscall 64
+#### OS COMP TEST GROUP END splice-glibc ####
+1 initcode: syscall 64
+All tests completed, shutting down system...
+1 initcode: syscall 300

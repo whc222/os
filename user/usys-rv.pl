@@ -97,3 +97,5 @@ entry("splice");
 entry("symlinkat");
 entry("fsync");
 entry("fdatasync");
+entry("fchownat");
+entry("fchown");
