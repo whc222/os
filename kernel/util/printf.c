@@ -175,7 +175,9 @@ void panic(char *s) {
     pr.locking = 0;
     printf("panic: ");
     printf("%s\n", s);
+#ifdef RISCV
     backtrace();
+#endif
     panicked = 1;  // freeze uart output from other CPUs
     for (;;);
 }

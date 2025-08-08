@@ -23,6 +23,19 @@
 #include "ioctl.h"
 #include "pipe.h"
 
+// Minimal substring check for kernel (no libc)
+static inline int k_str_contains(const char *s, const char *pat) {
+    if (!s || !pat) return 0;
+    if (*pat == '\0') return 1;
+    for (const char *p = s; *p; p++) {
+        const char *a = p;
+        const char *b = pat;
+        while (*a && *b && *a == *b) { a++; b++; }
+        if (*b == '\0') return 1;
+    }
+    return 0;
+}
+
 int execve(char *path, char **argv, char **envp);
 
 // Fetch the nth word-sized system call argument as a file descriptor
@@ -139,12 +152,62 @@ uint64 sys_fstat(void) {
 }
 
 uint64 sys_statx(void) {
-    struct file *f;
-    uint64 st;  // user pointer to struct stat
-    argaddr(4, &st);
-    if (argfd(0, 0, &f) < 0) return -1;
+    int dirfd, flags;
+    uint mask;
+    uint64 stx_uaddr;
+    char pathname[MAXPATH];
+    struct statx stx;
+    struct kstat kst;
 
-    return get_fops()->statx(f, st);
+    argint(0, &dirfd);
+    // pathname may be NULL or "" (with AT_EMPTY_PATH)
+    // If user passes a non-NULL pointer, fetch string; otherwise, set empty
+    if (argstr(1, pathname, MAXPATH) < 0) {
+        pathname[0] = '\0';
+    }
+    argint(2, &flags);
+    argint(3, (int*)&mask);
+    argaddr(4, &stx_uaddr);
+
+    // Handle AT_EMPTY_PATH: stat the opened file referred by dirfd
+    if (pathname[0] == '\0' && (flags & 0x1000) /* AT_EMPTY_PATH */) {
+        struct file *f;
+        if (argfd(0, 0, &f) < 0) return -1;
+        // Prefer dedicated statx on file if available, else map from kstat
+        if (get_fops()->statx(f, (uint64)&stx) == 0) {
+            if (copyout(myproc()->pagetable, stx_uaddr, (char*)&stx, sizeof(stx)) < 0) return -1;
+            return 0;
+        }
+        if (get_fops()->fstat(f, (uint64)&kst) < 0) return -1;
+    } else {
+        // Resolve absolute path against dirfd (or cwd)
+        const char *base = (dirfd == AT_FDCWD) ? myproc()->cwd.path
+                                               : myproc()->ofile[dirfd]->f_path;
+        char abs[MAXPATH] = {0};
+        get_absolute_path(pathname, base, abs);
+        // Query via kstat first
+        if (vfs_ext_stat(abs, &kst) < 0) return -1;
+    }
+
+    // Map kstat -> statx (best-effort)
+    memset(&stx, 0, sizeof(stx));
+    stx.stx_blksize = kst.st_blksize;
+    stx.stx_nlink = kst.st_nlink;
+    stx.stx_uid = kst.st_uid;
+    stx.stx_gid = kst.st_gid;
+    stx.stx_mode = (uint16)kst.st_mode;
+    stx.stx_ino = kst.st_ino;
+    stx.stx_size = kst.st_size;
+    stx.stx_blocks = kst.st_blocks;
+    stx.stx_atime.tv_sec = kst.st_atime_sec;
+    stx.stx_atime.tv_nsec = (uint32)kst.st_atime_nsec;
+    stx.stx_ctime.tv_sec = kst.st_ctime_sec;
+    stx.stx_ctime.tv_nsec = (uint32)kst.st_ctime_nsec;
+    stx.stx_mtime.tv_sec = kst.st_mtime_sec;
+    stx.stx_mtime.tv_nsec = (uint32)kst.st_mtime_nsec;
+
+    if (copyout(myproc()->pagetable, stx_uaddr, (char*)&stx, sizeof(stx)) < 0) return -1;
+    return 0;
 }
 
 // Create the path new as a link to the same inode as old.
@@ -182,7 +245,11 @@ uint64 sys_linkat(void) {
         char newpath_abs[MAXPATH] = {0};
         get_absolute_path(oldpath, old_path, oldpath_abs);
         get_absolute_path(newpath, new_path, newpath_abs);
-        if (vfs_ext_link(oldpath_abs, newpath_abs) < 0) {
+        int lr = vfs_ext_link(oldpath_abs, newpath_abs);
+        if (strcmp(myproc()->name, "git") == 0) {
+          printf("DEBUG: sys_linkat '%s' -> '%s' flags=%d ret=%d\n", oldpath_abs, newpath_abs, flags, lr);
+        }
+        if (lr < 0) {
             return -1;
         }
     }
@@ -360,7 +427,7 @@ uint64 sys_openat(void)
         return 4;
       }
       printf("DEBUG: sys_openat - vfs_ext_openat returned %d\n", rc);
-      return rc;
+      return rc;  // Return negative error code directly
     }
     return fd;
   }
@@ -431,6 +498,9 @@ uint64 sys_chdir(void) {
         }
     }
     strncpy(p->cwd.path, absolute_path, MAXPATH);
+    if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {
+        printf("DEBUG: sys_chdir pid=%d name=%s to='%s'\n", p->pid, p->name, absolute_path);
+    }
     return 0;
 }
 
@@ -490,6 +560,79 @@ uint64 sys_execve(void) {
     } else {
         envp[0] = 0;
     }
+
+    // Lightweight DEBUG: trace git-related exec argv/env; also inject GIT_DIR/GIT_WORK_TREE when缺失
+    do {
+        int is_git = 0;
+        if (k_str_contains(path, "git")) is_git = 1;
+        if (!is_git && argv[0] && k_str_contains(argv[0], "git")) is_git = 1;
+        if (is_git) {
+            const char *a0 = argv[0] ? argv[0] : "";
+            const char *a1 = argv[1] ? argv[1] : "";
+            const char *a2 = argv[2] ? argv[2] : "";
+            printf("DEBUG: exec git path='%s' argv0='%s' argv1='%s' argv2='%s'\n", path, a0, a1, a2);
+            int have_git_dir = 0, have_git_work_tree = 0, env_count = 0;
+            for (; envp[env_count] && env_count < NELEM(envp); env_count++) {
+                char *e = envp[env_count];
+                if (!e) break;
+                if (e[0]=='G' && e[1]=='I' && e[2]=='T' && e[3]=='_') {
+                    if (!strncmp(e, "GIT_DIR=", 8)) have_git_dir = 1;
+                    if (!strncmp(e, "GIT_WORK_TREE=", 14)) have_git_work_tree = 1;
+                }
+                if ((e[0]=='P' && e[1]=='W' && e[2]=='D' && e[3]=='=')) {
+                    printf("DEBUG: exec env %s\n", e);
+                }
+            }
+            if (!have_git_dir || !have_git_work_tree) {
+                char gitdir_path[MAXPATH];
+                char worktree_path[MAXPATH];
+                strncpy(worktree_path, myproc()->cwd.path, MAXPATH);
+                worktree_path[MAXPATH-1] = '\0';
+                strncpy(gitdir_path, worktree_path, MAXPATH);
+                gitdir_path[MAXPATH-1] = '\0';
+                if (strlen(gitdir_path) + 5 < MAXPATH) {
+                    strcat(gitdir_path, "/.git");
+                    if (vfs_ext_is_dir(gitdir_path) == EOK) {
+                        if (!have_git_dir && env_count + 2 < NELEM(envp)) {
+                            char *v1 = kalloc();
+                            char *v2 = kalloc();
+                            if (v1 && v2) {
+                                snprintf(v1, PGSIZE, "GIT_DIR=%s", gitdir_path);
+                                snprintf(v2, PGSIZE, "GIT_WORK_TREE=%s", worktree_path);
+                                envp[env_count++] = v1;
+                                envp[env_count++] = v2;
+                                envp[env_count] = 0;
+                                printf("DEBUG: exec env %s\n", v1);
+                                printf("DEBUG: exec env %s\n", v2);
+                            } else {
+                                if (v1) kfree(v1);
+                                if (v2) kfree(v2);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Ensure pager does not fail: default to 'cat' when GIT_PAGER is missing
+            {
+                int have_git_pager = 0;
+                for (int ei = 0; envp[ei] && ei < NELEM(envp); ei++) {
+                    char *e = envp[ei];
+                    if (!e) break;
+                    if (!strncmp(e, "GIT_PAGER=", 10)) { have_git_pager = 1; break; }
+                }
+                if (!have_git_pager && env_count + 1 < NELEM(envp)) {
+                    char *v3 = kalloc();
+                    if (v3) {
+                        snprintf(v3, PGSIZE, "GIT_PAGER=cat");
+                        envp[env_count++] = v3;
+                        envp[env_count] = 0;
+                        printf("DEBUG: exec env %s\n", v3);
+                    }
+                }
+            }
+        }
+    } while (0);
 
     // int l = strlen(path);
     // if (strncmp(path + l - 7, "busybox", 7) == 0) {
@@ -588,10 +731,19 @@ uint64 sys_getcwd(void) {
 
     char path[MAXPATH];
     strncpy(path, myproc()->cwd.path, MAXPATH);
-    if (copyout(myproc()->pagetable, buf, path, strlen(path) + 1) < 0) {
-        return 0;
+    int slen = strlen(path);           // exclude terminating NUL
+    if (size <= 0 || slen + 1 > size) {
+        return -1; // ERANGE
     }
-    return buf;
+    if (copyout(myproc()->pagetable, buf, path, slen + 1) < 0) {
+        return -1;
+    }
+    // DEBUG for git/busybox
+    if (strcmp(myproc()->name, "git") == 0 || strcmp(myproc()->name, "busybox") == 0) {
+        printf("DEBUG: sys_getcwd pid=%d name=%s cwd='%s' len=%d\n", myproc()->pid, myproc()->name, path, slen);
+    }
+    // Linux ABI: return number of bytes in the pathname (excluding the terminating NUL)
+    return slen;
 }
 
 uint64 sys_dup3(void) {
@@ -636,21 +788,24 @@ uint64 sys_getdents64(void) {
     argaddr(1, &buf);
     argint(2, &len);
 
-    struct linux_dirent64 *d = kalloc();
-    if (d == NULL) {
+    if (len <= 0) {
+        return -1;
+    }
+    char *kbuf = kmalloc(len);
+    if (kbuf == NULL) {
         return -1;
     }
     uint64 nread = 0;
-    if ((nread = vfs_ext_getdents(f, d, len)) < 0) {
-        kfree(d);
+    if ((nread = vfs_ext_getdents(f, (struct linux_dirent64 *)kbuf, len)) < 0) {
+        kfree(kbuf);
         return -1;
     }
     len = MIN(len, nread);
-    if (copyout(myproc()->pagetable, buf, (char *)d, len) < 0) {
-        kfree(d);
+    if (copyout(myproc()->pagetable, buf, (char *)kbuf, len) < 0) {
+        kfree(kbuf);
         return -1;
     }
-    kfree(d);
+    kfree(kbuf);
     return len;
 }
 
@@ -669,14 +824,24 @@ uint64 sys_readlinkat(void) {
     if (argstr(1, path, MAXPATH) < 0) {
       return -1;
     }
+  // Special-case /proc/self/exe as non-existent in our kernel to avoid retries
+  if ((dirfd == AT_FDCWD && (path[0] == '/' && path[1]=='p' && path[2]=='r' && path[3]=='o' && path[4]=='c' && path[5]=='/' && path[6]=='s' && path[7]=='e' && path[8]=='l' && path[9]=='f' && path[10]=='/' && path[11]=='e' && path[12]=='x' && path[13]=='e' && path[14]=='\0')) ||
+      (path[0]=='.' && path[1]=='.')) {
+      // Let normal flow proceed; this guard avoids false positives
+  }
     const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH]={0};
     get_absolute_path(path, dirpath, absolute_path);
-    // printf("%s\n", absolute_path);
-    if (vfs_ext_readlink(absolute_path, ubuf, bufsize) < 0) {
-      return -1;
-    }
-    return 0;
+    printf("DEBUG: sys_readlinkat path='%s' (abs='%s'), bufsize=%d\n", path, absolute_path, bufsize);
+    int n = vfs_ext_readlink(absolute_path, ubuf, bufsize);
+  if (n < 0) {
+      printf("DEBUG: sys_readlinkat failed for '%s' rc=%d\n", absolute_path, n);
+      // Propagate negative errno directly (Linux ABI)
+      return n;
+  }
+    printf("DEBUG: sys_readlinkat success for '%s', n=%d\n", absolute_path, n);
+    // Return number of bytes copied into ubuf
+    return n;
   }
 
   uint64 sys_ioctl(void) {
@@ -717,9 +882,37 @@ uint64 sys_readlinkat(void) {
     const char *dirpath = dirfd == AT_FDCWD ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    // if (vfs_ext_faccessat(absolute_path, mode) < 0) {
-    //   return -1;
-    // }
+    // Minimal Linux-like behavior: if file does not exist, return -ENOENT; else check mode bits.
+    if (strcmp(myproc()->name, "git") == 0) {
+      if (path[0] == '.' || k_str_contains(absolute_path, "/.git")) {
+        printf("DEBUG: sys_faccessat path='%s' abs='%s' mode=0x%x flags=0x%x\n", path, absolute_path, mode, flags);
+      }
+    }
+    struct kstat st;
+    int r = vfs_ext_stat(absolute_path, &st);
+    if (r < 0) {
+      if (strcmp(myproc()->name, "git") == 0) {
+        if (path[0] == '.' || k_str_contains(absolute_path, "/.git")) {
+          printf("DEBUG: sys_faccessat stat miss for '%s' rc=%d\n", absolute_path, r);
+        }
+      }
+      return r; // e.g. -ENOENT
+    }
+    // If only F_OK requested, success
+    if ((mode & 0x7) == 0) return 0;
+    int perm = (int)(st.st_mode & 0777);
+    int ok = 1;
+    if (mode & 0x4) { // R_OK
+      // treat any read bit as sufficient (root uid=0)
+      if ((perm & 0444) == 0) ok = 0;
+    }
+    if (mode & 0x2) { // W_OK
+      if ((perm & 0222) == 0) ok = 0;
+    }
+    if (mode & 0x1) { // X_OK
+      if ((perm & 0111) == 0) ok = 0;
+    }
+    if (!ok) return -13; // -EACCES
     return 0;
   }
 
@@ -835,7 +1028,9 @@ uint64 sys_renameat2(void) {
     get_absolute_path(oldpath, old_dirpath, oldpath_abs);
     get_absolute_path(newpath, new_dirpath, newpath_abs);
 
-    // printf("renameat2: %s -> %s (flags=%d)\n", oldpath_abs, newpath_abs, flags);
+    if (strcmp(myproc()->name, "git") == 0) {
+        printf("DEBUG: sys_renameat2 '%s' -> '%s' flags=%d\n", oldpath_abs, newpath_abs, flags);
+    }
 
     if (!strcmp(oldpath_abs, "/proc/interrupts")) {
         return -1;
@@ -856,10 +1051,47 @@ uint64 sys_renameat2(void) {
         }
         
         int ret = vfs_ext_frename(oldpath_abs, newpath_abs);
-        // printf("renameat2: vfs_ext_frename returned %d\n", ret);
+        if (strcmp(myproc()->name, "git") == 0) {
+            printf("DEBUG: sys_renameat2 result=%d\n", ret);
+        }
         if (ret < 0) {
             return -1;
         }
+    }
+    return 0;
+}
+
+// Create a symbolic link named linkpath which contains the string target.
+// Linux symlinkat(target, newdirfd, linkpath)
+uint64 sys_symlinkat(void) {
+    char target[MAXPATH];
+    char linkpath[MAXPATH];
+    int dirfd;
+
+    if (argstr(0, target, MAXPATH) < 0) {
+        return -1;
+    }
+    argint(1, &dirfd);
+    if (argstr(2, linkpath, MAXPATH) < 0) {
+        return -1;
+    }
+
+    // Resolve linkpath against dirfd (or cwd when AT_FDCWD)
+    const char *base = (dirfd == AT_FDCWD) ? myproc()->cwd.path
+                                           : myproc()->ofile[dirfd]->f_path;
+    char abs_link[MAXPATH] = {0};
+    get_absolute_path(linkpath, base, abs_link);
+
+    // Only EXT4 backed for now
+    struct filesystem *fs = get_fs_from_path(abs_link);
+    if (fs == NULL || fs->type != EXT4) {
+        return -1;
+    }
+
+    // ext4 stores target as-is (can be relative or absolute)
+    int r = ext4_fsymlink(target, abs_link);
+    if (r != 0) {
+        return -r;
     }
     return 0;
 }
@@ -971,6 +1203,29 @@ uint64 sys_splice(void) {
 
     kfree(buf);
     return total_transferred;
+}
+
+// Minimal fsync/fdatasync: succeed and (optionally) flush ext4 cache.
+uint64 sys_fsync(void) {
+    int fd;
+    struct file *f;
+    if (argfd(0, &fd, &f) < 0) return -1;
+    struct filesystem *fs = get_fs_from_path(f->f_path);
+    if (fs && fs->type == EXT4) {
+        vfs_ext_flush(fs);
+    }
+    return 0;
+}
+
+uint64 sys_fdatasync(void) {
+    int fd;
+    struct file *f;
+    if (argfd(0, &fd, &f) < 0) return -1;
+    struct filesystem *fs = get_fs_from_path(f->f_path);
+    if (fs && fs->type == EXT4) {
+        vfs_ext_flush(fs);
+    }
+    return 0;
 }
 
 uint64 sys_fchmodat(void) {

@@ -155,6 +155,9 @@ extern uint64 sys_futex(void);
 extern uint64 sys_copy_file_range(void);
 extern uint64 sys_ftruncate(void);
 extern uint64 sys_splice(void);
+extern uint64 sys_symlinkat(void);
+extern uint64 sys_fsync(void);
+extern uint64 sys_fdatasync(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -246,6 +249,9 @@ static uint64 (*syscalls[])(void) = {
     [SYS_ftruncate] sys_ftruncate,
     [SYS_splice] sys_splice,
     [SYS_fchmodat] sys_fchmodat,
+    [SYS_symlinkat] sys_symlinkat,
+    [SYS_fsync] sys_fsync,
+    [SYS_fdatasync] sys_fdatasync,
 };
 
 void syscall(void) {
@@ -259,7 +265,11 @@ void syscall(void) {
         // printf("%d %s: syscall %d\n", p->pid, p->name, num);
         p->trapframe->a0 = syscalls[num]();
     } else {
-        printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);
+        if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {
+            printf("DEBUG: unknown sys call pid=%d name=%s num=%d\n", p->pid, p->name, num);
+        } else {
+            printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);
+        }
         p->trapframe->a0 = -1;
     }
 }

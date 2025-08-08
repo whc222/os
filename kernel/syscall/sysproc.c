@@ -1057,18 +1057,47 @@ uint64 sys_prlimit64(void) {
 
 uint64 sys_getrandom(void) {
     uint64 ubuf;
-    int bufsize;
+    int buflen;
+    unsigned int flags = 0;
     argaddr(0, &ubuf);
-    argint(1, &bufsize);
-    char *randombuf = (char *)kalloc();
-    for (int i=0;i<bufsize;i++) {
-        randombuf[i] = rdtime() & 0xFF;
+    argint(1, &buflen);
+    // flags is optional third arg per Linux ABI; ignore semantics for now
+    // and always provide best-effort entropy.
+    argint(2, (int *)&flags);
+
+    if (buflen <= 0) {
+        return 0;
     }
-    if (copyout(myproc()->pagetable, ubuf, (char*)randombuf, bufsize) < 0) {
+
+    struct proc *p = myproc();
+    int total = 0;
+    char *kpage = (char *)kalloc();
+    if (kpage == 0) {
         return -1;
     }
-    kfree(randombuf);
-    return 0;
+    while (total < buflen) {
+        int chunk = buflen - total;
+        if (chunk > PGSIZE) chunk = PGSIZE;
+
+        // Fill chunk with simple time-based bytes; good enough for non-crypto use
+        // used by tools like git for UUID/temp names.
+        uint64 t = rdtime();
+        for (int i = 0; i < chunk; i++) {
+            // Mix in index to avoid identical bytes when rdtime increments slowly
+            t ^= (uint64)(i + total) * 0x9e3779b97f4a7c15ULL;
+            kpage[i] = (char)(t & 0xFF);
+            t = (t >> 7) ^ (t << 9);
+        }
+
+        if (copyout(p->pagetable, ubuf + total, kpage, chunk) < 0) {
+            kfree(kpage);
+            return -1;
+        }
+        total += chunk;
+    }
+    kfree(kpage);
+    // Return number of bytes written (Linux getrandom semantics)
+    return total;
 }
 
 uint64 sys_clock_gettime(void) {
@@ -1111,15 +1140,29 @@ sys_fstatat(void)
     const char *dirfd_path = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH];
     get_absolute_path(pathname, dirfd_path, absolute_path);
-    // printf("%s\n", absolute_path);
+    if (strcmp(myproc()->name, "git") == 0) {
+      if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
+        printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
+      }
+    }
     int r = vfs_ext_stat(absolute_path, &kbuf);
     if (r < 0) {
-        absolute_path[strlen(absolute_path) - 1] = '\0';
-        // printf("%s\n", absolute_path);
-        r = vfs_ext_stat(absolute_path, &kbuf);
+        // Retry only if there's a trailing '/'
+        size_t alen = strlen(absolute_path);
+        if (alen > 1 && absolute_path[alen - 1] == '/') {
+            absolute_path[alen - 1] = '\0';
+            r = vfs_ext_stat(absolute_path, &kbuf);
+        }
         if (r < 0) {
           return r;
         }
+    }
+    if (strcmp(myproc()->name, "git") == 0) {
+      if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
+        // Keep format specifiers minimal to avoid unsupported formats in kernel printf
+        printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n",
+               (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
+      }
     }
     if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {
       return -1;
@@ -1698,6 +1741,7 @@ uint64 sys_ftruncate(void) {
     return vfs_ext_ftruncate(f, length);
 }
 
+#ifdef RISCV
 void backtrace(void) {
     uint64 fp = r_fp();
     uint64 ra = 0;
@@ -1709,3 +1753,4 @@ void backtrace(void) {
     }
     return ;
 }
+#endif

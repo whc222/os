@@ -3,9 +3,9 @@
 #define O_RDWR 0x002
 #define O_CREATE 0x40  // 修改为与测试程序一致
 #define O_CREAT 0x40   // Alias for O_CREATE
-#define O_TRUNC 0x400
+#define O_TRUNC     0x200
 #define O_DIRECTORY 0x004
-#define O_CLOEXEC 0x008
+#define O_CLOEXEC   0x008
 #define O_APPEND    0x400
 #define O_NONBLOCK  0x800
 

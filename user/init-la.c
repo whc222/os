@@ -17,6 +17,10 @@ char bb_path_musl[] = "/musl/";
 char bb_path_glibc[] = "/glibc/";
 char *bb_testcode[10] = {"busybox", "sh", "busybox_testcode.sh", NULL};
 char *interrupts_testcode[10] = {"busybox", "sh", "interrupts_testcode.sh", NULL};
+char *git_testcode[10] = {"busybox", "sh", "git_testcode.sh", NULL};
+char *busybox_echo_testcode[10] = {
+    "busybox", "sh", "-c", "echo \"hello world\" > README.md", NULL
+  };
 
 // char *basic_name[] = {"pipe"};
 
@@ -405,6 +409,63 @@ void test_final() {
     return ;
 }
 
+void test_on_site() {
+    int pid;
+    
+    mkdirat(AT_FDCWD, "/etc", 0755);
+    
+    // Create git configuration files to avoid warnings
+    int fd;
+    
+    // Create /etc/gitconfig
+    fd = openat(AT_FDCWD, "/etc/gitconfig", O_CREAT | O_WRONLY, 0644);
+    if (fd >= 0) {
+        const char *syscfg = "[core]\n\tautocrlf = false\n";
+        write(fd, syscfg, strlen(syscfg));
+        close(fd);
+    }
+    
+    // Create /tmp/.config directory and git config
+    mkdirat(AT_FDCWD, "/tmp/.config", 0755);
+    mkdirat(AT_FDCWD, "/tmp/.config/git", 0755);
+    fd = openat(AT_FDCWD, "/tmp/.config/git/config", O_CREAT | O_WRONLY, 0644);
+    if (fd >= 0) {
+        const char *usrcfg = "[user]\n\tname = Test User\n\temail = test@example.com\n";
+        write(fd, usrcfg, strlen(usrcfg));
+        close(fd);
+    }
+    
+    // Create /tmp/.gitconfig
+    fd = openat(AT_FDCWD, "/tmp/.gitconfig", O_CREAT | O_WRONLY, 0644);
+    if (fd >= 0) {
+        const char *homecfg = "[user]\n\tname = Test User\n\temail = test@example.com\n";
+        write(fd, homecfg, strlen(homecfg));
+        close(fd);
+        // Set proper permissions for git to modify the file
+        fchmodat(AT_FDCWD, "/tmp/.gitconfig", 0666, 0);
+    }
+
+    chdir(bb_path_musl);
+
+    char *env[] = {"HOME=/tmp", "PATH=/bin", NULL};
+
+    printf("-------------------------------- git test --------------------------------\n");
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", busybox_echo_testcode, env);
+        printf("init: exec busybox_echo_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
+    return ;
+}
+
+
 int main() {
 
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
@@ -414,13 +475,16 @@ int main() {
     dup(0);  // stdout
     dup(0);  // stderr
 
-    mkdirat(AT_FDCWD, "/proc", 0666);
+    // mkdirat(AT_FDCWD, "/proc", 0666);
+    mkdirat(AT_FDCWD, "/tmp", 0777);
 
     // basic测试，目前是正确的
 
     // test_pre();
 
     test_final();
+
+    // test_on_site();
 
     printf("All tests completed, shutting down system...\n");
     shutdown();

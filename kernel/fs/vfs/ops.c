@@ -43,6 +43,14 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
 
     /* handle trailing . and .. */
     size_t path_len = strlen(absolute_path);
+    // remove trailing "/."
+    if (path_len >= 2) {
+        if (absolute_path[path_len - 1] == '.' && absolute_path[path_len - 2] == '/') {
+            // "/." at end
+            absolute_path[path_len - 2] = '\0';
+            path_len -= 2;
+        }
+    }
     if (path_len >= 3) {
         p = absolute_path + path_len - 2;
         if ((*p == '/' || *p == '.') && *(p + 1) == '.' && *(p + 2) == '\0') {

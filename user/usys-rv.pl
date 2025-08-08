@@ -94,3 +94,6 @@ entry("clock_nanosleep");
 entry("copy_file_range");
 entry("ftruncate");
 entry("splice");
+entry("symlinkat");
+entry("fsync");
+entry("fdatasync");

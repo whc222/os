@@ -318,7 +318,7 @@ void test_final() {
 void test_on_site() {
     int pid;
     
-    mkdirat(AT_FDCWD, "/etc", 0666);
+    mkdirat(AT_FDCWD, "/etc", 0755);
     
     // Create git configuration files to avoid warnings
     int fd;
@@ -326,7 +326,8 @@ void test_on_site() {
     // Create /etc/gitconfig
     fd = openat(AT_FDCWD, "/etc/gitconfig", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
-        write(fd, "[core]\n\tautocrlf = false\n", 25);
+        const char *syscfg = "[core]\n\tautocrlf = false\n";
+        write(fd, syscfg, strlen(syscfg));
         close(fd);
     }
     
@@ -335,14 +336,16 @@ void test_on_site() {
     mkdirat(AT_FDCWD, "/tmp/.config/git", 0755);
     fd = openat(AT_FDCWD, "/tmp/.config/git/config", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
-        write(fd, "[user]\n\tname = Test User\n\temail = test@example.com\n", 48);
+        const char *usrcfg = "[user]\n\tname = Test User\n\temail = test@example.com\n";
+        write(fd, usrcfg, strlen(usrcfg));
         close(fd);
     }
     
     // Create /tmp/.gitconfig
     fd = openat(AT_FDCWD, "/tmp/.gitconfig", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
-        write(fd, "[user]\n\tname = Test User\n\temail = test@example.com\n", 48);
+        const char *homecfg = "[user]\n\tname = Test User\n\temail = test@example.com\n";
+        write(fd, homecfg, strlen(homecfg));
         close(fd);
         // Set proper permissions for git to modify the file
         fchmodat(AT_FDCWD, "/tmp/.gitconfig", 0666, 0);
@@ -351,32 +354,6 @@ void test_on_site() {
     chdir(bb_path_musl);
 
     char *env[] = {"HOME=/tmp", "PATH=/bin", NULL};
-
-    // printf("-------------------------------- env test --------------------------------\n");
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", env_testcode, env);
-    //     printf("init: exec env_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
-
-    // printf("-------------------------------- printenv test --------------------------------\n");
-    // pid = fork();
-    // if (pid < 0) {
-    //   printf("init: fork failed\n");
-    //   exit(1);
-    // }
-    // if(pid == 0) {
-    //     execve("busybox", printenv_testcode, env);
-    //     printf("init: exec printenv_testcode failed\n");
-    //     exit(1);
-    // }
-    // wait(0);
 
     printf("-------------------------------- git test --------------------------------\n");
     pid = fork();

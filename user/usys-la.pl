@@ -96,3 +96,6 @@ entry("copy_file_range");
 entry("ftruncate");
 entry("splice");
 entry("fchmodat");
+entry("symlinkat");
+entry("fsync");
+entry("fdatasync");

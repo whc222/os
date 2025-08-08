@@ -113,6 +113,9 @@ int futex(uint64 uaddr, int op, uint32 val, void *timeout, uint64 uaddr2, uint32
 int copy_file_range(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned int flags);
 int ftruncate(int fd, off_t length);
 int splice(int fd_in, off_t *off_in, int fd_out, off_t *off_out, size_t len, unsigned int flags);
+int symlinkat(const char *oldpath, int newfd, const char *newpath);
+int fsync(int fd);
+int fdatasync(int fd);
 
 #define SIGHUP      1
 #define SIGINT      2
@@ -227,7 +230,7 @@ int clock_nanosleep(int clockid, int flags, const struct timespec *req, struct t
 #define O_WRONLY 0x001
 #define O_RDWR 0x002
 #define O_CREATE 0x40  // 修改为与测试程序一致
-#define O_TRUNC 0x400
+#define O_TRUNC 0x200
 #define O_DIRECTORY 0x004
 #define O_CLOEXEC 0x008
 

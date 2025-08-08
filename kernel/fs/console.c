@@ -22,7 +22,11 @@
 #include <proc/proc.h>
 #include <lib/sbi.h>
 
+#ifdef RISCV
 #define PUTCHAR(c) SBI_PUTCHAR(c)
+#elif defined(LOONGARCH)
+#define PUTCHAR(c) uartputc_sync(c)
+#endif
 
 #define BACKSPACE 0x100
 #define C(x) ((x) - '@')  // Control-x

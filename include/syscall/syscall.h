@@ -95,3 +95,7 @@
 #define SYS_ftruncate 46
 
 #define SYS_splice 76
+
+#define SYS_symlinkat 36
+#define SYS_fsync 82
+#define SYS_fdatasync 83

@@ -101,73 +101,70 @@ void fileclose(struct file *f) {
 int filestat(struct file *f, uint64 addr) {
     struct proc *p = myproc();
     struct kstat st;
-    if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
-        // Check if this is a special system file without ext4 backing
-        if (f->f_extfile == NULL) {
-            // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
-            memset(&st, 0, sizeof(st));
-            st.st_dev = 0;
-            st.st_ino = 1;  // Use a fake inode number
-            st.st_mode = 0x81A4;  // Regular file with 644 permissions
-            st.st_nlink = 1;
-            st.st_uid = 0;
-            st.st_gid = 0;
-            st.st_rdev = 0;
-            st.st_size = 0;  // These are typically empty or virtual files
-            st.st_blksize = 4096;
-            st.st_blocks = 1;
-            st.st_atime_sec = 0;
-            st.st_ctime_sec = 0; 
-            st.st_mtime_sec = 0;
-        } else {
-            vfs_ext_fstat(f, &st);
-        }
+    // Special system files without ext4 backing
+    if (f->f_extfile == NULL) {
+        memset(&st, 0, sizeof(st));
+        st.st_dev = 0;
+        st.st_ino = 1;
+        st.st_mode = 0x81A4;  // S_IFREG | 0644
+        st.st_nlink = 1;
+        st.st_uid = 0;
+        st.st_gid = 0;
+        st.st_rdev = 0;
+        st.st_size = 0;
+        st.st_blksize = 4096;
+        st.st_blocks = 1;
+        st.st_atime_sec = 0;
+        st.st_ctime_sec = 0;
+        st.st_mtime_sec = 0;
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
         return 0;
     }
-    return -1;
+    // Use path-based stat so it works for both files and directories
+    if (vfs_ext_stat(f->f_path, &st) < 0) {
+        return -1;
+    }
+    if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
+    return 0;
 }
 
 int filestatx(struct file *f, uint64 addr) {
     struct proc *p = myproc();
-    struct statx st;
-    if (f->f_type == FD_REG || f->f_type == FD_DEVICE) {
-        // Check if this is a special system file without ext4 backing
-        if (f->f_extfile == NULL) {
-            // printf("here1\n");
-            // Handle special system files (like /etc/localtime, /proc/mounts, etc.)
-            memset(&st, 0, sizeof(st));
-            st.stx_mask = 0;
-            st.stx_blksize = 4096;
-            st.stx_attributes = 0;
-            st.stx_nlink = 1;
-            st.stx_uid = 0;
-            st.stx_gid = 0;
-            st.stx_mode = 0x81A4;  // Regular file with 644 permissions
-            st.stx_ino = 1;  // Use a fake inode number
-            st.stx_size = 0;
-            st.stx_blocks = 1;
-            st.stx_attributes_mask = 0;
-            st.stx_atime.tv_sec = 0;
-            st.stx_atime.tv_nsec = 0;
-            st.stx_btime.tv_sec = 0;
-            st.stx_btime.tv_nsec = 0;
-            st.stx_ctime.tv_sec = 0;
-            st.stx_ctime.tv_nsec = 0;
-            st.stx_mtime.tv_sec = 0;
-            st.stx_mtime.tv_nsec = 0;
-            st.stx_rdev_major = 0;
-            st.stx_rdev_minor = 0;
-            st.stx_dev_major = 0;
-            st.stx_dev_minor = 0;
-        } else {
-            // printf("here2\n");
-            vfs_ext_statx(f, &st);
-        }
-        if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
+    struct statx sx;
+    struct kstat ks;
+    // Special system files without ext4 backing
+    if (f->f_extfile == NULL) {
+        memset(&sx, 0, sizeof(sx));
+        sx.stx_blksize = 4096;
+        sx.stx_nlink = 1;
+        sx.stx_mode = 0x81A4; // S_IFREG | 0644
+        sx.stx_ino = 1;
+        sx.stx_size = 0;
+        sx.stx_blocks = 1;
+        if (copyout(p->pagetable, addr, (char *)(&sx), sizeof(sx)) < 0) return -1;
         return 0;
     }
-    return -1;
+    // Use path-based stat so directories are handled
+    if (vfs_ext_stat(f->f_path, &ks) < 0) {
+        return -1;
+    }
+    memset(&sx, 0, sizeof(sx));
+    sx.stx_blksize = ks.st_blksize;
+    sx.stx_nlink = ks.st_nlink;
+    sx.stx_uid = ks.st_uid;
+    sx.stx_gid = ks.st_gid;
+    sx.stx_mode = (uint16)ks.st_mode;
+    sx.stx_ino = ks.st_ino;
+    sx.stx_size = ks.st_size;
+    sx.stx_blocks = ks.st_blocks;
+    sx.stx_atime.tv_sec = ks.st_atime_sec;
+    sx.stx_atime.tv_nsec = (uint32)ks.st_atime_nsec;
+    sx.stx_ctime.tv_sec = ks.st_ctime_sec;
+    sx.stx_ctime.tv_nsec = (uint32)ks.st_ctime_nsec;
+    sx.stx_mtime.tv_sec = ks.st_mtime_sec;
+    sx.stx_mtime.tv_nsec = (uint32)ks.st_mtime_nsec;
+    if (copyout(p->pagetable, addr, (char *)(&sx), sizeof(sx)) < 0) return -1;
+    return 0;
 }
 
 int read_interrupt(struct file *f, uint64 addr, int n) {
