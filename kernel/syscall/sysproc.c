@@ -1142,7 +1142,7 @@ sys_fstatat(void)
     get_absolute_path(pathname, dirfd_path, absolute_path);
     if (strcmp(myproc()->name, "git") == 0) {
       if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
-        // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
+        printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
       }
     }
     int r = vfs_ext_stat(absolute_path, &kbuf);
@@ -1160,7 +1160,7 @@ sys_fstatat(void)
     if (strcmp(myproc()->name, "git") == 0) {
       if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
         // Keep format specifiers minimal to avoid unsupported formats in kernel printf
-        // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
+        printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
       }
     }
     if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {

@@ -18,12 +18,9 @@ char bb_path_glibc[] = "/glibc/";
 char *bb_testcode[10] = {"busybox", "sh", "busybox_testcode.sh", NULL};
 char *interrupts_testcode[10] = {"busybox", "sh", "interrupts_testcode.sh", NULL};
 char *git_testcode[10] = {"busybox", "sh", "git_testcode.sh", NULL};
-char *busybox_echo_testcode[10] = {
-    "busybox", "sh", "-c", "echo \"hello world\" > README.md", NULL
-  };
-char *busybox_ls_testcode[10] = {
-    "busybox", "ls", NULL
-  };
+// char *busybox_echo_testcode[10] = {
+//     "busybox", "sh", "-c", "echo \"hello world\" > README.md", NULL
+//   };
 
 // char *basic_name[] = {"pipe"};
 
@@ -423,7 +420,14 @@ void test_on_site() {
     // Create /etc/gitconfig
     fd = openat(AT_FDCWD, "/etc/gitconfig", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
-        const char *syscfg = "[core]\n\tautocrlf = false\n";
+        // const char *syscfg = "[core]\n\tautocrlf = false\n";
+        const char *syscfg =
+            "[core]\n"
+            "\tautocrlf = false\n"
+            "\tcompression = 0\n"
+            "\tlooseCompression = 0\n"
+            "[pack]\n"
+            "\tcompression = 0\n";
         write(fd, syscfg, strlen(syscfg));
         close(fd);
     }
@@ -448,24 +452,23 @@ void test_on_site() {
         fchmodat(AT_FDCWD, "/tmp/.gitconfig", 0666, 0);
     }
 
-    chdir(bb_path_musl);
+    chdir(bb_path_glibc);
 
     char *env[] = {"HOME=/tmp", "PATH=/bin", NULL};
 
     printf("-------------------------------- git test --------------------------------\n");
+
     pid = fork();
     if (pid < 0) {
       printf("init: fork failed\n");
       exit(1);
     }
     if(pid == 0) {
-        execve("busybox", busybox_echo_testcode, env);
-        printf("init: exec busybox_echo_testcode failed\n");
+        execve("busybox", git_testcode, env);
+        printf("init: exec git_testcode failed\n");
         exit(1);
     }
     wait(0);
-
-    printf("finish the echo\n");
 
     return ;
 }

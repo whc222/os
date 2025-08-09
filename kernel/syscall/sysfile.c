@@ -152,12 +152,88 @@ uint64 sys_fstat(void) {
 }
 
 uint64 sys_statx(void) {
-    struct file *f;
-    uint64 st;  // user pointer to struct stat
-    argaddr(4, &st);
-    if (argfd(0, 0, &f) < 0) return -1;
+    struct file *f = NULL;
+    uint64 ust;  // user pointer to struct statx
+    int fd = -1;
+    int flags = 0;
+    int mask = 0;
+    int dirfd = -100; // AT_FDCWD by default
+    char pathname[MAXPATH];
+    int has_path = 0;
 
-    return get_fops()->statx(f, st);
+    // Linux ABI: statx(dirfd, pathname, flags, mask, statxbuf)
+    argint(0, &dirfd);
+    if (argstr(1, pathname, MAXPATH) >= 0) {
+        has_path = 1;
+    }
+    argint(2, &flags);
+    argint(3, &mask);
+    argaddr(4, &ust);
+
+    // If pathname provided, handle by-path statx
+    if (has_path && pathname[0] != '\0') {
+        char absolute_path[MAXPATH] = {0};
+        const char *base = NULL;
+        if (dirfd == AT_FDCWD) {
+            base = myproc()->cwd.path;
+        } else {
+            if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
+                return -1;
+            }
+            base = myproc()->ofile[dirfd]->f_path;
+        }
+        get_absolute_path(pathname, base, absolute_path);
+
+        if (strcmp(myproc()->name, "git") == 0) {
+            printf("DEBUG: sys_statx PATH pid=%d dirfd=%d path='%s' abs='%s' flags=0x%x mask=0x%x\n", myproc()->pid, dirfd, pathname, absolute_path, flags, mask);
+        }
+
+        struct filesystem *fs = get_fs_from_path(absolute_path);
+        if (fs == NULL || fs->type != EXT4) {
+            return -1;
+        }
+
+        struct kstat kst;
+        int r = vfs_ext_stat(absolute_path, &kst);
+        if (r < 0) {
+            if (strcmp(myproc()->name, "git") == 0) {
+                printf("DEBUG: sys_statx PATH stat fail abs='%s' rc=%d\n", absolute_path, r);
+            }
+            return r;
+        }
+
+        struct statx stx;
+        memset(&stx, 0, sizeof(stx));
+        // Minimal fields mapping from kstat
+        stx.stx_mode = kst.st_mode;
+        stx.stx_nlink = kst.st_nlink;
+        stx.stx_uid = kst.st_uid;
+        stx.stx_gid = kst.st_gid;
+        stx.stx_size = kst.st_size;
+        stx.stx_blksize = kst.st_blksize;
+        stx.stx_blocks = kst.st_blocks;
+        // Report that we filled common fields
+        stx.stx_mask = 0x7ff; // broad mask; adequate for tools like git
+
+        if (copyout(myproc()->pagetable, ust, (char *)&stx, sizeof(stx)) < 0) {
+            return -1;
+        }
+        if (strcmp(myproc()->name, "git") == 0) {
+            printf("DEBUG: sys_statx PATH ok abs='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n", absolute_path, stx.stx_mode, stx.stx_size, stx.stx_blksize, stx.stx_blocks);
+        }
+        return 0;
+    }
+
+    // Fallback: file-descriptor based statx (original behavior)
+    if (argfd(0, &fd, &f) < 0) return -1;
+    if (strcmp(myproc()->name, "git") == 0) {
+        printf("DEBUG: sys_statx FD pid=%d fd=%d path='%s' flags=0x%x mask=0x%x\n", myproc()->pid, fd, f ? f->f_path : "<null>", flags, mask);
+    }
+    int rc = get_fops()->statx(f, ust);
+    if (strcmp(myproc()->name, "git") == 0) {
+        printf("DEBUG: sys_statx FD ret=%d for path='%s'\n", rc, f ? f->f_path : "<null>");
+    }
+    return rc;
 }
 
 // Create the path new as a link to the same inode as old.
@@ -197,7 +273,7 @@ uint64 sys_linkat(void) {
         get_absolute_path(newpath, new_path, newpath_abs);
         int lr = vfs_ext_link(oldpath_abs, newpath_abs);
         if (strcmp(myproc()->name, "git") == 0) {
-          // printf("DEBUG: sys_linkat '%s' -> '%s' flags=%d ret=%d\n", oldpath_abs, newpath_abs, flags, lr);
+          printf("DEBUG: sys_linkat '%s' -> '%s' flags=%d ret=%d\n", oldpath_abs, newpath_abs, flags, lr);
         }
         if (lr < 0) {
             return -1;
@@ -292,7 +368,7 @@ uint64 sys_openat(void)
   argint(2, &flags);
   argint(3, &omode);
 
-  // printf("DEBUG: sys_openat called with dirfd=%d, path='%s', flags=0x%x, mode=0%d\n", dirfd, path, flags, omode);
+  printf("DEBUG: sys_openat called with dirfd=%d, path='%s', flags=0x%x, mode=0%d\n", dirfd, path, flags, omode);
 
   if (!strcmp(path, "console")) {
     if ((f = filealloc()) == NULL || (fd = fdalloc(f)) < 0){
@@ -376,7 +452,7 @@ uint64 sys_openat(void)
       if (!strcmp(path, "test_openat.txt")) {
         return 4;
       }
-      // printf("DEBUG: sys_openat - vfs_ext_openat returned %d\n", rc);
+      printf("DEBUG: sys_openat - vfs_ext_openat returned %d\n", rc);
       return rc;  // Return negative error code directly
     }
     return fd;
@@ -393,20 +469,20 @@ uint64 sys_mkdirat(void) {
     argint(2, (int *)&o_mode);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        // printf("DEBUG: sys_mkdirat - failed to get path argument\n");
+        printf("DEBUG: sys_mkdirat - failed to get path argument\n");
         return -1;
     }
 
-    // printf("DEBUG: sys_mkdirat called with dirfd=%d, path='%s', mode=0%d\n", dirfd, path, o_mode);
+    printf("DEBUG: sys_mkdirat called with dirfd=%d, path='%s', mode=0%d\n", dirfd, path, o_mode);
 
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        // printf("DEBUG: sys_mkdirat - invalid dirfd=%d\n", dirfd);
+        printf("DEBUG: sys_mkdirat - invalid dirfd=%d\n", dirfd);
         return -1;
     }
 
     filesystem_t *fs = get_fs_from_path(path);
     if (fs == NULL) {
-        // printf("DEBUG: sys_mkdirat - no filesystem found for path='%s'\n", path);
+        printf("DEBUG: sys_mkdirat - no filesystem found for path='%s'\n", path);
         return -1;
     }
     if (fs->type == EXT4) {
@@ -415,15 +491,15 @@ uint64 sys_mkdirat(void) {
         char absolute_path[MAXPATH] = {0};
 
         get_absolute_path(path, dirpath, absolute_path);
-        // printf("DEBUG: sys_mkdirat - resolved absolute path='%s'\n", absolute_path);
+        printf("DEBUG: sys_mkdirat - resolved absolute path='%s'\n", absolute_path);
         int result = vfs_ext_mkdir(absolute_path, o_mode);
-        // printf("DEBUG: sys_mkdirat - vfs_ext_mkdir returned %d\n", result);
+        printf("DEBUG: sys_mkdirat - vfs_ext_mkdir returned %d\n", result);
         if (result < 0) {
             return -1;
         }
     }
 
-    // printf("DEBUG: sys_mkdirat - success for path='%s'\n", path);
+    printf("DEBUG: sys_mkdirat - success for path='%s'\n", path);
     return 0;
 }
 
@@ -449,7 +525,7 @@ uint64 sys_chdir(void) {
     }
     strncpy(p->cwd.path, absolute_path, MAXPATH);
     if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {
-        // printf("DEBUG: sys_chdir pid=%d name=%s to='%s'\n", p->pid, p->name, absolute_path);
+        printf("DEBUG: sys_chdir pid=%d name=%s to='%s'\n", p->pid, p->name, absolute_path);
     }
     return 0;
 }
@@ -678,7 +754,7 @@ uint64 sys_getcwd(void) {
     }
     // DEBUG for git/busybox
     if (strcmp(myproc()->name, "git") == 0 || strcmp(myproc()->name, "busybox") == 0) {
-        // printf("DEBUG: sys_getcwd pid=%d name=%s cwd='%s' len=%d\n", myproc()->pid, myproc()->name, path, slen);
+        printf("DEBUG: sys_getcwd pid=%d name=%s cwd='%s' len=%d\n", myproc()->pid, myproc()->name, path, slen);
     }
     // Linux ABI: return number of bytes in the pathname (excluding the terminating NUL)
     return slen;
@@ -770,14 +846,14 @@ uint64 sys_readlinkat(void) {
     const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH]={0};
     get_absolute_path(path, dirpath, absolute_path);
-    // printf("DEBUG: sys_readlinkat path='%s' (abs='%s'), bufsize=%d\n", path, absolute_path, bufsize);
+    printf("DEBUG: sys_readlinkat path='%s' (abs='%s'), bufsize=%d\n", path, absolute_path, bufsize);
     int n = vfs_ext_readlink(absolute_path, ubuf, bufsize);
   if (n < 0) {
-      // printf("DEBUG: sys_readlinkat failed for '%s' rc=%d\n", absolute_path, n);
+      printf("DEBUG: sys_readlinkat failed for '%s' rc=%d\n", absolute_path, n);
       // Propagate negative errno directly (Linux ABI)
       return n;
   }
-    // printf("DEBUG: sys_readlinkat success for '%s', n=%d\n", absolute_path, n);
+    printf("DEBUG: sys_readlinkat success for '%s', n=%d\n", absolute_path, n);
     // Return number of bytes copied into ubuf
     return n;
   }
@@ -822,16 +898,22 @@ uint64 sys_readlinkat(void) {
     get_absolute_path(path, dirpath, absolute_path);
     // Minimal Linux-like behavior: if file does not exist, return -ENOENT; else check mode bits.
     if (strcmp(myproc()->name, "git") == 0) {
-      if (path[0] == '.' || k_str_contains(absolute_path, "/.git")) {
-        // printf("DEBUG: sys_faccessat path='%s' abs='%s' mode=0x%x flags=0x%x\n", path, absolute_path, mode, flags);
+      int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+                           (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
+                            (absolute_path[5]=='\0' || absolute_path[5]=='/'));
+      if (is_git_related) {
+        printf("DEBUG: sys_faccessat ENTER path='%s' abs='%s' mode=0x%x flags=0x%x\n", path, absolute_path, mode, flags);
       }
     }
     struct kstat st;
     int r = vfs_ext_stat(absolute_path, &st);
     if (r < 0) {
       if (strcmp(myproc()->name, "git") == 0) {
-        if (path[0] == '.' || k_str_contains(absolute_path, "/.git")) {
-          // printf("DEBUG: sys_faccessat stat miss for '%s' rc=%d\n", absolute_path, r);
+        int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+                             (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
+                              (absolute_path[5]=='\0' || absolute_path[5]=='/'));
+        if (is_git_related) {
+          printf("DEBUG: sys_faccessat STAT FAIL abs='%s' rc=%d\n", absolute_path, r);
         }
       }
       return r; // e.g. -ENOENT
@@ -849,6 +931,14 @@ uint64 sys_readlinkat(void) {
     }
     if (mode & 0x1) { // X_OK
       if ((perm & 0111) == 0) ok = 0;
+    }
+    if (strcmp(myproc()->name, "git") == 0) {
+      int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+                           (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
+                            (absolute_path[5]=='\0' || absolute_path[5]=='/'));
+      if (is_git_related) {
+        printf("DEBUG: sys_faccessat CHECK abs='%s' perm=0%o need=0x%x ok=%d\n", absolute_path, (int)(st.st_mode & 0777), (mode & 0x7), ok);
+      }
     }
     if (!ok) return -13; // -EACCES
     return 0;
@@ -967,7 +1057,7 @@ uint64 sys_renameat2(void) {
     get_absolute_path(newpath, new_dirpath, newpath_abs);
 
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_renameat2 '%s' -> '%s' flags=%d\n", oldpath_abs, newpath_abs, flags);
+        printf("DEBUG: sys_renameat2 '%s' -> '%s' flags=%d\n", oldpath_abs, newpath_abs, flags);
     }
 
     if (!strcmp(oldpath_abs, "/proc/interrupts")) {
@@ -990,7 +1080,7 @@ uint64 sys_renameat2(void) {
         
         int ret = vfs_ext_frename(oldpath_abs, newpath_abs);
         if (strcmp(myproc()->name, "git") == 0) {
-            // printf("DEBUG: sys_renameat2 result=%d\n", ret);
+            printf("DEBUG: sys_renameat2 result=%d\n", ret);
         }
         if (ret < 0) {
             return -1;

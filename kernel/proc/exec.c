@@ -276,7 +276,7 @@ enum redir {
 int execve(char *path, char **argv, char **envp) {
     char *s, *last;
     int i, off;
-    uint64 argc, sz = 0, sp, ustack[MAXARG], stackbase;
+    uint64 argc, envc, sz = 0, sp, ustack[MAXARG], estack[MAXENV], stackbase;
     struct elfhdr elf;
     struct inode *ip;
     struct proghdr ph;
@@ -344,10 +344,19 @@ int execve(char *path, char **argv, char **envp) {
         goto bad;
     uvmclear(pagetable, USTACK);
 
-    // 准备环境变量
-    uint64 envp2[33];
-    envp2[0] = 0;
-    sp = user_push(pagetable, envp2, "UB_BINDIR=.", sp);
+    // 预留8字节，与 RISC-V 分支保持一致，有助于最终 sp 对齐
+    sp -= sizeof(uint64);
+
+    // 推送环境变量字符串
+    for (envc = 0; envp && envp[envc]; envc++) {
+        if (envc >= MAXENV) goto bad;
+        sp -= strlen(envp[envc]) + 1;
+        sp -= sp % 16;
+        if (sp < stackbase) goto bad;
+        if (copyout(pagetable, sp, envp[envc], strlen(envp[envc]) + 1) < 0) goto bad;
+        estack[envc] = sp;
+    }
+    estack[envc] = 0;
 
     // 推送参数字符串
     for (argc = 0; argv[argc]; argc++) {
@@ -362,8 +371,9 @@ int execve(char *path, char **argv, char **envp) {
 
     sp -= sp % 16;
 
-    // 准备辅助向量，包含setuid/setgid信息
-    uint64 aux[MAXARG * 2 + 3] = {0, 0, 0};
+    // 准备辅助向量，提供常见项并包含 AT_RANDOM 指向16字节缓冲
+    uint64 aux[MAX_AT * 2];
+    aux[0] = 0; aux[1] = 0; aux[2] = 0; // 初始化
     alloc_aux(aux, AT_PAGESZ, PGSIZE);
     alloc_aux(aux, AT_ENTRY, elf.entry);
     alloc_aux(aux, AT_UID, p->uid);
@@ -371,24 +381,51 @@ int execve(char *path, char **argv, char **envp) {
     alloc_aux(aux, AT_GID, p->gid);
     alloc_aux(aux, AT_EGID, has_setgid ? file_gid : p->egid);
     alloc_aux(aux, AT_SECURE, (has_setuid || has_setgid) ? 1 : 0);
-    sp = loadaux(pagetable, sp, aux);
-
-    // 推送环境变量指针
-    int tmp = envp2[0];
-    sp -= (tmp + 1) * sizeof(uint64);
+    // 为 AT_RANDOM 预留16字节
+    {
+        uint8 randbuf[16];
+        // 简化：填零，不影响大多数程序（如需真随机可接入时钟）
+        memset(randbuf, 0, sizeof(randbuf));
+        sp -= sizeof(randbuf);
+        if (sp < stackbase) goto bad;
+        if (copyout(pagetable, sp, (char *)randbuf, sizeof(randbuf)) < 0) goto bad;
+        alloc_aux(aux, AT_RANDOM, sp);
+    }
+    // 标准终止项
+    alloc_aux(aux, AT_NULL, 0);
+    // 先保持 16 字节对齐，然后顺序布局为：auxv -> envp[] -> argv[] -> argc
+    // 为保证最终 sp 仍保持 16 字节对齐，预先插入必要的 8 字节填充
     sp -= sp % 16;
-    if (copyout(pagetable, sp, (char *)(envp2 + 1), (tmp + 1) * sizeof(uint64)) < 0) goto bad;
+    {
+        int argc_aux = aux[0];
+        uint64 aux_bytes = (uint64)(argc_aux * 2) * sizeof(uint64) + 2 * sizeof(uint64);
+        uint64 env_bytes = (envc + 1) * sizeof(uint64);
+        uint64 argv_bytes = (argc + 1) * sizeof(uint64);
+        uint64 total_tables = aux_bytes + env_bytes + argv_bytes + sizeof(uint64); // +argc
+        if (((sp - total_tables) & 0xf) != 0) {
+            sp -= sizeof(uint64); // 插入 8 字节填充
+        }
+        // 放置 auxv
+        sp -= aux_bytes;
+        if (sp < stackbase) goto bad;
+        if (copyout(pagetable, sp, (char *)(aux + 1), aux_bytes) < 0) goto bad;
+    }
+
+    // 推送环境变量指针表（紧随 argv[] 的 NULL 之后，不再额外对齐以保证紧邻）
+    sp -= (envc + 1) * sizeof(uint64);
+    if (sp < stackbase) goto bad;
+    if (copyout(pagetable, sp, (char *)estack, (envc + 1) * sizeof(uint64)) < 0) goto bad;
     uint64 envp_ptr = sp;
 
     // 推送参数指针
     sp -= (argc + 1) * sizeof(uint64);
-    sp -= sp % 16;
     if (sp < stackbase) goto bad;
     if (copyout(pagetable, sp, (char *)ustack, (argc + 1) * sizeof(uint64)) < 0) goto bad;
     uint64 argv_ptr = sp;
 
-    // 推送argc
+    // 推送argc（栈最低地址处）：形成 [argc][argv[]][NULL][envp[]][NULL][auxv[]] 的顺序
     sp -= sizeof(uint64);
+    if (sp < stackbase) goto bad;
     if (copyout(pagetable, sp, (char *)&argc, sizeof(uint64)) < 0) goto bad;
 
     uint64 final_sp = sp;
@@ -415,12 +452,12 @@ int execve(char *path, char **argv, char **envp) {
     p->pagetable = pagetable;
     p->sz = sz;
 
-    // 设置寄存器
+    // 设置寄存器：设置 PC 与 SP；同时填充 a0/a1/a2 以满足 LA/Linux 约定
     p->trapframe->era = elf.entry;
     p->trapframe->sp = final_sp;
-    p->trapframe->a4 = argc;
-    p->trapframe->a5 = argv_ptr;
-    p->trapframe->a6 = envp_ptr;
+    p->trapframe->a0 = argc;
+    p->trapframe->a1 = argv_ptr;
+    p->trapframe->a2 = envp_ptr;
 
     release(&p->lock);
 

@@ -2934,39 +2934,39 @@ int ext4_dir_rm(const char *path) {
 int ext4_dir_mv(const char *path, const char *new_path) { return ext4_frename(path, new_path); }
 
 int ext4_dir_mk(const char *path) {
-    // printf("DEBUG: ext4_dir_mk called with path='%s'\n", path);
+    printf("DEBUG: ext4_dir_mk called with path='%s'\n", path);
     int r;
     ext4_file f;
     struct ext4_mountpoint *mp = ext4_get_mount(path);
 
     if (!mp) {
-        // printf("DEBUG: ext4_dir_mk - no mount point found for path='%s'\n", path);
+        printf("DEBUG: ext4_dir_mk - no mount point found for path='%s'\n", path);
         return ENOENT;
     }
 
     if (mp->fs.read_only) {
-        // printf("DEBUG: ext4_dir_mk - filesystem is read-only for path='%s'\n", path);
+        printf("DEBUG: ext4_dir_mk - filesystem is read-only for path='%s'\n", path);
         return EROFS;
     }
 
     EXT4_MP_LOCK(mp);
 
     /*Check if exist.*/
-    // printf("DEBUG: ext4_dir_mk - checking if directory already exists: %s\n", path);
+    printf("DEBUG: ext4_dir_mk - checking if directory already exists: %s\n", path);
     r = ext4_generic_open(&f, path, "r", false, 0, 0);
     if (r == EOK) {
-        // printf("DEBUG: ext4_dir_mk - directory already exists: %s\n", path);
+        printf("DEBUG: ext4_dir_mk - directory already exists: %s\n", path);
         goto Finish;
     }
 
     /*Create new directory.*/
-    // printf("DEBUG: ext4_dir_mk - creating new directory: %s\n", path);
+    printf("DEBUG: ext4_dir_mk - creating new directory: %s\n", path);
     r = ext4_generic_open(&f, path, "w", false, 0, 0);
-    // printf("DEBUG: ext4_dir_mk - ext4_generic_open with 'w' returned %d for path='%s'\n", r, path);
+    printf("DEBUG: ext4_dir_mk - ext4_generic_open with 'w' returned %d for path='%s'\n", r, path);
 
 Finish:
     EXT4_MP_UNLOCK(mp);
-    // printf("DEBUG: ext4_dir_mk - returning %d for path='%s'\n", r, path);
+    printf("DEBUG: ext4_dir_mk - returning %d for path='%s'\n", r, path);
     return r;
 }
 
