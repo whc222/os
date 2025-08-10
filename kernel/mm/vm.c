@@ -522,6 +522,9 @@ int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len) {
         if (pa0 == 0) {
             // Try lazy allocation for user pages
             if (!vmatrylazytouch(va0)) {
+                if (strcmp(myproc()->name, "git") == 0) {
+                    // printf("DEBUG: copyout vmatrylazytouch failed pid=%d va0=%lx dstva=%lx len_remain=%lu\n", myproc()->pid, va0, dstva, len);
+                }
                 printf("copyout failed: va0 = %lx, dstva = %lx, remaining len = %ld, copied = %ld\n", 
                        va0, dstva, len, original_len - len);
                 return -1;
@@ -529,6 +532,9 @@ int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len) {
             // Retry after lazy allocation
             pa0 = walkaddr(pagetable, va0);
             if (pa0 == 0) {
+                if (strcmp(myproc()->name, "git") == 0) {
+                    // printf("DEBUG: copyout still unmapped after lazy touch pid=%d va0=%lx\n", myproc()->pid, va0);
+                }
                 printf("copyout failed after lazy touch: va0 = %lx\n", va0);
                 return -1;
             }

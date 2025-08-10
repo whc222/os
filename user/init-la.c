@@ -470,6 +470,20 @@ void test_on_site() {
     }
     wait(0);
 
+    chdir(bb_path_musl);
+
+    pid = fork();
+    if (pid < 0) {
+      printf("init: fork failed\n");
+      exit(1);
+    }
+    if(pid == 0) {
+        execve("busybox", git_testcode, env);
+        printf("init: exec git_testcode failed\n");
+        exit(1);
+    }
+    wait(0);
+
     return ;
 }
 

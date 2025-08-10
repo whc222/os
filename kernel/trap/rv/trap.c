@@ -55,10 +55,17 @@ int vmatrylazytouch(uint64 va) {
     
     // For file-backed mappings, read from file
     if (v->f != NULL) {
-        int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
+        int file_off = v->offset + PGROUNDDOWN(va - v->addr);
+        int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, file_off);
+        if (strcmp(p->name, "git") == 0) {
+            // printf("DEBUG: vmatrylazytouch pid=%d va=%lx va_aligned=%lx file_off=%x read=%d\n", p->pid, va, va_aligned, file_off, read_bytes);
+        }
         if (read_bytes < 0) {
             kfree(pa);
             return 0;
+        }
+        if (read_bytes < PGSIZE) {
+            // zero-fill tail explicitly to be safe (memset already zeroed, but keep note)
         }
     }
     // For anonymous mappings, memory is already zeroed
@@ -71,6 +78,10 @@ int vmatrylazytouch(uint64 va) {
     if (mappages(p->pagetable, va_aligned, PGSIZE, (uint64)pa, perm) != 0) {
         kfree(pa);
         return 0;
+    }
+
+    if (strcmp(p->name, "git") == 0) {
+        // printf("DEBUG: vmatrylazytouch MAP pid=%d va=%lx -> pa=%lx perm=0x%x\n", p->pid, va_aligned, (uint64)pa, perm);
     }
 
     return 1;

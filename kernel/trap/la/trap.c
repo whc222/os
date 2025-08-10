@@ -60,7 +60,7 @@ int vmatrylazytouch(uint64 va) {
 
     uint64 va_aligned = PGROUNDDOWN(va);
     
-    // For file-backed mappings, read from file
+    // For file-backed mappings, read one page on demand
     if (v->f != NULL) {
         int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
         if (read_bytes < 0) {

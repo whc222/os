@@ -20,8 +20,7 @@ uservec:
         # mapped into user space, at TRAPFRAME.
         #
         
-	# swap a0 and SAVE
-        # so that a0 is TRAPFRAME
+        # swap a0 and SAVE0 so that a0 is TRAPFRAME
         csrwr  $a0, LOONGARCH_CSR_SAVE0
 
         # save the user registers in TRAPFRAME
@@ -56,7 +55,7 @@ uservec:
         st.d   $s7, $a0, 232
         st.d   $s8, $a0, 240
 
-	# save the user a0 in p->trapframe->a0
+        # save the user a0 in p->trapframe->a0
         csrrd  $t0, LOONGARCH_CSR_SAVE0
         st.d   $t0, $a0, 24
 
@@ -89,8 +88,7 @@ userret:
         csrwr  $a1, LOONGARCH_CSR_PGDL
         invtlb 0x0,$zero,$zero
 
-        # put the saved user a0 in SAVE0, so we
-        # can swap it with our a0 (TRAPFRAME) in the last step.
+        # put the saved user a0 in SAVE0, so we can swap with TRAPFRAME at the end
         ld.d   $t0, $a0, 24
         csrwr  $t0, LOONGARCH_CSR_SAVE0
 
@@ -126,19 +124,7 @@ userret:
         ld.d   $s7, $a0, 232
         ld.d   $s8, $a0, 240
 
-        # Conditional ERA restoration for glibc compatibility
-        # Only restore ERA if it might have been corrupted
-        # Check if this is a potential glibc thread initialization sequence
-        ld.d   $t1, $a0, 80    # Load a7 (syscall number)
-        li.d   $t2, 99         # set_robust_list syscall
-        bne    $t1, $t2, skip_era_fix
-        
-        # This was a set_robust_list call - restore ERA for glibc
-        ld.d   $t0, $a0, 264
-        csrwr  $t0, 0x6        # LOONGARCH_CSR_ERAISE (ERA)
-        
-skip_era_fix:
-	# restore user a0, and save TRAPFRAME in SAVE0
+        # restore user a0, and save TRAPFRAME in SAVE0
         csrwr  $a0, LOONGARCH_CSR_SAVE0
         
         # return to user mode and user pc.

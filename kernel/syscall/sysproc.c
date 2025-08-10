@@ -384,9 +384,14 @@ uint64 sys_mmap(void) {
     argint(4, &fd);
     argaddr(5, &offset);
     
-    // printf("mmap: addr = %lx, sz = %lx, prot = %d, flags = %d, fd = %d, offset = %lx\n", addr, sz, prot, flags, fd, offset);
+    if (strcmp(myproc()->name, "git") == 0) {
+        // printf("DEBUG: sys_mmap ENTER pid=%d addr=%lx sz=%lx prot=0x%x flags=0x%x fd=%d off=%lx\n", myproc()->pid, addr, sz, prot, flags, fd, offset);
+    }
 
     if (flags & MAP_FIXED) {
+        if (strcmp(myproc()->name, "git") == 0) {
+            // printf("DEBUG: sys_mmap reject MAP_FIXED\n");
+        }
         return -1;
     }
 
@@ -399,9 +404,15 @@ uint64 sys_mmap(void) {
     // Only get file pointer if not anonymous mapping
     if (fd != -1) {
         if (argfd(4, &fd, &f) < 0) {
+            if (strcmp(myproc()->name, "git") == 0) {
+                // printf("DEBUG: sys_mmap argfd failed (fd=%d)\n", fd);
+            }
             return -1;
         }
         if ((!get_fops()->readable(f) && (prot & (PROT_READ))) || (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
+            if (strcmp(myproc()->name, "git") == 0) {
+                // printf("DEBUG: sys_mmap bad prot vs file perms (readable=%d writable=%d)\n", get_fops()->readable(f), get_fops()->writable(f));
+            }
             return -1;
         }
     }
@@ -425,7 +436,6 @@ uint64 sys_mmap(void) {
         }
     }
 
-
     if (!v) panic("mmap: no free vma");
 
     v->addr = vaend - sz;
@@ -440,10 +450,19 @@ uint64 sys_mmap(void) {
     }
 
     // printf("mmap: v->addr + PGSIZE = %lx\n", v->addr + PGSIZE);
+    if (strcmp(myproc()->name, "git") == 0) {
+        // printf("DEBUG: sys_mmap VMA addr=%lx len=%lx prot=0x%x flags=0x%x fd=%d off=%lx type=%s\n", v->addr, v->length, v->prot, v->flags, fd, v->offset, v->f ? "file" : "anon");
+    }
 
     if (sz_zero) {
+        if (strcmp(myproc()->name, "git") == 0) {
+            // printf("DEBUG: sys_mmap RETURN %lx (sz_zero path)\n", v->addr + PGSIZE);
+        }
         return v->addr + PGSIZE;
     } else {
+        if (strcmp(myproc()->name, "git") == 0) {
+            // printf("DEBUG: sys_mmap RETURN %lx\n", v->addr);
+        }
         return v->addr;
     }
 }
@@ -473,6 +492,10 @@ uint64 sys_munmap(void) {
     int nunmap = sz - (addr_aligned - addr);
     if (nunmap < 0) nunmap = 0;
 
+    if (strcmp(myproc()->name, "git") == 0) {
+        // printf("DEBUG: sys_munmap pid=%d addr=%lx sz=%lx aligned=%lx nunmap=%x vma=[%lx,%lx)\n", p->pid, addr, sz, addr_aligned, nunmap, v->addr, v->addr + v->length);
+    }
+
     vmaunmap(p->pagetable, addr_aligned, nunmap, v);
 
     if (addr <= v->addr && addr + sz > v->addr) {
@@ -486,6 +509,10 @@ uint64 sys_munmap(void) {
             get_fops()->close(v->f);
         }
         v->valid = 0;
+    }
+
+    if (strcmp(myproc()->name, "git") == 0) {
+        // printf("DEBUG: sys_munmap DONE vma_valid=%d new_vma=[%lx,%lx)\n", v->valid, v->addr, v->addr + v->length);
     }
 
     return 0;
@@ -1142,7 +1169,7 @@ sys_fstatat(void)
     get_absolute_path(pathname, dirfd_path, absolute_path);
     if (strcmp(myproc()->name, "git") == 0) {
       if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
-        printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
+        // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
       }
     }
     int r = vfs_ext_stat(absolute_path, &kbuf);
@@ -1160,7 +1187,7 @@ sys_fstatat(void)
     if (strcmp(myproc()->name, "git") == 0) {
       if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
         // Keep format specifiers minimal to avoid unsupported formats in kernel printf
-        printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
+        // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
       }
     }
     if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {
