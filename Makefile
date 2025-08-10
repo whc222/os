@@ -505,6 +505,9 @@ boot/vf2/entry.o: boot/vf2/entry.S
 boot/vf2/main-vf2.o: boot/vf2/main.c
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
+# Ensure VFS_block depends on generated ramdisk header
+kernel/fs/VFS_block-vf2.o: include/ramdisk_img.h
+
 kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c include/ramdisk_img.h
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 

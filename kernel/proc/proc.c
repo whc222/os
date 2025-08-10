@@ -142,6 +142,10 @@ found:
     p->gid = 0;
     p->egid = 0;
     p->sgid = 0;
+    p->killed = 0;  // ensure known initial state
+    for (int i = 0; i < NOFILE; i++) {
+        p->ofile[i] = 0;
+    }
 
     // signal init
     sig_init(p);

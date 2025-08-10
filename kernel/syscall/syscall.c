@@ -25,8 +25,10 @@ int
 fetchstr(uint64 addr, char *buf, int max)
 {
   struct proc *p = myproc();
-  if(copyinstr(p->pagetable, buf, addr, max) < 0)
+  if(copyinstr(p->pagetable, buf, addr, max) < 0) {
+    printf("VF2DBG: fetchstr fail addr=0x%lx max=%d pid=%d name=%s sz=0x%lx\n", addr, max, p->pid, p->name, p->sz);
     return -1;
+  }
   return strlen(buf);
 }
 
@@ -64,7 +66,11 @@ void argaddr(int n, uint64 *ip) { *ip = argraw(n); }
 int argstr(int n, char *buf, int max) {
     uint64 addr;
     argaddr(n, &addr);
-    return fetchstr(addr, buf, max);
+    int r = fetchstr(addr, buf, max);
+    if (r < 0) {
+        printf("VF2DBG: argstr fail n=%d addr=0x%lx pid=%d name=%s\n", n, addr, myproc()->pid, myproc()->name);
+    }
+    return r;
 }
 
 // Prototypes for the functions that handle system calls.
@@ -262,12 +268,19 @@ void syscall(void) {
     int num;
     struct proc *p = myproc();
 
+    static int dbg_sys = 0;
+
     num = p->trapframe->a7;
     if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
-        // Use num to lookup the system call function for num, call it,
-        // and store its return value in p->trapframe->a0
-        // printf("%d %s: syscall %d\n", p->pid, p->name, num);
-        p->trapframe->a0 = syscalls[num]();
+        if (dbg_sys < 8) {
+            printf("VF2DBG: syscall enter num=%d pid=%d name=%s\n", num, p->pid, p->name);
+        }
+        uint64 ret = syscalls[num]();
+        p->trapframe->a0 = ret;
+        if (dbg_sys < 8) {
+            printf("VF2DBG: syscall ret num=%d ret=%ld\n", num, (long)ret);
+            dbg_sys++;
+        }
     } else {
         printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);
         p->trapframe->a0 = -1;

@@ -22,7 +22,7 @@ make clean
 
 echo ">>> 步骤 2: 构建并运行内核 (输出将被重定向到 ${LOG_FILE})..."
 # 即使 QEMU 非0退出也继续执行评分
-make qemu-la 2>&1 | tee ${LOG_FILE} || true
+make qemu 2>&1 | tee ${LOG_FILE} || true
 
 echo ">>> QEMU 执行完毕。"
 echo ">>> 步骤 3: 分析日志并调用评测脚本..."

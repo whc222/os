@@ -251,7 +251,11 @@ int mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, uint64 pe
             //        a, *pte, PTE2PA(*pte), perm, DMWIN_MASK);
             panic("mappages: remap");
         }
+#ifdef VF2
+        *pte = PA2PTE(pa) | perm | PTE_V | PTE_A | PTE_D;
+#else
         *pte = PA2PTE(pa) | perm | PTE_V;
+#endif
         if (a == last) break;
         a += PGSIZE;
         pa += PGSIZE;

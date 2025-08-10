@@ -124,8 +124,13 @@ int ext4_sb_write(struct ext4_blockdev *bdev, struct ext4_sblock *s)
 
 int ext4_sb_read(struct ext4_blockdev *bdev, struct ext4_sblock *s)
 {
-	return ext4_block_readbytes(bdev, EXT4_SUPERBLOCK_OFFSET, s,
-				    EXT4_SUPERBLOCK_SIZE);
+    printf("VF2DBG: ext4_sb_read: off=%u len=%u part_size=%lu ph_bsize=%u\n",
+           (unsigned)EXT4_SUPERBLOCK_OFFSET, (unsigned)EXT4_SUPERBLOCK_SIZE,
+           (unsigned long)bdev->part_size, (unsigned)bdev->bdif->ph_bsize);
+    int rc = ext4_block_readbytes(bdev, EXT4_SUPERBLOCK_OFFSET, s,
+                                    EXT4_SUPERBLOCK_SIZE);
+    printf("VF2DBG: ext4_sb_read: rc=%d\n", rc);
+    return rc;
 }
 
 bool ext4_sb_check(struct ext4_sblock *s)

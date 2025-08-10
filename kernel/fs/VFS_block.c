@@ -12,6 +12,11 @@
 #include "fs/ext4/ext4_blockdev.h"
 #include "fs/ext4/ext4_errno.h"
 #include "fs/ext4/misc/queue.h"
+#ifdef VF2
+// Use extern declarations to avoid multiple definition; the actual definition is in ramdisk.c
+extern unsigned char ramdisk_img[];
+extern unsigned int ramdisk_img_len;
+#endif
 
 static int blockdev_lock(struct ext4_blockdev *bdev);
 static int blockdev_unlock(struct ext4_blockdev *bdev);
@@ -54,6 +59,7 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         iface->ph_bsize = BSIZE;
         iface->ph_bbuf = ph_bbuf;
         iface->ph_bcnt = bd->part_size / (uint64)bd->bdif->ph_bsize;
+        iface->ph_refctr = 0; // ensure known initial state
 
         printf("vfs_ext4_blockdev_init: ph_bsize=%d, ph_bcnt=%ld\n", iface->ph_bsize,
                iface->ph_bcnt);
@@ -76,6 +82,7 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
         printf("ext4_device_register failed: %d\n", r);
         return NULL;
     }
+    printf("ext4_device_register ok for '%s'\n", DEV_NAME);
     return vbdev;
 }
 
@@ -88,11 +95,37 @@ static int blockdev_lock(struct ext4_blockdev *bdev) { return EOK; }
 
 static int blockdev_unlock(struct ext4_blockdev *bdev) { return EOK; }
 
-static int blockdev_open(struct ext4_blockdev *bdev) { return EOK; }
+static int blockdev_open(struct ext4_blockdev *bdev) {
+    printf("blockdev_open called\n");
+    if (bdev && bdev->bdif) {
+        bdev->bdif->ph_refctr = 1; // mark device open
+    }
+    return EOK;
+}
 
-static int blockdev_close(struct ext4_blockdev *bdev) { return EOK; }
+static int blockdev_close(struct ext4_blockdev *bdev) {
+    printf("blockdev_close called\n");
+    if (bdev && bdev->bdif) {
+        bdev->bdif->ph_refctr = 0; // mark device closed
+    }
+    return EOK;
+}
 
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt) {
+    static int debug_reads = 0;
+    if (debug_reads < 8) {
+        printf("blockdev_read: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
+        debug_reads++;
+    }
+#ifdef VF2
+    uint64_t offset = blk_id * (uint64)BSIZE;
+    uint64_t total = (uint64)blk_cnt * (uint64)BSIZE;
+    if (offset + total > (uint64)ramdisk_img_len) {
+        return EINVAL;
+    }
+    memmove(buf, ramdisk_img + offset, total);
+    return EOK;
+#else
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
         struct buf *b = bread(0, blk_id + i);
@@ -101,10 +134,25 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
         brelse(b);
     }
     return EOK;
+#endif
 }
 
 static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id,
                           uint32_t blk_cnt) {
+    static int debug_writes = 0;
+    if (debug_writes < 8) {
+        printf("blockdev_write: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
+        debug_writes++;
+    }
+#ifdef VF2
+    uint64_t offset = blk_id * (uint64)BSIZE;
+    uint64_t total = (uint64)blk_cnt * (uint64)BSIZE;
+    if (offset + total > (uint64)ramdisk_img_len) {
+        return EINVAL;
+    }
+    memmove(ramdisk_img + offset, buf, total);
+    return EOK;
+#else
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
         struct buf *b = bget(0, blk_id + i);
@@ -114,4 +162,5 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
         brelse(b);
     }
     return EOK;
+#endif
 }

@@ -48,6 +48,32 @@ done
 echo "Files in ramdisk:"
 ls -la $MNT_DIR/
 
+# 确保提供 /sh（二次保障）
+if [ -f "user/_sh-rv" ]; then
+    if [ ! -f "$MNT_DIR/sh" ]; then
+        echo "Ensuring /sh exists: copying user/_sh-rv -> sh"
+        cp user/_sh-rv $MNT_DIR/sh
+    fi
+fi
+
+# 可选：提供 init-sh 作为 /sh 的替代测试入口
+if [ -f "user/_init-sh-rv" ]; then
+    echo "Copying user/_init-sh-rv -> init-sh (optional)"
+    cp user/_init-sh-rv $MNT_DIR/init-sh
+fi
+
+# Ensure /init exists (initcode execs "/init"). Use sh as init.
+if [ -f "$MNT_DIR/sh" ]; then
+    echo "Creating /init from /sh"
+    cp "$MNT_DIR/sh" "$MNT_DIR/init"
+else
+    # Try fallback: if there's an init binary already built, copy it
+    if [ -f "user/_init-rv" ]; then
+        echo "Copying user/_init-rv -> init"
+        cp "user/_init-rv" "$MNT_DIR/init"
+    fi
+fi
+
 # 4. 卸载文件系统
 echo "Step 4: Unmounting..."
 umount $MNT_DIR

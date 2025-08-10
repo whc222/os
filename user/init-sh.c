@@ -31,7 +31,7 @@ main(void)
       exit(1);
     }
     if(pid == 0){
-      execve("sh", argv, 0);
+      execve("/sh", argv, 0);
       printf("init: exec sh failed\n");
       exit(1);
     }

@@ -26,19 +26,25 @@ void ramdisk_init(void) {
 }
 
 void ramdisk_rw(struct buf *b, int write) {
+    if (!holdingsleep(&b->lock)) panic("ramdisk_rw: buf not locked");
     if (b->blockno >= RAMDISK_SIZE) {
         printf("ramdisk_rw: block number %d too big (max %d)\n", b->blockno, RAMDISK_SIZE);
         panic("ramdisk_rw");
     }
-    
-    uint64 offset = b->blockno * BSIZE;
+    static int rd_dbg = 0, wr_dbg = 0;
+    if (!write && rd_dbg < 8) {
+        printf("ramdisk_rd: block=%d\n", b->blockno);
+        rd_dbg++;
+    }
+    if (write && wr_dbg < 8) {
+        printf("ramdisk_wr: block=%d\n", b->blockno);
+        wr_dbg++;
+    }
+    int offset = b->blockno * BSIZE;
     char *addr = (char *)ramdisk_img + offset;
-    
     if (write) {
-        // 写入 ramdisk
         memmove(addr, b->data, BSIZE);
     } else {
-        // 从 ramdisk 读取
         memmove(b->data, addr, BSIZE);
     }
 }

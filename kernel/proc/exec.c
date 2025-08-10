@@ -48,7 +48,10 @@ int execve(char *path, char **argv, char **envp) {
     int has_setuid = 0, has_setgid = 0;
     uint file_uid = 0, file_gid = 0;
 
+    printf("VF2DBG: execve path=%s\n", path);
+
     if ((ip = namei(path)) == 0) {
+        printf("VF2DBG: execve namei failed for %s\n", path);
         return -1;
     }
     ip->i_op->lock(ip);
@@ -66,7 +69,10 @@ int execve(char *path, char **argv, char **envp) {
     // Check ELF header
     if (ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) goto bad;
 
-    if (elf.magic != ELF_MAGIC) goto bad;
+    if (elf.magic != ELF_MAGIC) {
+        printf("VF2DBG: execve bad ELF magic for %s (magic=0x%x)\n", path, elf.magic);
+        goto bad;
+    }
 
     if ((pagetable = proc_pagetable(p)) == 0) goto bad;
 
@@ -76,8 +82,6 @@ int execve(char *path, char **argv, char **envp) {
     for (i = 0, off = elf.phoff; i < elf.phnum; i++, off += sizeof(ph)) {
         if (ip->i_op->read(ip, 0, (uint64)&ph, off, sizeof(ph)) != sizeof(ph)) goto bad;
         if (ph.type != ELF_PROG_LOAD) continue;
-        // printf("execve: Loading segment vaddr=0x%lx, filesz=0x%lx, memsz=0x%lx, off=0x%lx, flags=0x%x\n",
-               // ph.vaddr, ph.filesz, ph.memsz, ph.off, ph.flags);
         if (ph.memsz < ph.filesz) goto bad;
         if (ph.vaddr + ph.memsz < ph.vaddr) goto bad;
         uint64 sz1;
@@ -91,8 +95,11 @@ int execve(char *path, char **argv, char **envp) {
         }
 
         if (loadseg(pagetable, PGROUNDDOWN(ph.vaddr), ip, PGROUNDDOWN(ph.off),
-                    ph.filesz + margin_size) < 0)
+                    ph.filesz + margin_size) < 0) {
+            printf("VF2DBG: execve loadseg failed vaddr=0x%lx off=0x%lx filesz=0x%lx\n",
+                   ph.vaddr, ph.off, ph.filesz);
             goto bad;
+        }
     }
     ip->i_op->unlock(ip);
     ip = 0;
@@ -213,7 +220,6 @@ int execve(char *path, char **argv, char **envp) {
     oldpagetable = p->pagetable;
     p->pagetable = pagetable;
     p->sz = sz;  // Process size only includes program segments, not stack
-    // printf("execve: setting sz = 0x%lx\n", sz);
     p->trapframe->epc = elf.entry;  // initial program counter = main
     p->trapframe->sp = sp;          // initial stack pointer
 
@@ -223,6 +229,7 @@ int execve(char *path, char **argv, char **envp) {
     return 0;  // this ends up in a0, the first argument to main(argc, argv)
 
 bad:
+    printf("VF2DBG: execve failed for %s\n", path);
     return -1;
 }
 #endif

@@ -70,6 +70,7 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
 
     r = ext4_mount(DEV_NAME, fs->path, false);
     if (r != EOK) {
+        printf("ext4_mount failed: %d\n", r);
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
     } else {
