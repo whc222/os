@@ -68,7 +68,6 @@ static void ext4_bdif_unlock(struct ext4_blockdev *bdev)
 static int ext4_bdif_bread(struct ext4_blockdev *bdev, void *buf,
 			   uint64_t blk_id, uint32_t blk_cnt)
 {
-	printf("VF2DBG: ext4_bdif_bread: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
 	ext4_bdif_lock(bdev);
 	int r = bdev->bdif->bread(bdev, buf, blk_id, blk_cnt);
 	bdev->bdif->bread_ctr++;
@@ -102,9 +101,7 @@ int ext4_block_init(struct ext4_blockdev *bdev)
 	}
 
 	/*Low level block init*/
-	printf("VF2DBG: ext4_block_init: calling bdif->open\n");
 	rc = bdev->bdif->open(bdev);
-	printf("VF2DBG: ext4_block_init: bdif->open rc=%d\n", rc);
 	if (rc != EOK)
 		return rc;
 
@@ -384,8 +381,6 @@ int ext4_block_writebytes(struct ext4_blockdev *bdev, uint64_t off,
 int ext4_block_readbytes(struct ext4_blockdev *bdev, uint64_t off, void *buf,
 			 uint32_t len)
 {
-	printf("VF2DBG: ext4_block_readbytes: off=%lu len=%u part_size=%lu\n",
-	       (unsigned long)off, len, (unsigned long)bdev->part_size);
 	uint64_t block_idx;
 	uint32_t blen;
 	uint32_t unalg;

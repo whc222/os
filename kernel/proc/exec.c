@@ -48,10 +48,10 @@ int execve(char *path, char **argv, char **envp) {
     int has_setuid = 0, has_setgid = 0;
     uint file_uid = 0, file_gid = 0;
 
-    printf("VF2DBG: execve path=%s\n", path);
+    // printf("VF2DBG: execve path=%s\n", path);
 
     if ((ip = namei(path)) == 0) {
-        printf("VF2DBG: execve namei failed for %s\n", path);
+        // printf("VF2DBG: execve namei failed for %s\n", path);
         return -1;
     }
     ip->i_op->lock(ip);
@@ -70,7 +70,7 @@ int execve(char *path, char **argv, char **envp) {
     if (ip->i_op->read(ip, 0, (uint64)&elf, 0, sizeof(elf)) != sizeof(elf)) goto bad;
 
     if (elf.magic != ELF_MAGIC) {
-        printf("VF2DBG: execve bad ELF magic for %s (magic=0x%x)\n", path, elf.magic);
+        // printf("VF2DBG: execve bad ELF magic for %s (magic=0x%x)\n", path, elf.magic);
         goto bad;
     }
 
@@ -96,8 +96,7 @@ int execve(char *path, char **argv, char **envp) {
 
         if (loadseg(pagetable, PGROUNDDOWN(ph.vaddr), ip, PGROUNDDOWN(ph.off),
                     ph.filesz + margin_size) < 0) {
-            printf("VF2DBG: execve loadseg failed vaddr=0x%lx off=0x%lx filesz=0x%lx\n",
-                   ph.vaddr, ph.off, ph.filesz);
+            // printf("VF2DBG: execve loadseg failed vaddr=0x%lx off=0x%lx filesz=0x%lx\n", ph.vaddr, ph.off, ph.filesz);
             goto bad;
         }
     }
@@ -229,7 +228,7 @@ int execve(char *path, char **argv, char **envp) {
     return 0;  // this ends up in a0, the first argument to main(argc, argv)
 
 bad:
-    printf("VF2DBG: execve failed for %s\n", path);
+    // printf("VF2DBG: execve failed for %s\n", path);
     return -1;
 }
 #endif

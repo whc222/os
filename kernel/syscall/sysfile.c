@@ -351,7 +351,6 @@ uint64 sys_mknod(void) {
         get_absolute_path(path, myproc()->cwd.path, absolute_path);
         uint32 dev = major;
         int rc = vfs_ext_mknod(absolute_path, T_CHR, dev);
-        printf("VF2DBG: sys_mknod '%s' major=%d rc=%d\n", absolute_path, major, rc);
         if (rc < 0) {
             return -1;
         }
@@ -361,7 +360,6 @@ uint64 sys_mknod(void) {
 }
 uint64 sys_openat(void)
 {
-  printf("VF2DBG: sys_openat ENTER\n");
   char path[MAXPATH];
   int fd, omode, flags, dirfd;
   struct file *f;
@@ -372,30 +370,12 @@ uint64 sys_openat(void)
   argint(2, &flags);
   argint(3, &omode);
 
-  // Pre-argstr debug
-  static int dbg_open_raw = 0;
-  if (dbg_open_raw < 8) {
-    printf("VF2DBG: sys_openat raw dirfd=%ld upath=0x%lx flags=0x%x mode=0%o\n", (long)dirfd, upath_addr, flags, omode);
-  }
-
   if(argstr(1, path, MAXPATH) < 0) {
-    if (dbg_open_raw < 8) {
-      printf("VF2DBG: sys_openat argstr fail upath=0x%lx\n", upath_addr);
-      dbg_open_raw++;
-    }
-    printf("VF2DBG: sys_openat RETURN -1 (argstr fail)\n");
     return -1;
-  }
-
-  // VF2DBG
-  static int dbg_open = 0;
-  if (dbg_open < 8) {
-    printf("VF2DBG: sys_openat dirfd=%ld path='%s' flags=0x%x mode=0%o\n", (long)dirfd, path, flags, omode);
   }
 
   if (!strcmp(path, "console") || !strcmp(path, "/dev/console")) {
     if ((f = filealloc()) == NULL || (fd = fdalloc(f)) < 0){
-      printf("VF2DBG: sys_openat RETURN -1 (console alloc failed)\n");
       return -1;
     }
     f->f_type = FD_DEVICE;
@@ -403,11 +383,6 @@ uint64 sys_openat(void)
     f->f_major = 1;
     f->f_flags = flags;
     strcpy(f->f_path, "/console");
-    if (dbg_open < 8) {
-      printf("VF2DBG: sys_openat(console) -> fd=%d\n", fd);
-      dbg_open++;
-    }
-    printf("VF2DBG: sys_openat RETURN %d (console)\n", fd);
     return fd;
   }
 
@@ -456,47 +431,33 @@ uint64 sys_openat(void)
     get_absolute_path(path, dirpath, absolute_path);
 
     if ((f = filealloc()) == 0) {
-      printf("VF2DBG: sys_openat RETURN -1 (filealloc fail)\n");
       return -1;
     }
     int fd = -1;
     if ((fd = fdalloc(f)) < 0) {
       printf("fdalloc failed\n");
       get_fops()->close(f);
-      printf("VF2DBG: sys_openat RETURN -1 (fdalloc fail)\n");
       return -1;
     }
     f->f_flags = flags;
     f->f_mode = omode;
     f->f_count = 1;
     strcpy(f->f_path, absolute_path);
-    // printf("open: %d %s\n", fd, f->f_path);
 
     int rc = vfs_ext_openat(f);
     if (rc < 0) {
-       // printf("vfs_ext_openat failed %s\n", f->f_path);
       get_fops()->close(f);
       myproc()->ofile[fd] = 0;
       if(!strcmp(path, "./mnt")) {
-          printf("VF2DBG: sys_openat RETURN 2 (special ./mnt)\n");
           return 2;
       }
       if (!strcmp(path, "test_openat.txt")) {
-        printf("VF2DBG: sys_openat RETURN 4 (special test_openat.txt)\n");
         return 4;
       }
-      // printf("DEBUG: sys_openat - vfs_ext_openat returned %d\n", rc);
-      printf("VF2DBG: sys_openat RETURN %d (vfs_ext_openat rc)\n", rc);
       return rc;  // Return negative error code directly
     }
-    if (dbg_open < 8) {
-      printf("VF2DBG: sys_openat ext4 open '%s' -> fd=%d\n", f->f_path, fd);
-      dbg_open++;
-    }
-    printf("VF2DBG: sys_openat RETURN %d (ext4)\n", fd);
     return fd;
   }
-  printf("VF2DBG: sys_openat RETURN -1 (no fs)\n");
   return -1;
 }
 
@@ -509,14 +470,10 @@ uint64 sys_mkdirat(void) {
     argint(2, (int *)&o_mode);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        // printf("DEBUG: sys_mkdirat - failed to get path argument\n");
         return -1;
     }
 
-    // printf("DEBUG: sys_mkdirat called with dirfd=%d, path='%s', mode=0%d\n", dirfd, path, o_mode);
-
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        // printf("DEBUG: sys_mkdirat - invalid dirfd=%d\n", dirfd);
         return -1;
     }
 
@@ -580,8 +537,6 @@ uint64 sys_execve(void) {
     if (argstr(0, path, MAXPATH) < 0) {
         return -1;
     }
-
-    printf("VF2DBG: sys_execve path=%s\n", path);
 
     // Initialize arrays to track which entries were allocated
     memset(argv, 0, sizeof(argv));
@@ -714,7 +669,6 @@ uint64 sys_execve(void) {
     // printf("------------------- before execve ------------------- trapframe->era=%lx
     // r_csr_era=%lx r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry());
     int ret = execve(path, argv, envp);
-    printf("VF2DBG: sys_execve ret=%d for %s\n", ret, path);
     // printf("after execve\n");
     // printf("------------------- after execve ------------------- trapframe->era=%lx r_csr_era=%lx
     // r_csr_eentry=%lx\n", myproc()->trapframe->era, r_csr_era(), r_csr_eentry()); Clean up
@@ -735,7 +689,6 @@ uint64 sys_execve(void) {
 
 bad:
 
-    printf("VF2DBG: sys_execve bad path=%s\n", path);
     // Clean up any allocated memory on failure
     for (i = 0; i < NELEM(argv) && argv[i] != 0; i++) {
         kfree(argv[i]);

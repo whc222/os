@@ -330,8 +330,6 @@ int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
     struct ext4_blockdev *bd = 0;
     struct ext4_mountpoint *mp = 0;
 
-    printf("VF2DBG: ext4_mount enter dev='%s' mp='%s'\n", dev_name, mount_point);
-
     ext4_assert(mount_point && dev_name);
 
     size_t mp_len = strlen(mount_point);
@@ -350,11 +348,8 @@ int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
     }
 
     if (!bd) {
-        printf("VF2DBG: ext4_mount dev lookup failed\n");
         return ENODEV;
     }
-
-    printf("VF2DBG: ext4_mount dev found, preparing mp\n");
 
     for (size_t i = 0; i < CONFIG_EXT4_MOUNTPOINTS_COUNT; ++i) {
         if (!s_mp[i].mounted) {
@@ -368,50 +363,37 @@ int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
     }
 
     if (!mp) {
-        printf("VF2DBG: ext4_mount no free mountpoint\n");
         return ENOMEM;
     }
 
-    printf("VF2DBG: ext4_mount calling ext4_block_init\n");
-    printf("VF2DBG: bdif ptr before init=%p ph_refctr=%u\n", bd->bdif, bd->bdif ? bd->bdif->ph_refctr : 0);
     r = ext4_block_init(bd);
-    printf("VF2DBG: ext4_block_init rc=%d ph_refctr=%u\n", r, bd->bdif ? bd->bdif->ph_refctr : 0);
     if (r != EOK) {
-        printf("VF2DBG: ext4_block_init rc=%d\n", r);
         return r;
     }
 
-    printf("VF2DBG: ext4_mount calling ext4_fs_init\n");
     r = ext4_fs_init(&mp->fs, bd, read_only);
     if (r != EOK) {
-        printf("VF2DBG: ext4_fs_init rc=%d\n", r);
         ext4_block_fini(bd);
         return r;
     }
 
     bsize = ext4_sb_get_block_size(&mp->fs.sb);
-    printf("VF2DBG: ext4_mount sb block_size=%u\n", bsize);
     ext4_block_set_lb_size(bd, bsize);
     bc = &mp->bc;
 
-    printf("VF2DBG: ext4_mount bcache init (itemsz=%u)\n", bsize);
     r = ext4_bcache_init_dynamic(bc, CONFIG_BLOCK_DEV_CACHE_SIZE, bsize);
     if (r != EOK) {
-        printf("VF2DBG: ext4_bcache_init_dynamic rc=%d\n", r);
         ext4_block_fini(bd);
         return r;
     }
 
     if (bsize != bc->itemsize) {
-        printf("VF2DBG: ext4_mount bsize mismatch: bc->itemsize=%u\n", bc->itemsize);
         return ENOTSUP;
     }
 
     /*Bind block cache to block device*/
-    printf("VF2DBG: ext4_mount bind bcache\n");
     r = ext4_block_bind_bcache(bd, bc);
     if (r != EOK) {
-        printf("VF2DBG: ext4_block_bind_bcache rc=%d\n", r);
         ext4_bcache_cleanup(bc);
         ext4_block_fini(bd);
         ext4_bcache_fini_dynamic(bc);
@@ -420,7 +402,7 @@ int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
 
     bd->fs = &mp->fs;
     mp->mounted = 1;
-    printf("VF2DBG: ext4_mount success\n");
+
     return r;
 }
 

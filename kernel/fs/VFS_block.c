@@ -96,7 +96,7 @@ static int blockdev_lock(struct ext4_blockdev *bdev) { return EOK; }
 static int blockdev_unlock(struct ext4_blockdev *bdev) { return EOK; }
 
 static int blockdev_open(struct ext4_blockdev *bdev) {
-    printf("blockdev_open called\n");
+    // printf("blockdev_open called\n");
     if (bdev && bdev->bdif) {
         bdev->bdif->ph_refctr = 1; // mark device open
     }
@@ -104,7 +104,7 @@ static int blockdev_open(struct ext4_blockdev *bdev) {
 }
 
 static int blockdev_close(struct ext4_blockdev *bdev) {
-    printf("blockdev_close called\n");
+    // printf("blockdev_close called\n");
     if (bdev && bdev->bdif) {
         bdev->bdif->ph_refctr = 0; // mark device closed
     }
@@ -114,7 +114,7 @@ static int blockdev_close(struct ext4_blockdev *bdev) {
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt) {
     static int debug_reads = 0;
     if (debug_reads < 8) {
-        printf("blockdev_read: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
+        // printf("blockdev_read: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
         debug_reads++;
     }
 #ifdef VF2
@@ -141,7 +141,7 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
                           uint32_t blk_cnt) {
     static int debug_writes = 0;
     if (debug_writes < 8) {
-        printf("blockdev_write: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
+        // printf("blockdev_write: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
         debug_writes++;
     }
 #ifdef VF2

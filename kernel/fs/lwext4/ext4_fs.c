@@ -71,27 +71,19 @@ int ext4_fs_init(struct ext4_fs *fs, struct ext4_blockdev *bdev,
 
 	fs->read_only = read_only;
 
-	printf("VF2DBG: ext4_fs_init: calling ext4_sb_read\n");
 	r = ext4_sb_read(fs->bdev, &fs->sb);
-	printf("VF2DBG: ext4_fs_init: ext4_sb_read rc=%d\n", r);
 	if (r != EOK)
 		return r;
 
-	printf("VF2DBG: ext4_fs_init: sb magic=0x%x\n", ext4_get16(&fs->sb, magic));
-	printf("VF2DBG: ext4_fs_init: calling ext4_sb_check\n");
 	if (!ext4_sb_check(&fs->sb)) {
-		printf("VF2DBG: ext4_fs_init: ext4_sb_check failed\n");
 		return ENOTSUP;
 	}
 
 	bsize = ext4_sb_get_block_size(&fs->sb);
-	printf("VF2DBG: ext4_fs_init: sb block_size=%u\n", bsize);
 	if (bsize > EXT4_MAX_BLOCK_SIZE)
 		return ENXIO;
 
-	printf("VF2DBG: ext4_fs_init: calling ext4_fs_check_features\n");
 	r = ext4_fs_check_features(fs, &read_only);
-	printf("VF2DBG: ext4_fs_init: ext4_fs_check_features rc=%d read_only=%d\n", r, (int)read_only);
 	if (r != EOK)
 		return r;
 

@@ -97,8 +97,6 @@ void trapinithart(void) { w_stvec((uint64)kernelvec); }
 void usertrap(void) {
     int which_dev = 0;
 
-    static int usertrap_dbg = 0;
-
     if ((r_sstatus() & SSTATUS_SPP) != 0) panic("usertrap: not from user mode");
 
     // send interrupts and exceptions to kerneltrap(),
@@ -110,22 +108,9 @@ void usertrap(void) {
     // save user program counter.
     p->trapframe->epc = r_sepc();
 
-    if (usertrap_dbg < 8) {
-        printf("VF2DBG: usertrap enter scause=0x%lx sepc=0x%lx stval=0x%lx pid=%d name=%s killed=%d\n",
-               r_scause(), r_sepc(), r_stval(), p->pid, p->name, p->killed);
-    }
-
     if (r_scause() == 8) {
         // system call
-
-        if (usertrap_dbg < 8) {
-            printf("VF2DBG: syscall a7=%lu a0=%lx a1=%lx a2=%lx\n", p->trapframe->a7,
-                   p->trapframe->a0, p->trapframe->a1, p->trapframe->a2);
-            usertrap_dbg++;
-        }
-
         if (killed(p)) {
-            printf("VF2DBG: killed before syscall, exiting\n");
             exit(-1);
         }
 
@@ -138,9 +123,6 @@ void usertrap(void) {
         intr_on();
 
         syscall();
-        if (usertrap_dbg < 8) {
-            printf("VF2DBG: syscall done a7=%lu ret=%ld\n", p->trapframe->a7, (long)p->trapframe->a0);
-        }
     } else if (r_scause() == 2) {
         setkilled(p);
     } else if (r_scause() == 13 || r_scause() == 15) {
@@ -160,7 +142,6 @@ unexpected_scause:
     }
 
     if (killed(p)) {
-        printf("VF2DBG: exiting due to killed after handling trap\n");
         exit(-1);
     }
 
