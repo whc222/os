@@ -41,9 +41,13 @@ SECTIONS
 
   .bss : {
     . = ALIGN(16);
+    __bss_start = .;
     *(.sbss .sbss.*)
-    . = ALIGN(16);
     *(.bss .bss.*)
+    *(.bss.stack .bss.stack.*)
+    *(COMMON)
+    . = ALIGN(16);
+    __bss_end = .;
   }
 
   PROVIDE(end = .);

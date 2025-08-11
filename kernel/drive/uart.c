@@ -11,7 +11,14 @@
 #include "defs.h"
 
 // the UART control registers are memory-mapped at UART0.
-#define Reg(reg) ((volatile unsigned char *)(UART0 + (reg)))
+// On VF2 (VisionFive2), the 16550-compatible UART uses 4-byte register spacing.
+#ifdef VF2
+#define UART_REG_STRIDE 4
+#else
+#define UART_REG_STRIDE 1
+#endif
+
+#define Reg(reg) ((volatile unsigned char *)(UART0 + UART_REG_STRIDE * (reg)))
 
 // the UART control registers.
 // some have different meanings for
@@ -29,6 +36,10 @@
 #define LCR 3                    // line control register
 #define LCR_EIGHT_BITS (3 << 0)
 #define LCR_BAUD_LATCH (1 << 7)  // special mode to set baud rate
+#define MCR 4                    // modem control register
+#define MCR_DTR (1 << 0)
+#define MCR_RTS (1 << 1)
+#define MCR_OUT2 (1 << 3)        // required on some 16550 to enable IRQ output
 #define LSR 5                    // line status register
 #define LSR_RX_READY (1 << 0)    // input is waiting to be read from RHR
 #define LSR_TX_IDLE (1 << 5)     // THR can accept another character to send
@@ -48,6 +59,17 @@ extern volatile int panicked;  // from printf.c
 void uartstart();
 
 void uartinit(void) {
+    // For VF2, don't touch baud/divisor/LCR; keep U-Boot configuration (usually 115200)
+    // and only enable RX interrupt (optional: clear/enable FIFO).
+#ifdef VF2
+    WriteReg(IER, 0x00);
+    WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
+    // Ensure IRQ output is enabled via OUT2, and assert RTS/DTR
+    WriteReg(MCR, MCR_OUT2 | MCR_RTS | MCR_DTR);
+    // Only enable RX interrupt to avoid THRE interrupt storms (output uses SBI)
+    WriteReg(IER, IER_RX_ENABLE);
+#else
+    // Generic initialization for platforms with byte-spaced 16550.
     // disable interrupts.
     WriteReg(IER, 0x00);
 
@@ -60,8 +82,7 @@ void uartinit(void) {
     // MSB for baud rate of 38.4K.
     WriteReg(1, 0x00);
 
-    // leave set-baud mode,
-    // and set word length to 8 bits, no parity.
+    // leave set-baud mode, and set word length to 8 bits, no parity.
     WriteReg(LCR, LCR_EIGHT_BITS);
 
     // reset and enable FIFOs.
@@ -69,9 +90,9 @@ void uartinit(void) {
 
     // enable transmit and receive interrupts.
     WriteReg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
+#endif
 
     initlock(&uart_tx_lock, "uart");
-    // Debug removed to avoid early boot issues
 }
 
 // add a character to the output buffer and tell the

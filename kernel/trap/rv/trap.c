@@ -286,11 +286,11 @@ int devintr() {
 
         if (irq == UART0_IRQ) {
             counter(irq);
-            // Debug: log limited times to confirm UART IRQs are received
-            static int dbg_uart_irq_cnt = 0;
-            if (dbg_uart_irq_cnt < 8) {
-                printf("[IRQ] UART0_IRQ received (cnt=%d)\n", dbg_uart_irq_cnt);
-                dbg_uart_irq_cnt++;
+            // Optional: minimal debug once
+            static int dbg_uart_irq_once = 0;
+            if (!dbg_uart_irq_once) {
+                printf("[IRQ] UART0_IRQ received\n");
+                dbg_uart_irq_once = 1;
             }
             uartintr();
         } else if (irq == VIRTIO0_IRQ) {
@@ -304,6 +304,15 @@ int devintr() {
         // interrupt at a time; tell the PLIC the device is
         // now allowed to interrupt again.
         if (irq) plic_complete(irq);
+
+#ifdef VF2
+        // Extra debug: on no-irq case, peek pending bits to help locate source
+        if (!irq) {
+            uint32 pend_lo = *(uint32*)(PLIC + 0x1000);
+            uint32 pend_hi = *(uint32*)(PLIC + 0x1004);
+            printf("[PLIC] pending lo=0x%x hi=0x%x\n", pend_lo, pend_hi);
+        }
+#endif
 
         return 1;
     } else if (scause == 0x8000000000000005L) {

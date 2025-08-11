@@ -75,8 +75,10 @@ void main(unsigned long hartid, unsigned long dtb_pa) {
         // 中断和设备初始化
         futex_init();
         printf("hartid %ld after futex_init...\n", hartid);
-        
-        trapinithart();  // 只调用trapinithart，不调用trapinit
+
+        // 初始化trap框架（ticks/锁/定时器），再设置本核stvec
+        trapinit();
+        trapinithart();
         printf("hartid %ld after trapinithart...\n", hartid);
         
         plicinit();
@@ -84,11 +86,12 @@ void main(unsigned long hartid, unsigned long dtb_pa) {
         
         plicinithart();
         printf("hartid %ld after plicinithart...\n", hartid);
-        // Ensure S-mode interrupts are enabled (align with reference project)
+        // 开启S态中断：先仅开外部中断，避免未初始化的软/时钟中断干扰
         extern void kernelvec(void);
         w_stvec((uint64)kernelvec);
         w_sstatus(r_sstatus() | SSTATUS_SIE);
-        w_sie(r_sie() | SIE_SEIE | SIE_SSIE | SIE_STIE);
+        w_sie(r_sie() | SIE_SEIE);
+        // 如需时钟中断，可在后续稳定后再加： w_sie(r_sie() | SIE_STIE);
         
         // 文件系统初始化
         init_fs_table();

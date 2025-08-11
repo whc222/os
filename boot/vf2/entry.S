@@ -10,6 +10,15 @@ _entry:
         slli t0, t0, 14      # t0 = (hartid + 1) * 16384 (16KB per CPU)
         la sp, boot_stack    # 使用boot_stack
         add sp, sp, t0       # sp = boot_stack + offset
+        # 清零BSS：使用链接脚本导出的 __bss_start/__bss_end
+        la t1, __bss_start
+        la t2, __bss_end
+1:
+        bgeu t1, t2, 2f
+        sd zero, 0(t1)
+        addi t1, t1, 8
+        j 1b
+2:
         call main            # 直接调用main
 
 loop:

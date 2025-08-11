@@ -25,12 +25,12 @@ void plicinithart(void) {
     // set enable bits for this hart's S-mode
     // for the uart and virtio disk.
 #ifdef VF2
-    // Enable virtio (low word) and UART (possibly high word) separately to avoid shift overflow
-    *(uint32*)PLIC_SENABLE(hart) = (1u << VIRTIO0_IRQ);
+    // Enable UART at the single S-mode context used by reference layout
+    *(uint32*)PLIC_SENABLE(hart) = 0u;
 #if (UART0_IRQ >= 32)
     *(uint32*)(PLIC_SENABLE(hart) + 4) = (1u << (UART0_IRQ - 32));
 #else
-    *(uint32*)PLIC_SENABLE(hart) |= (1u << UART0_IRQ);
+    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ);
 #endif
     uint32 sen_lo = *(uint32*)PLIC_SENABLE(hart);
     uint32 sen_hi = *(uint32*)(PLIC_SENABLE(hart) + 4);
