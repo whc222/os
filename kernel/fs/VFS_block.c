@@ -13,9 +13,12 @@
 #include "fs/ext4/ext4_errno.h"
 #include "fs/ext4/misc/queue.h"
 #ifdef VF2
-// Use extern declarations to avoid multiple definition; the actual definition is in ramdisk.c
-extern unsigned char ramdisk_img[];
-extern unsigned int ramdisk_img_len;
+// Binary-embedded ramdisk symbols provided by objcopy in the final link
+extern unsigned char _binary_ramdisk_img_start[];
+extern unsigned char _binary_ramdisk_img_end[];
+#define RD_START _binary_ramdisk_img_start
+#define RD_END   _binary_ramdisk_img_end
+#define RD_LEN   ((uint64)(RD_END - RD_START))
 #endif
 
 static int blockdev_lock(struct ext4_blockdev *bdev);
@@ -122,10 +125,10 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
 #ifdef VF2
     uint64_t offset = blk_id * (uint64)BSIZE;
     uint64_t total = (uint64)blk_cnt * (uint64)BSIZE;
-    if (offset + total > (uint64)ramdisk_img_len) {
+    if (offset + total > (uint64)RD_LEN) {
         return EINVAL;
     }
-    memmove(buf, ramdisk_img + offset, total);
+    memmove(buf, RD_START + offset, total);
     return EOK;
 #else
     uint64 buf_ptr = (uint64)buf;
@@ -149,10 +152,10 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
 #ifdef VF2
     uint64_t offset = blk_id * (uint64)BSIZE;
     uint64_t total = (uint64)blk_cnt * (uint64)BSIZE;
-    if (offset + total > (uint64)ramdisk_img_len) {
+    if (offset + total > (uint64)RD_LEN) {
         return EINVAL;
     }
-    memmove(ramdisk_img + offset, buf, total);
+    memmove(RD_START + offset, buf, total);
     return EOK;
 #else
     uint64 buf_ptr = (uint64)buf;

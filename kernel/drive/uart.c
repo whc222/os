@@ -180,16 +180,50 @@ int uartgetc(void) {
 // arrived, or the uart is ready for more output, or
 // both. called from devintr().
 void uartintr(void) {
-    // read and process incoming characters.
+#ifdef VF2
+    // VF2: drain by IIR and handle sources to avoid THRE storms
+    while (1) {
+        uint8 iir = ReadReg(ISR);
+        if (iir & 0x01) break; // no pending
+        uint8 iid = iir & 0x0E;
+        switch (iid) {
+            case 0x04: // RDA
+            case 0x0C: // RX timeout
+                while (ReadReg(LSR) & LSR_RX_READY) {
+                    int ch = ReadReg(RHR);
+                    consoleintr(ch);
+                }
+                break;
+            case 0x02: // THRE
+                // disable TX interrupt, keep RX only
+                WriteReg(IER, IER_RX_ENABLE);
+                break;
+            case 0x06: // line status
+                (void)ReadReg(LSR);
+                break;
+            case 0x00: // modem status
+                // MSR at reg index 6 on 16550
+                (void)(*(Reg(6)));
+                break;
+            default:
+                (void)ReadReg(LSR);
+                while (ReadReg(LSR) & LSR_RX_READY) (void)ReadReg(RHR);
+                break;
+        }
+    }
+    acquire(&uart_tx_lock);
+    uartstart();
+    release(&uart_tx_lock);
+#else
+    // Generic path
     while (1) {
         int c = uartgetc();
         if (c == -1) break;
         consoleintr(c);
     }
-
-    // send buffered characters.
     acquire(&uart_tx_lock);
     uartstart();
     release(&uart_tx_lock);
+#endif
 }
 

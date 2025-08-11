@@ -38,11 +38,11 @@ OBJS_LA = \
   $(K_SRC_LA:.c=-la.o) \
   $(K_ASM_LA:.S=-la.o)
 
-# VF2 specific objects
+# VF2 specific objects (use init-rv as the first user program, same as qemu)
 OBJS_VF2 = \
   boot/vf2/entry.o \
   boot/vf2/main-vf2.o \
-  boot/rv/initcode-sh.o \
+  boot/rv/initcode.o \
   $(K_SRC_COMMON:.c=-vf2.o) \
   $(K_ASM_COMMON:.S=-vf2.o) \
   $(K_SRC_RV:.c=-vf2.o) \
@@ -195,16 +195,20 @@ vf2: kernel-vf2
 	@echo "=== VF2 build complete ==="
 	@echo "Ready for VF2 deployment!"
 
-# VF2 ramdisk header file generation (depends on user programs)
-include/ramdisk_img.h: $(UPROGS_RV) tools/create_ramdisk.sh
+
+
+# VF2 ramdisk binary generation (depends on user programs)
+ramdisk.img: $(UPROGS_RV) tools/create_ramdisk.sh
 	@echo "=== Creating RAMDisk for VF2 ==="
 	@$(MAKE) $(UPROGS_RV)
 	@./tools/create_ramdisk.sh
 
-# VF2 kernel with ramdisk (depends on ramdisk header)
-kernel-vf2: $U/initcode-rv-sh $(OBJS_VF2) $K/vf2/kernel.ld include/ramdisk_img.h
+# VF2 kernel with ramdisk (binary embedded); ensure init-rv is built
+kernel-vf2: $U/initcode-rv $(OBJS_VF2) $K/vf2/kernel.ld ramdisk.img
 	@echo "=== Building VF2 kernel ==="
-	$(LD_RV) $(LDFLAGS_RV) -T $K/vf2/kernel.ld -o kernel-vf2 $(OBJS_VF2) 
+	$(OBJCOPY_RV) -I binary -O elf64-littleriscv -B riscv ramdisk.img ramdisk.o
+	$(LD_RV) -r -o ramdisk-embed.o ramdisk.o
+	$(LD_RV) $(LDFLAGS_RV) -T $K/vf2/kernel.ld -o kernel-vf2 $(OBJS_VF2) ramdisk-embed.o
 	$(OBJDUMP_RV) -S kernel-vf2 > kernel-vf2.asm
 	$(OBJDUMP_RV) -t kernel-vf2 | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-vf2.sym
 	$(OBJCOPY_RV) -O binary kernel-vf2 kernel-vf2.bin
@@ -505,10 +509,9 @@ boot/vf2/entry.o: boot/vf2/entry.S
 boot/vf2/main-vf2.o: boot/vf2/main.c
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
-# Ensure VFS_block depends on generated ramdisk header
-kernel/fs/VFS_block-vf2.o: include/ramdisk_img.h
+# Remove old dependency on ramdisk header; binary embedding is used instead
 
-kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c include/ramdisk_img.h
+kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
 all: kernel-rv kernel-la
@@ -520,15 +523,16 @@ clean:
 	*/*/*/*-rv.o */*/*/*-la.o */*/*/*-vf2.o \
 	$U/initcode-rv $U/initcode-la $U/initcode-rv.out $U/initcode-la.out \
 	$U/initcode-rv-sh $U/initcode-la-sh $U/initcode-rv-sh.out $U/initcode-la-sh.out \
-	kernel-rv kernel-la kernel-vf2 \
+	 kernel-rv kernel-la kernel-vf2 \
 	kernel-rv.asm kernel-la.asm kernel-vf2.asm \
 	kernel-rv.sym kernel-la.sym kernel-vf2.sym \
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
-	kernel-vf2.bin \
-	fs.img mkfs/mkfs .gdbinit \
+	 kernel-vf2.bin \
+	 fs.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
-	include/ramdisk_img.h \
+	 include/ramdisk_img.h \
+	 ramdisk.img ramdisk.o ramdisk-embed.o \
 	$(UPROGS_RV) $(UPROGS_LA)
 
 # try to generate a unique GDB port
