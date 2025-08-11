@@ -30,6 +30,11 @@ SECTIONS
     *(.srodata .srodata.*)
     . = ALIGN(16);
     *(.rodata .rodata.*)
+    /* Place embedded ramdisk (binary) into rodata with proper alignment */
+    . = ALIGN(4096);
+    _binary_ramdisk_img_start = .;
+    *(.ramdisk)
+    _binary_ramdisk_img_end = .;
   }
 
   .data : {

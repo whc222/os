@@ -11,7 +11,6 @@
 
 void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     // debug
-    printf("[path] in='%s' cwd='%s'\n", path ? path : "(null)", cwd ? cwd : "(null)");
     if (path == NULL) {
         strcpy(absolute_path, cwd);
     } else if (path[0] == '/') {
@@ -100,7 +99,6 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
         }
         *x = '/';
     }
-    printf("[path] out='%s' len=%d\n", absolute_path, (int)strlen(absolute_path));
 }
 
 // Paths
@@ -184,7 +182,6 @@ static struct inode *namex(char *path, int nameiparent, char *name) {
 struct inode *namei(char *path) {
     char name[EXT4_PATH_LONG_MAX];
     get_absolute_path(path, myproc()->cwd.path, name);
-    printf("[namei] lookup='%s' len=%d\n", name, (int)strlen(name));
     return vfs_ext_namei(name);
 }
 

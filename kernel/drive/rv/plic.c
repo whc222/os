@@ -25,16 +25,12 @@ void plicinithart(void) {
     // set enable bits for this hart's S-mode
     // for the uart and virtio disk.
 #ifdef VF2
-    // Enable UART at the single S-mode context used by reference layout
+    // VF2: delay enabling UART interrupt until after FS mount; keep disabled here
     *(uint32*)PLIC_SENABLE(hart) = 0u;
-#if (UART0_IRQ >= 32)
-    *(uint32*)(PLIC_SENABLE(hart) + 4) = (1u << (UART0_IRQ - 32));
-#else
-    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ);
-#endif
+    *(uint32*)(PLIC_SENABLE(hart) + 4) = 0u;
     uint32 sen_lo = *(uint32*)PLIC_SENABLE(hart);
     uint32 sen_hi = *(uint32*)(PLIC_SENABLE(hart) + 4);
-    printf("[PLIC] SENABLE hart=%d lo=0x%x hi=0x%x (UART0_IRQ=%d)\n", hart, sen_lo, sen_hi, UART0_IRQ);
+    printf("[PLIC] SENABLE hart=%d lo=0x%x hi=0x%x (UART disabled at boot)\n", hart, sen_lo, sen_hi);
 #else
     *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ);
 #endif
@@ -45,6 +41,21 @@ void plicinithart(void) {
     printf("[PLIC] SPRIORITY hart=%d set to 0\n", hart);
 #endif
 }
+
+#ifdef VF2
+// Enable UART interrupt later when system is stable
+void plic_enable_uart_late(void) {
+    int hart = cpuid();
+#if (UART0_IRQ >= 32)
+    *(uint32*)(PLIC_SENABLE(hart) + 4) |= (1u << (UART0_IRQ - 32));
+#else
+    *(uint32*)PLIC_SENABLE(hart) |= (1u << UART0_IRQ);
+#endif
+    uint32 sen_lo = *(uint32*)PLIC_SENABLE(hart);
+    uint32 sen_hi = *(uint32*)(PLIC_SENABLE(hart) + 4);
+    printf("[PLIC] LATE-ENABLE UART: hart=%d lo=0x%x hi=0x%x\n", hart, sen_lo, sen_hi);
+}
+#endif
 
 // ask the PLIC what interrupt we should serve.
 int plic_claim(void) {

@@ -850,10 +850,8 @@ static int ext4_trunc_dir(struct ext4_mountpoint *mp, struct ext4_inode_ref *par
 static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int ftype, uint32_t *parent_inode,
                               uint32_t *name_off) {
     if (f == NULL) {
-        printf("[ext4] ext4_generic_open2: NULL file ptr for path='%s' flags=0x%x\n", path ? path : "(null)", flags);
         return EINVAL;
     }
-    printf("[ext4] generic_open2 enter f=%p path='%s' flags=0x%x\n", f, path ? path : "(null)", flags);
     bool is_goal = false;
     uint32_t imode = EXT4_INODE_MODE_DIRECTORY;
     uint32_t next_inode;
@@ -866,7 +864,6 @@ static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int fty
 
     f->mp = 0;
 
-    printf("[ext4] generic_open2 mp=%p mount_name='%s'\n", mp, mp ? mp->name : "(null)");
     if (!mp)
         return ENOENT;
 
@@ -894,22 +891,18 @@ static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int fty
     while (1) {
 
         len = ext4_path_check(path, &is_goal);
-        printf("[ext4] path_check: path='%s' len=%d is_goal=%d ftype=%d\n", path ? path : "(null)", len, is_goal ? 1 : 0, ftype);
         if (!len) {
             /*If root open was request.*/
             if (ftype == EXT4_DE_DIR || ftype == EXT4_DE_UNKNOWN)
                 if (is_goal) {
-                    printf("[ext4] root open break (no explicit EOK), is_goal=1 ftype=%d\n", ftype);
                     break;
                 }
 
             r = ENOENT;
-            printf("[ext4] len==0 and not goal: return ENOENT\n");
             break;
         }
 
         r = ext4_dir_find_entry(&result, &ref, path, len);
-        printf("[ext4] dir_find_entry: seg='%.*s' r=%d\n", len, path, r);
         if (r != EOK) {
 
             /*Destroy last result*/
@@ -969,14 +962,12 @@ static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int fty
 
         /*If expected file error*/
         if (imode != EXT4_INODE_MODE_DIRECTORY && !is_goal) {
-            printf("[ext4] expected dir but found mode=%u, returning ENOENT\n", imode);
             r = ENOENT;
             break;
         }
         if (ftype != EXT4_DE_UNKNOWN) {
             bool df = imode != ext4_fs_correspond_inode_mode(ftype);
             if (df && is_goal) {
-                printf("[ext4] final type mismatch: imode=%u expected=%u -> ENOENT\n", imode, ext4_fs_correspond_inode_mode(ftype));
                 r = ENOENT;
                 break;
             }
@@ -1005,8 +996,6 @@ static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int fty
     }
 
     if (is_goal) {
-        printf("[ext4] open goal success: inode=%u\n", ref.index);
-
         if ((f->flags & O_TRUNC) && (imode == EXT4_INODE_MODE_FILE)) {
             r = ext4_trunc_inode(mp, ref.index, 0);
             if (r != EOK) {
@@ -2997,9 +2986,7 @@ int ext4_dir_open(ext4_dir *dir, const char *path) {
         return ENOENT;
 
     EXT4_MP_LOCK(mp);
-    printf("[ext4] dir_open path='%s' mp='%s'\n", path ? path : "(null)", mp ? mp->name : "(null)");
     r = ext4_generic_open(&(dir->f), path, "r", false, 0, 0);
-    printf("[ext4] dir_open result r=%d inode=%u fsize=%llu\n", r, dir->f.inode, (unsigned long long)dir->f.fsize);
     dir->next_off = 0;
     EXT4_MP_UNLOCK(mp);
     return r;

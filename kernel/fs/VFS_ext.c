@@ -922,17 +922,14 @@ struct inode *vfs_ext_namei(const char *name) {
     struct ext4_inode *ext4_i = NULL;
     uint32_t ino;
 
-    printf("[ext4] namei in='%s' len=%d\n", name ? name : "(null)", name ? (int)strlen(name) : -1);
     inode = get_inode();
     if (inode == NULL) {
-        printf("[ext4] get_inode failed\n");
         return NULL;
     }
 
     ext4_i = (struct ext4_inode *)(&(inode->i_info));
     int r = ext4_raw_inode_fill(name, &ino, ext4_i);
     if (r != EOK) {
-        printf("[ext4] raw_inode_fill failed r=%d for '%s'\n", r, name);
         free_inode(inode);
         return NULL;
     }
@@ -940,7 +937,6 @@ struct inode *vfs_ext_namei(const char *name) {
     inode->i_ino = ino;
     inode->i_op = &ext4_inode_op;
 
-    printf("[ext4] namei ok ino=%u fname='%s'\n", ino, inode->i_info.fname);
     return inode;
 }
 
@@ -955,10 +951,8 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
         panic("vfs_ext_readi: kmalloc ext4_file failed\n");
     }
     memset(file, 0, sizeof(*file));
-    printf("[ext4] fopen2 path='%s' file_ptr=%p\n", self->i_info.fname, file);
     r = ext4_fopen2(file, self->i_info.fname, O_RDONLY);
     if (r != EOK) {
-        printf("[ext4] fopen2 failed r=%d for '%s'\n", r, self->i_info.fname);
         kfree(file);
         return -r;
     }

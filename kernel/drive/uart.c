@@ -43,6 +43,18 @@
 #define LSR 5                    // line status register
 #define LSR_RX_READY (1 << 0)    // input is waiting to be read from RHR
 #define LSR_TX_IDLE (1 << 5)     // THR can accept another character to send
+#ifdef VF2
+// VF2: extra 16550 registers/values used for robust IRQ draining
+#define MSR 6                    // modem status register
+// IIR (a.k.a. ISR) decoding
+#define IIR_INT_PENDING   0x01   // bit0=1 means no pending
+#define IIR_ID_MASK       0x0E
+#define IIR_ID_MODEM      0x00   // 000: modem status
+#define IIR_ID_THRE       0x02   // 010: THR empty
+#define IIR_ID_RDA        0x04   // 100: received data available
+#define IIR_ID_LS         0x06   // 110: line status
+#define IIR_ID_RX_TIMEOUT 0x0C   // 1100: character timeout
+#endif
 
 #define ReadReg(reg) (*(Reg(reg)))
 #define WriteReg(reg, v) (*(Reg(reg)) = (v))
@@ -181,31 +193,32 @@ int uartgetc(void) {
 // both. called from devintr().
 void uartintr(void) {
 #ifdef VF2
-    // VF2: drain by IIR and handle sources to avoid THRE storms
+    // VF2: drain IIR sources to avoid THRE/LS/MDM storms
     while (1) {
         uint8 iir = ReadReg(ISR);
-        if (iir & 0x01) break; // no pending
-        uint8 iid = iir & 0x0E;
+        if (iir & IIR_INT_PENDING) break; // no pending
+        uint8 iid = iir & IIR_ID_MASK;
         switch (iid) {
-            case 0x04: // RDA
-            case 0x0C: // RX timeout
+            case IIR_ID_RDA:
+            case IIR_ID_RX_TIMEOUT:
+                // read all available data
                 while (ReadReg(LSR) & LSR_RX_READY) {
                     int ch = ReadReg(RHR);
                     consoleintr(ch);
                 }
                 break;
-            case 0x02: // THRE
-                // disable TX interrupt, keep RX only
+            case IIR_ID_THRE:
+                // disable TX interrupt; we use polling-based uartstart
                 WriteReg(IER, IER_RX_ENABLE);
                 break;
-            case 0x06: // line status
+            case IIR_ID_LS:
                 (void)ReadReg(LSR);
                 break;
-            case 0x00: // modem status
-                // MSR at reg index 6 on 16550
-                (void)(*(Reg(6)));
+            case IIR_ID_MODEM:
+                (void)(*(Reg(MSR)));
                 break;
             default:
+                // defensive clear
                 (void)ReadReg(LSR);
                 while (ReadReg(LSR) & LSR_RX_READY) (void)ReadReg(RHR);
                 break;
@@ -215,12 +228,13 @@ void uartintr(void) {
     uartstart();
     release(&uart_tx_lock);
 #else
-    // Generic path
+    // Generic path: read any pending rx and kick tx
     while (1) {
         int c = uartgetc();
         if (c == -1) break;
         consoleintr(c);
     }
+
     acquire(&uart_tx_lock);
     uartstart();
     release(&uart_tx_lock);

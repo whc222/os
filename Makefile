@@ -201,12 +201,16 @@ vf2: kernel-vf2
 ramdisk.img: $(UPROGS_RV) tools/create_ramdisk.sh
 	@echo "=== Creating RAMDisk for VF2 ==="
 	@$(MAKE) $(UPROGS_RV)
-	@./tools/create_ramdisk.sh
+	@./tools/create_ramdisk.sh riscv-vf2
 
 # VF2 kernel with ramdisk (binary embedded); ensure init-rv is built
 kernel-vf2: $U/initcode-rv $(OBJS_VF2) $K/vf2/kernel.ld ramdisk.img
 	@echo "=== Building VF2 kernel ==="
-	$(OBJCOPY_RV) -I binary -O elf64-littleriscv -B riscv ramdisk.img ramdisk.o
+	# Convert raw image to object with symbols; put section into .rodata.ramdisk and page align
+	$(OBJCOPY_RV) -I binary -O elf64-littleriscv -B riscv \
+	  --rename-section .data=.ramdisk,alloc,load,readonly,data,contents \
+	  --set-section-alignment .ramdisk=4096 \
+	  ramdisk.img ramdisk.o
 	$(LD_RV) -r -o ramdisk-embed.o ramdisk.o
 	$(LD_RV) $(LDFLAGS_RV) -T $K/vf2/kernel.ld -o kernel-vf2 $(OBJS_VF2) ramdisk-embed.o
 	$(OBJDUMP_RV) -S kernel-vf2 > kernel-vf2.asm

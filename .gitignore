@@ -8,3 +8,5 @@ _*
 .gdbinit
 .vscode/
 basic/user/build/
+riscv-vf2/
+.judge_tmp_offline/
