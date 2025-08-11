@@ -86,12 +86,12 @@ void main(unsigned long hartid, unsigned long dtb_pa) {
         
         plicinithart();
         printf("hartid %ld after plicinithart...\n", hartid);
-        // 开启S态中断：先仅开外部中断，避免未初始化的软/时钟中断干扰
+        // 开启S态中断
         extern void kernelvec(void);
         w_stvec((uint64)kernelvec);
         w_sstatus(r_sstatus() | SSTATUS_SIE);
-        w_sie(r_sie() | SIE_SEIE);
-        // 如需时钟中断，可在后续稳定后再加： w_sie(r_sie() | SIE_STIE);
+        // 开启S态中断
+        w_sie(r_sie() | SIE_SEIE | SIE_SSIE | SIE_STIE);
         
         // 文件系统初始化
         init_fs_table();

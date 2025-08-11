@@ -320,6 +320,16 @@ int devintr() {
         counter(CLOCK_IRQ);
         clockintr();
         return 2;
+#ifdef VF2
+    } else if (scause == 0x8000000000000001L) {
+        // VF2: software interrupt (SSIP) — 在部分平台上用于投递定时事件
+        // 将其等同处理为“时钟中断”，以驱动 ticks/sleep
+        // 清除 SSIP pending 位
+        w_sip(r_sip() & ~2UL);
+        counter(CLOCK_IRQ);
+        clockintr();
+        return 2;
+#endif
     } else {
         return 0;
     }
