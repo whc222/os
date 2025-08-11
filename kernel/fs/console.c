@@ -94,6 +94,17 @@ int consoleread(int user_dst, uint64 dst, int n) {
                 release(&cons.lock);
                 return -1;
             }
+#ifdef VF2
+            // VF2: 在缺少UART中断输入的环境下，退化为通过SBI轮询获取字符
+            long ch = SBI_GETCHAR();
+            if (ch >= 0) {
+                // 模拟中断到达路径
+                release(&cons.lock);
+                consoleintr((int)ch);
+                acquire(&cons.lock);
+                continue;
+            }
+#endif
             sleep(&cons.r, &cons.lock);
         }
 

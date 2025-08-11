@@ -849,6 +849,11 @@ static int ext4_trunc_dir(struct ext4_mountpoint *mp, struct ext4_inode_ref *par
  */
 static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int ftype, uint32_t *parent_inode,
                               uint32_t *name_off) {
+    if (f == NULL) {
+        printf("[ext4] ext4_generic_open2: NULL file ptr for path='%s' flags=0x%x\n", path ? path : "(null)", flags);
+        return EINVAL;
+    }
+    printf("[ext4] generic_open2 enter f=%p path='%s' flags=0x%x\n", f, path ? path : "(null)", flags);
     bool is_goal = false;
     uint32_t imode = EXT4_INODE_MODE_DIRECTORY;
     uint32_t next_inode;
@@ -861,6 +866,7 @@ static int ext4_generic_open2(ext4_file *f, const char *path, int flags, int fty
 
     f->mp = 0;
 
+    printf("[ext4] generic_open2 mp=%p mount_name='%s'\n", mp, mp ? mp->name : "(null)");
     if (!mp)
         return ENOENT;
 

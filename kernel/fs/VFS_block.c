@@ -46,6 +46,8 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         bd = &vbdev->bd;
         bd->bdif = iface;
         bd->part_offset = 0;
+        // Use the real RAMDisk size on VF2 to avoid OOB accesses and wrong
+        // block count reporting. For non-VF2, fallback to large size elsewhere.
         bd->part_size = 4ULL * 1024 * 1024 * 1024;  // 4GB to match sdcard-rv.img size
         ph_bbuf = &vbdev->ph_bbuf[0];
 

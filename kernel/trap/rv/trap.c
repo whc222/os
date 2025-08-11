@@ -286,6 +286,12 @@ int devintr() {
 
         if (irq == UART0_IRQ) {
             counter(irq);
+            // Debug: log limited times to confirm UART IRQs are received
+            static int dbg_uart_irq_cnt = 0;
+            if (dbg_uart_irq_cnt < 8) {
+                printf("[IRQ] UART0_IRQ received (cnt=%d)\n", dbg_uart_irq_cnt);
+                dbg_uart_irq_cnt++;
+            }
             uartintr();
         } else if (irq == VIRTIO0_IRQ) {
             counter(irq);

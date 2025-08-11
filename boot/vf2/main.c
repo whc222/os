@@ -84,6 +84,11 @@ void main(unsigned long hartid, unsigned long dtb_pa) {
         
         plicinithart();
         printf("hartid %ld after plicinithart...\n", hartid);
+        // Ensure S-mode interrupts are enabled (align with reference project)
+        extern void kernelvec(void);
+        w_stvec((uint64)kernelvec);
+        w_sstatus(r_sstatus() | SSTATUS_SIE);
+        w_sie(r_sie() | SIE_SEIE | SIE_SSIE | SIE_STIE);
         
         // 文件系统初始化
         init_fs_table();

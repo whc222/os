@@ -10,9 +10,7 @@
 #include <proc/proc.h>
 #include "defs.h"
 
-// the UART control registers are memory-mapped
-// at address UART0. this macro returns the
-// address of one of the registers.
+// the UART control registers are memory-mapped at UART0.
 #define Reg(reg) ((volatile unsigned char *)(UART0 + (reg)))
 
 // the UART control registers.
@@ -73,6 +71,7 @@ void uartinit(void) {
     WriteReg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
 
     initlock(&uart_tx_lock, "uart");
+    // Debug removed to avoid early boot issues
 }
 
 // add a character to the output buffer and tell the
@@ -172,3 +171,4 @@ void uartintr(void) {
     uartstart();
     release(&uart_tx_lock);
 }
+

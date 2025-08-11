@@ -553,6 +553,10 @@ int vfs_ext_openat(struct file *f) {
             f->f_type = FD_REG;
         }
     }
+  // Debug: when opening console, print type/major to verify device path
+  if (strcmp(f->f_path, "/console") == 0 || strcmp(f->f_path, "console") == 0) {
+      printf("[open] %s type=%d major=%d\n", f->f_path, f->f_type, f->f_major);
+  }
     // printf("DEBUG: vfs_ext_openat - successfully opened %s\n", f->f_path);
     return EOK;
 }
@@ -809,18 +813,16 @@ int vfs_ext_mkdir(const char *path, uint64_t mode) {
 }
 
 int vfs_ext_is_dir(const char *path) {
-    struct ext4_dir *dir = alloc_ext4_dir();
-    int r = ext4_dir_open(dir, path);
-    if (r != EOK) {
-        free_ext4_dir(dir);
-        return -r;
-    }
-    r = ext4_dir_close(dir);
-    free_ext4_dir(dir);
-    if (r != EOK) {
-        return -r;
-    }
-    return EOK;
+    struct ext4_inode inode;
+    struct ext4_sblock *sb = NULL;
+    uint32_t ino;
+    int r;
+    if (path == NULL || path[0] == '\0') return -EINVAL;
+    r = ext4_get_sblock(path, &sb);
+    if (r != EOK) return -r;
+    r = ext4_raw_inode_fill(path, &ino, &inode);
+    if (r != EOK) return -r;
+    return ext4_inode_type(sb, &inode) == EXT4_INODE_MODE_DIRECTORY ? EOK : -ENOTDIR;
 }
 
 static uint32 vfs_ext4_filetype_from_vfs_filetype(uint32 filetype) {
@@ -920,14 +922,17 @@ struct inode *vfs_ext_namei(const char *name) {
     struct ext4_inode *ext4_i = NULL;
     uint32_t ino;
 
+    printf("[ext4] namei in='%s' len=%d\n", name ? name : "(null)", name ? (int)strlen(name) : -1);
     inode = get_inode();
     if (inode == NULL) {
+        printf("[ext4] get_inode failed\n");
         return NULL;
     }
 
     ext4_i = (struct ext4_inode *)(&(inode->i_info));
     int r = ext4_raw_inode_fill(name, &ino, ext4_i);
     if (r != EOK) {
+        printf("[ext4] raw_inode_fill failed r=%d for '%s'\n", r, name);
         free_inode(inode);
         return NULL;
     }
@@ -935,24 +940,34 @@ struct inode *vfs_ext_namei(const char *name) {
     inode->i_ino = ino;
     inode->i_op = &ext4_inode_op;
 
+    printf("[ext4] namei ok ino=%u fname='%s'\n", ino, inode->i_info.fname);
     return inode;
 }
 
 ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, uint n) {
-    struct ext4_file file;
+    struct ext4_file *file = (struct ext4_file *)kmalloc(sizeof(struct ext4_file));
     int r;
     size_t bytesread = 0;
-    char *kbuf = NULL;
+    // char *kbuf = NULL;
 
     uint64 byteread = 0;
-    r = ext4_fopen2(&file, self->i_info.fname, O_RDONLY);
+    if (file == NULL) {
+        panic("vfs_ext_readi: kmalloc ext4_file failed\n");
+    }
+    memset(file, 0, sizeof(*file));
+    printf("[ext4] fopen2 path='%s' file_ptr=%p\n", self->i_info.fname, file);
+    r = ext4_fopen2(file, self->i_info.fname, O_RDONLY);
     if (r != EOK) {
+        printf("[ext4] fopen2 failed r=%d for '%s'\n", r, self->i_info.fname);
+        kfree(file);
         return -r;
     }
 
-    uint64_t oldoff = file.fpos;
-    r = ext4_fseek(&file, off, SEEK_SET);
+    uint64_t oldoff = file->fpos;
+    r = ext4_fseek(file, off, SEEK_SET);
     if (r != EOK) {
+        ext4_fclose(file);
+        kfree(file);
         return -1;
     }
     if (user_addr) {
@@ -960,25 +975,38 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
         if (buf == NULL) {
             panic("vfs_ext_read: kalloc failed\n");
         }
-        r = ext4_fread(&file, kbuf, n, &bytesread);
+        r = ext4_fread(file, buf, n, &bytesread);
         if (r != EOK) {
-            kfree(kbuf);
+            kfree(buf);
+            ext4_fclose(file);
+            kfree(file);
             return 0;
         }
-
+        if (either_copyout(1, addr, buf, bytesread) < 0) {
+            kfree(buf);
+            ext4_fclose(file);
+            kfree(file);
+            return 0;
+        }
         kfree(buf);
     } else {
         char *kbuf = (char *) addr;
-        r = ext4_fread(&file, kbuf, n, &byteread);
+        r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
+            ext4_fclose(file);
+            kfree(file);
             return 0;
         }
         memmove((char *) addr, kbuf, byteread);
     }
-    r = ext4_fseek(&file, oldoff, SEEK_SET);
+    r = ext4_fseek(file, oldoff, SEEK_SET);
     if (r != EOK) {
+        ext4_fclose(file);
+        kfree(file);
         return -1;
     }
+    ext4_fclose(file);
+    kfree(file);
     return byteread;
 }
 

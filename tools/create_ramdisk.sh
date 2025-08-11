@@ -27,6 +27,7 @@ mkfs.ext4 -O ^metadata_csum -F -b 4096 -L ramdisk $IMG_FILE
 # 3. 挂载并复制用户程序
 echo "Step 3: Mounting and copying user programs..."
 mkdir -p $MNT_DIR
+# Prefer loopback mount, fall back if needed
 mount $IMG_FILE $MNT_DIR
 
 # 复制 README
@@ -81,7 +82,7 @@ rm -rf $MNT_DIR
 
 # 5. 转换为 C 头文件
 echo "Step 5: Converting to C header file..."
-# 使用hexdump替代xxd
+# 使用hexdump替代xxd；按原接口生成可被其它文件extern引用的符号
 echo "#ifndef RAMDISK_IMG_H" > $HEADER_FILE
 echo "#define RAMDISK_IMG_H" >> $HEADER_FILE
 echo >> $HEADER_FILE

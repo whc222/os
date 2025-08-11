@@ -23,10 +23,12 @@
 #ifdef VF2
 // VisionFive2 board memory layout
 #define UART0 0x10000000L
-#define UART0_IRQ 10
+// On VF2, UART0 interrupt source ID is 32 on the PLIC
+#define UART0_IRQ 32
 
 // virtio mmio interface (same as QEMU virt machine)
 #define VIRTIO0 0x10001000
+// Keep virtio on standard source if present; adjust if board uses different ID
 #define VIRTIO0_IRQ 1
 
 #define CLOCK_IRQ 5
@@ -36,16 +38,17 @@
 #define CLINT_MTIMECMP(hartid) (CLINT + 0x4000 + 8 * (hartid))
 #define CLINT_MTIME (CLINT + 0xBFF8)
 
-// qemu puts platform-level interrupt controller (PLIC) here.
+// Platform-level interrupt controller (PLIC)
 #define PLIC 0x0c000000L
 #define PLIC_PRIORITY (PLIC + 0x0)
 #define PLIC_PENDING (PLIC + 0x1000)
-#define PLIC_MENABLE(hart) (PLIC + 0x2000 + (hart - 1) * 0x100)
-#define PLIC_SENABLE(hart) (PLIC + 0x2080 + (hart - 1) * 0x100)
+// Revert to original S-mode windows for VF2
+#define PLIC_MENABLE(hart)   (PLIC + 0x2000  + (hart - 1) * 0x100)
+#define PLIC_SENABLE(hart)   (PLIC + 0x2100  + (hart - 1) * 0x100)
 #define PLIC_MPRIORITY(hart) (PLIC + 0x200000 + (hart - 1) * 0x2000)
-#define PLIC_SPRIORITY(hart) (PLIC + 0x201000 + (hart - 1) * 0x2000)
-#define PLIC_MCLAIM(hart) (PLIC + 0x200004 + (hart - 1) * 0x2000)
-#define PLIC_SCLAIM(hart) (PLIC + 0x201004 + (hart - 1) * 0x2000)
+#define PLIC_SPRIORITY(hart) (PLIC + 0x202000 + (hart - 1) * 0x2000)
+#define PLIC_MCLAIM(hart)    (PLIC + 0x200004 + (hart - 1) * 0x2000)
+#define PLIC_SCLAIM(hart)    (PLIC + 0x202004 + (hart - 1) * 0x2000)
 
 // VF2 kernel base address (loaded by u-boot at 0x80400000)
 #define KERNBASE 0x80400000

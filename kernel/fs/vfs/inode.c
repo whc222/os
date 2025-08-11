@@ -18,7 +18,10 @@ void inodeinit() {
     for (i = 0; i < NINODE; i++) {
         initlock(&itable.inode[i].lock, "inode");
         itable.inode[i].i_op = get_ext4_inode_op();
+        // 显式清零有效位，避免依赖BSS清零在不同平台上的差异
+        itable.inode[i].i_valid = 0;
     }
+    printf("inodeinit: NINODE=%d, all i_valid=0\n", NINODE);
 }
 
 struct inode *get_inode() {
@@ -32,6 +35,7 @@ struct inode *get_inode() {
     }
     release(&itable.lock);
     if (i == NINODE) {
+        printf("get_inode: no free inode (NINODE=%d)\n", NINODE);
         return NULL;
     }
     return &itable.inode[i];
