@@ -16,7 +16,9 @@ struct buddy {
 	uint8_t tree[1];
 };
 
-static char buddy_memory[sizeof(struct buddy) + sizeof(uint8_t) * (32 * 1024 * 2 - 2)];
+// Support up to 512MB (131072 pages, level=17)
+#define MAX_BUDDY_LEVEL 17
+static char buddy_memory[sizeof(struct buddy) + sizeof(uint8_t) * (((1 << MAX_BUDDY_LEVEL) * 2) - 2)];
 static struct buddy *global_buddy = 0;
 
 struct buddy * 
@@ -255,9 +257,9 @@ void buddy_init(void) {
 	
 	// Calculate buddy level - we need power of 2 that fits our memory
 	// Also ensure it fits within our static buffer size
-	int level = 0;
+    int level = 0;
 	uint64 size = PGSIZE; // Start with page size
-	int max_level = 15; // Max level that fits in our 32K*2 static buffer
+    int max_level = MAX_BUDDY_LEVEL; // Allow managing up to 512MB
 	
 	while (size < buddy_mem_size && level < max_level) {
 		level++;
