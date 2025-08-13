@@ -28,13 +28,7 @@ uservec:
         #
         
         # swap a0 and SAVE0 so that a0 is TRAPFRAME
-#ifdef LA2K1000
-        csrrd  $t2, LOONGARCH_CSR_SAVE0   # t2 = TRAPFRAME (from SAVE0)
-        csrwr  $a0, LOONGARCH_CSR_SAVE0   # SAVE0 = old user a0
-        addi.d $a0, $t2, 0                # a0 = TRAPFRAME
-#else
         csrwr  $a0, LOONGARCH_CSR_SAVE0   # (keep original behavior for QEMU/LA)
-#endif
 
         # save the user registers in TRAPFRAME
         st.d   $ra, $a0, 0

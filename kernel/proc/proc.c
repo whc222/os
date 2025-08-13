@@ -964,6 +964,12 @@ void forkret(void) {
         first = 0;
         filesystem_init();
     }
+    #else
+    // LA2K1000: 同样在首次进入进程上下文时完成文件系统挂载与 cwd 初始化
+    if (first) {
+        first = 0;
+        filesystem_init();
+    }
     #endif
 
 #ifdef LA2K1000
