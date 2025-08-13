@@ -7,6 +7,13 @@
 .globl kernelvec
 .align 4
 kernelvec:
+#ifdef LA2K1000
+        # Debug mark: entered kernelvec
+        la.global $t0, __early_uart_base
+        ld.d  $t0, $t0, 0
+        ori   $t1, $zero, 0x6b    # 'k'
+        st.b  $t1, $t0, 0
+#endif
         // make room to save registers.
         addi.d $sp, $sp, -256
 
@@ -43,9 +50,16 @@ kernelvec:
         st.d $s7, $sp, 232
         st.d $s8, $sp, 240
 
-	// call the C trap handler in trap.c
+        // call the C trap handler in trap.c
         bl kerneltrap
 
+#ifdef LA2K1000
+        # Debug mark: leaving kernelvec
+        la.global $t0, __early_uart_base
+        ld.d  $t0, $t0, 0
+        ori   $t1, $zero, 0x4b    # 'K'
+        st.b  $t1, $t0, 0
+#endif
         // restore register
         ld.d $ra, $sp, 0
         // not this, in case we moved CPUs: ld.d $tp, $sp, 8

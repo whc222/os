@@ -56,10 +56,13 @@ SECTIONS
     . = ALIGN(4K);
     bss_start = .;
     .bss : {
+        __bss_start = .;
         *(.bss.stack)
         sbss_clear = .;
         *(.sbss .bss .bss.*)
+        *(COMMON)
         ebss_clear = .;
+        __bss_stop = .;
     }
     bss_end = .;
 

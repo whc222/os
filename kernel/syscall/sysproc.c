@@ -1780,3 +1780,21 @@ void backtrace(void) {
     return ;
 }
 #endif
+
+#if defined(LOONGARCH) && defined(LA2K1000)
+void backtrace(void) {
+    uint64 fp = 0;
+    uint64 ra = 0;
+    asm volatile("addi.d %0, $fp, 0" : "=r"(fp));
+    printf("backtrace:\n");
+    for (int depth = 0; depth < 32; depth++) {
+        if (fp == 0) break;
+        if (PGROUNDUP(fp) - PGROUNDDOWN(fp) != PGSIZE) break;
+        uint64 prev_fp = *(uint64 *)(fp - 16);
+        ra = *(uint64 *)(fp - 8);
+        printf("%p\n", (void *)ra);
+        if (prev_fp <= fp) break;
+        fp = prev_fp;
+    }
+}
+#endif

@@ -439,6 +439,14 @@ static inline void w_csr_pgdl(uint64 x) { asm volatile("csrwr %0, 0x19" : : "r"(
 
 static inline void w_csr_pgdh(uint64 x) { asm volatile("csrwr %0, 0x1a" : : "r"(x)); }
 
+static inline uint64 r_csr_pgd() {
+    uint64 x;
+    asm volatile("csrrd %0, 0x1b" : "=r"(x));
+    return x;
+}
+
+static inline void w_csr_pgd(uint64 x) { asm volatile("csrwr %0, 0x1b" : : "r"(x)); }
+
 #define PTBASE 12U
 #define PTWIDTH 9U
 #define DIR1BASE 21U

@@ -40,8 +40,9 @@ _entry:
 
         # 仅在启动核清零 BSS，避免未初始化的全局/锁导致主路径卡住
         bnez        $tp, 2f
-        la.global   $t0, sbss_clear
-        la.global   $t1, ebss_clear
+        # 使用 __bss_start/__bss_stop 覆盖整段 BSS（包含 COMMON），更保险
+        la.global   $t0, __bss_start
+        la.global   $t1, __bss_stop
         li.d        $t2, 0
 1:
         bgeu        $t0, $t1, 2f

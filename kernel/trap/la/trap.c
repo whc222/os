@@ -194,7 +194,7 @@ void usertrapret(void) {
     intr_off();
 
     // send syscalls, interrupts, and exceptions to uservec.S
-    w_csr_eentry((uint64)uservec);  // maybe todo
+    w_csr_eentry((uint64)uservec);
 
     // set up trapframe values that uservec will need when
     // the process next re-enters the kernel.
@@ -212,17 +212,35 @@ void usertrapret(void) {
     euen |= CSR_EUEN_FPE;  // enable FPU
     w_csr_euen(euen);
 
-    // set Previous Privilege mode to User Privilege3.
+    // set Previous Privilege mode to User (PLV=3) and enable PIE
     uint32 x = r_csr_prmd();
-    x |= PRMD_PPLV;  // set PPLV to 3 for user mode
-    x |= PRMD_PIE;   // enable interrupts in user mode
+#ifdef LA2K1000
+    x &= ~PRMD_PPLV;
+    x |= (3U << 0);
+    x |= PRMD_PIE;
+#else
+    x |= PRMD_PPLV;
+    x |= PRMD_PIE;
+#endif
     w_csr_prmd(x);
 
-    // set S Exception Program Counter to the saved user pc.
+    // set Exception Return Address to the saved user pc.
+    // 若 era 为 0（未初始化），以 0 作为无效值会立即触发异常
+#ifdef LA2K1000
+    if (p->trapframe->era == 0) {
+        // init 进程：入口设为 0（uvmfirst 在 0..2*PGSIZE ），紧接着的格式化进程会设置 sp
+        p->trapframe->era = 0;
+    }
+#endif
     w_csr_era(p->trapframe->era);
 
     // tell uservec.S the user page table to switch to.
-    volatile uint64 pgdl = VIRT2PHY((uint64)(p->pagetable));;
+#ifndef LA2K1000
+    volatile uint64 pgdl = VIRT2PHY((uint64)(p->pagetable));
+#else
+    // 2K1000: 传入 DMW 直映虚拟地址，TLB refill 使用虚拟访问页表
+    volatile uint64 pgdl = (uint64)(p->pagetable);
+#endif
 
     // jump to uservec.S at the top of memory, which
     // switches to the user page table, restores user registers,
@@ -241,8 +259,15 @@ void kerneltrap() {
     if (intr_get() != 0) panic("kerneltrap: interrupts enabled");
 
     if ((which_dev = devintr()) == 0) {
+#ifdef LA2K1000
+        printf("estat %x\n", r_csr_estat());
+        printf("era=%lx eentry=%lx badv=%lx badi=%x crmd=%x prmd=%x pgdl=%lx pgdh=%lx\n",
+               r_csr_era(), r_csr_eentry(), r_csr_badv(), r_csr_badi(), r_csr_crmd(), r_csr_prmd(), r_csr_pgdl(), 0UL /* no r_csr_pgdh helper */);
+        backtrace();
+#else
         printf("estat %x\n", r_csr_estat());
         printf("era=%lx eentry=%lx\n", r_csr_era(), r_csr_eentry());
+#endif
         panic("kerneltrap");
     }
 

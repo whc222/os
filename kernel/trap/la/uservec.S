@@ -10,6 +10,13 @@
 .align 4
 
 uservec:    
+        #ifdef LA2K1000
+        # Debug mark: entered uservec from user space
+        la.global $t0, __early_uart_base
+        ld.d  $t0, $t0, 0
+        ori   $t1, $zero, 0x75    # 'u'
+        st.b  $t1, $t0, 0
+        #endif
 	#
         # trap.c sets eentry to point here, so
         # traps from user space start here,
@@ -21,7 +28,13 @@ uservec:
         #
         
         # swap a0 and SAVE0 so that a0 is TRAPFRAME
-        csrwr  $a0, LOONGARCH_CSR_SAVE0
+#ifdef LA2K1000
+        csrrd  $t2, LOONGARCH_CSR_SAVE0   # t2 = TRAPFRAME (from SAVE0)
+        csrwr  $a0, LOONGARCH_CSR_SAVE0   # SAVE0 = old user a0
+        addi.d $a0, $t2, 0                # a0 = TRAPFRAME
+#else
+        csrwr  $a0, LOONGARCH_CSR_SAVE0   # (keep original behavior for QEMU/LA)
+#endif
 
         # save the user registers in TRAPFRAME
         st.d   $ra, $a0, 0
@@ -70,7 +83,13 @@ uservec:
 
         # restore kernel page table from p->trapframe->kernel_pgdl
         ld.d   $t1, $a0, 280
+#ifdef LA2K1000
+        # 2K1000: 使用 DMW 直映虚拟地址的页表根
         csrwr  $t1, LOONGARCH_CSR_PGDL
+        csrwr  $t1, LOONGARCH_CSR_PGDH
+#else
+        csrwr  $t1, LOONGARCH_CSR_PGDL
+#endif
         invtlb 0x0,$zero,$zero
 
         # jump to usertrap(), which does not return
@@ -85,12 +104,22 @@ userret:
         # a1: user page table, for pgdl.
 
         # switch to the user page table.
+#ifdef LA2K1000
+        # 2K1000: 传入的 a1 为 DMW 直映虚拟地址
         csrwr  $a1, LOONGARCH_CSR_PGDL
+        csrwr  $a1, LOONGARCH_CSR_PGDH
+#else
+        csrwr  $a1, LOONGARCH_CSR_PGDL
+#endif
         invtlb 0x0,$zero,$zero
 
         # put the saved user a0 in SAVE0, so we can swap with TRAPFRAME at the end
         ld.d   $t0, $a0, 24
         csrwr  $t0, LOONGARCH_CSR_SAVE0
+#ifdef LA2K1000
+        # Ensure SP restored from trapframe before returning to user
+        ld.d   $sp, $a0, 16
+#endif
 
         # restore all but a0 from TRAPFRAME
         ld.d   $ra, $a0, 0
@@ -127,6 +156,14 @@ userret:
         # restore user a0, and save TRAPFRAME in SAVE0
         csrwr  $a0, LOONGARCH_CSR_SAVE0
         
+        #ifdef LA2K1000
+        # Debug mark: about to ERTN to user
+        la.global $t0, __early_uart_base
+        ld.d  $t0, $t0, 0
+        ori   $t1, $zero, 0x72    # 'r'
+        st.b  $t1, $t0, 0
+        #endif
+
         # return to user mode and user pc.
         # usertrapret() set up prmd and era.
         ertn

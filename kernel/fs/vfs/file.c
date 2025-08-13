@@ -218,6 +218,13 @@ int fileread(struct file *f, uint64 addr, int n)
 {
     int r = 0;
 
+#ifdef LA2K1000
+    if (f == NULL) {
+        printf("[DBG] fileread: NULL file* addr=%lx n=%d\n", addr, n);
+        return -1;
+    }
+#endif
+
     // printf("fileread addr = %lx, n = %d\n", addr, n);
 
     if(get_fops()->readable(f) == 0)
@@ -256,6 +263,12 @@ int filewrite(struct file *f, uint64 addr, int n)
 {
     int ret = 0;
 
+#ifdef LA2K1000
+    if (f == NULL) {
+        printf("[DBG] filewrite: NULL file* addr=%lx n=%d\n", addr, n);
+        return -1;
+    }
+#endif
     if(get_fops()->writable(f) == 0)
         return -1;
 

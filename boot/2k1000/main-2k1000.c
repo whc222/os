@@ -62,18 +62,30 @@ void main_2k1000(void) {
     trapinit();
     early_uart_puts("[M14] after trapinit\n");
 
-    // 文件系统：使用内置 RAMDisk（与 VF2 一致）
-    early_uart_puts("[M15] before vfs_ext4_init\n");
+    // 文件系统初始化顺序（与 VF2 对齐）：
+    // 1) fs 表与缓存/文件表/索引表
+    // 2) EXT4 子系统
+    // 3) 设备（RAMDisk）注册
+    // 4) 文件系统挂载（filesystem_init）
+    early_uart_puts("[M15] before init_fs_table/binit/fileinit/inodeinit\n");
+    init_fs_table();  // fs_table 初始化
+    binit();          // buffer cache
+    fileinit();       // file table
+    inodeinit();      // inode table
+    early_uart_puts("[M16] after init_fs_table/binit/fileinit/inodeinit\n");
+
+    early_uart_puts("[M17] before vfs_ext4_init\n");
     vfs_ext4_init();
-    early_uart_puts("[M16] after vfs_ext4_init\n");
-    early_uart_puts("[M17] before ramdisk_init\n");
-    ramdisk_init();
-    early_uart_puts("[M18] after ramdisk_init\n");
+    early_uart_puts("[M18] after vfs_ext4_init\n");
+
+    early_uart_puts("[M19] before ramdisk_init\n");
+    ramdisk_init();   // 注册 RAMDisk 设备
+    early_uart_puts("[M20] after ramdisk_init\n");
 
     // 创建第一个用户进程并进入调度
-    early_uart_puts("[M19] before userinit\n");
+    early_uart_puts("[M21] before userinit\n");
     userinit();
-    early_uart_puts("[M20] before scheduler\n");
+    early_uart_puts("[M22] before scheduler\n");
     scheduler();
 }
 

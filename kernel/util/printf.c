@@ -178,6 +178,9 @@ void panic(char *s) {
 #ifdef RISCV
     backtrace();
 #endif
+#ifdef LA2K1000
+    backtrace();
+#endif
     panicked = 1;  // freeze uart output from other CPUs
     for (;;);
 }

@@ -97,8 +97,9 @@ void kvminithart() {
 #ifndef LA2K1000
     w_csr_pgdl((uint64)kernel_pagetable);
 #else
-    // 2K1000: PGDL 需要物理地址
-    w_csr_pgdl(VIRT2PHY((uint64)kernel_pagetable));
+    // 2K1000: TLB refill 例程按虚拟地址访问页表根，使用 DMW 直映虚拟地址
+    w_csr_pgdl((uint64)kernel_pagetable);
+    w_csr_pgdh((uint64)kernel_pagetable);
 #endif
     // flush the tlb(tlbinit)
     tlbinit();

@@ -38,4 +38,11 @@ void early_uart_puts(const char *s) {
   }
 }
 
+#ifdef LOONGARCH
+#ifdef LA2K1000
+// 供汇编快速取用的 UART 基址（DMW1 uncached），避免在汇编里写 li.d 64 位立即数
+__attribute__((section(".data"))) unsigned long __early_uart_base = (unsigned long)(UART0 | DMWIN1_MASK);
+#endif
+#endif
+
 

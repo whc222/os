@@ -358,6 +358,7 @@ uint64 sys_mknod(void) {
     }
     return -1;
 }
+
 uint64 sys_openat(void)
 {
   char path[MAXPATH];

@@ -165,6 +165,10 @@ found:
         release(&p->lock);
         return 0;
     }
+#ifdef LA2K1000
+    // 避免第一次 userret 从未初始化的陷阱帧恢复出随机寄存器/era
+    memset(p->trapframe, 0, PGSIZE);
+#endif
 
     // An empty user page table.
     p->pagetable = proc_pagetable(p);
@@ -363,8 +367,14 @@ void userinit(void) {
     p->sz = 3 * PGSIZE;
 
     // prepare for the very first "return" from kernel to user.
+#ifndef LA2K1000
     p->trapframe->era = 0;          // user program counter
     p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
+#else
+    // 2K1000：确保 era 指向用户已映射页（从 0 开始），sp 指向用户栈顶
+    p->trapframe->era = 0;
+    p->trapframe->sp = 3 * PGSIZE;
+#endif
 
     safestrcpy(p->name, "initcode", sizeof(p->name));
     p->cwd.fs = get_fs_by_type(EXT4);

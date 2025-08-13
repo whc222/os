@@ -563,7 +563,7 @@ all: kernel-rv kernel-la
 ramdisk-2k1000.img: $(UPROGS_LA) tools/create_ramdisk.sh
 	@echo "=== Creating RAMDisk for 2K1000 ==="
 	@$(MAKE) $(UPROGS_LA)
-	@./tools/create_ramdisk.sh
+	@./tools/create_ramdisk.sh loongarch-2k1000
 	@cp -f ramdisk.img $@
 
 # 2K1000 specific objects
