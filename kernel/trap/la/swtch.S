@@ -31,11 +31,12 @@ swtch:
         ld.d $s7, $a1, 72
         ld.d $s8, $a1, 80
         ld.d $fp, $a1, 88
+#ifdef LA2K1000
         # Debug: raw UART write to confirm arrival before jumping
         li.d $t0, 0x800000001fe20000
         ori  $t1, $zero, 0x51   # 'Q'
         st.b $t1, $t0, 0
-
+#endif
         jirl $zero, $ra, 0
 
 	

@@ -889,7 +889,9 @@ void scheduler(void) {
                 // before jumping back to us.
                 p->state = RUNNING;
                 c->proc = p;
+#ifdef LA2K1000
                 early_uart_puts("[S] swtch to RUNNING\n");
+#endif
                 swtch(&c->context, &p->context);
 
                 // Process is done running for now.
@@ -937,17 +939,12 @@ void forkret(void) {
     static int first = 1;
     extern void early_uart_puts(const char *);
 
+#ifdef LA2K1000
     early_uart_puts("[F] forkret enter\n");
+#endif
 
     // Still holding p->lock from scheduler.
     release(&myproc()->lock);
-
-    // Raw UART probe to confirm we reached forkret (DMWIN1 uncached addr)
-    {
-        volatile unsigned char *uart = (volatile unsigned char *)(0x800000001fe20000ULL);
-        *uart = 'R';
-        *uart = '\n';
-    }
 
     #ifndef LA2K1000
     if (first) {
@@ -959,13 +956,9 @@ void forkret(void) {
     }
     #endif
 
-    // Raw UART: 标记即将进入 usertrapret
-    {
-        volatile unsigned char *uart = (volatile unsigned char *)(0x800000001fe20000ULL);
-        *uart = 'U';
-        *uart = '\n';
-    }
+#ifdef LA2K1000
     early_uart_puts("[F] before usertrapret\n");
+#endif
     usertrapret();
 }
 
