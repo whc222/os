@@ -272,8 +272,8 @@ void apic_init(void);
 void extioi_init(void);
 #endif
 
-// VF2 specific functions
-#ifdef VF2
+// VF2 / 2K1000 RAMDisk functions
+#if defined(VF2) || defined(LA2K1000)
 void ramdisk_init(void);
 void ramdisk_rw(struct buf *b, int write);
 #endif

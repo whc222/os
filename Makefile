@@ -154,6 +154,12 @@ CFLAGS_LA += -Wno-shift-overflow
 
 CFLAGS_VF2 += -static -nostartfiles -fno-pic
 
+# 2K1000 specific CFLAGS
+CFLAGS_LA2K1000 = $(CFLAGS_COMMON)
+CFLAGS_LA2K1000 += -D LOONGARCH -D LA2K1000
+CFLAGS_LA2K1000 += -static -nostartfiles -fno-pic -G 0
+CFLAGS_LA2K1000 += -Wno-shift-overflow
+CFLAGS_LA2K1000 += -I./include -I./include/fs/ext4 -I./include/board
 LDFLAGS = -z max-page-size=4096
 LDFLAGS_RV = $(LDFLAGS) -static -nostdlib
 LDFLAGS_LA = $(LDFLAGS) -static -nostdlib
@@ -194,6 +200,11 @@ kernel-la-sh: $U/initcode-la-sh $(OBJS_LA_SH) $K/la/kernel.ld
 vf2: kernel-vf2
 	@echo "=== VF2 build complete ==="
 	@echo "Ready for VF2 deployment!"
+
+# 2K1000 main target - builds everything needed for 2K1000
+2k1000: kernel-la2k1000
+	@echo "=== 2K1000 build complete ==="
+	@echo "Ready for 2K1000 deployment!"
 
 
 
@@ -518,25 +529,88 @@ boot/vf2/main-vf2.o: boot/vf2/main.c
 kernel/fs/ramdisk-vf2.o: kernel/fs/ramdisk.c
 	$(CC_RV) $(CFLAGS_VF2) -c -o $@ $<
 
+# 2K1000 object file compilation rules
+%-la2k1000.o: %.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+%-la2k1000.o: %.S
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+# Also support suffix "-2k1000.o" for explicitly named objects
+%-2k1000.o: %.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+%-2k1000.o: %.S
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+boot/2k1000/entry.o: boot/2k1000/entry.S
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+boot/2k1000/main-2k1000.o: boot/2k1000/main-2k1000.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+boot/2k1000/early_uart.o: boot/2k1000/early_uart.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+kernel/fs/ramdisk-2k1000.o: kernel/fs/ramdisk.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
+# Ensure iointc-2k1000.o uses LA2K1000 flags
+kernel/trap/la/iointc-2k1000.o: kernel/trap/la/iointc-2k1000.c
+	$(CC_LA) $(CFLAGS_LA2K1000) -c -o $@ $<
+
 all: kernel-rv kernel-la
+
+# 2K1000 ramdisk binary generation (depends on user programs)
+ramdisk-2k1000.img: $(UPROGS_LA) tools/create_ramdisk.sh
+	@echo "=== Creating RAMDisk for 2K1000 ==="
+	@$(MAKE) $(UPROGS_LA)
+	@./tools/create_ramdisk.sh loongarch-2k1000
+	@cp -f ramdisk.img $@
+
+# 2K1000 specific objects
+OBJS_LA2K1000 = \
+  boot/2k1000/entry.o \
+  boot/2k1000/early_uart.o \
+  boot/2k1000/main-2k1000.o \
+  boot/la/initcode.o \
+  $(K_SRC_COMMON:.c=-la2k1000.o) \
+  $(K_ASM_COMMON:.S=-la2k1000.o) \
+  $(K_SRC_LA:.c=-la2k1000.o) \
+  $(K_ASM_LA:.S=-la2k1000.o)
+
+# 2K1000 kernel with ramdisk (binary embedded)
+kernel-la2k1000: $U/initcode-la $(OBJS_LA2K1000) $K/2k1000/kernel.ld ramdisk-2k1000.img
+	@echo "=== Building 2K1000 kernel ==="
+	$(OBJCOPY_LA) -I binary -O elf64-loongarch -B loongarch \
+	  --rename-section .data=.ramdisk,alloc,load,readonly,data,contents \
+	  --set-section-alignment .ramdisk=4096 \
+	  ramdisk.img ramdisk-2k1000.o
+	$(LD_LA) -r -o ramdisk-embed-2k1000.o ramdisk-2k1000.o
+	$(LD_LA) $(LDFLAGS_LA) -T $K/2k1000/kernel.ld -o kernel-la2k1000 $(OBJS_LA2K1000) ramdisk-embed-2k1000.o
+	$(OBJDUMP_LA) -S kernel-la2k1000 > kernel-la2k1000.asm
+	$(OBJDUMP_LA) -t kernel-la2k1000 | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la2k1000.sym
+	$(OBJCOPY_LA) -O binary kernel-la2k1000 kernel-la2k1000.bin
+	@echo "=== 2K1000 kernel build completed ==="
+	@echo "Kernel binary: kernel-la2k1000.bin"
+	@ls -lh kernel-la2k1000.bin
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*/*.o */*/*/*.o */*.d */*/*.d */*/*/*.d */*.asm */*.sym \
-	*/*-rv.o */*-la.o */*-vf2.o */*/*-rv.o */*/*-la.o */*/*-vf2.o \
-	*/*/*/*-rv.o */*/*/*-la.o */*/*/*-vf2.o \
+	*/*-rv.o */*-la.o */*-vf2.o */*-la2k1000.o */*-2k1000.o */*/*-rv.o */*/*-la.o */*/*-vf2.o */*/*-la2k1000.o \
+	*/*/*/*-rv.o */*/*/*-la.o */*/*/*-vf2.o */*/*/*-la2k1000.o \
 	$U/initcode-rv $U/initcode-la $U/initcode-rv.out $U/initcode-la.out \
 	$U/initcode-rv-sh $U/initcode-la-sh $U/initcode-rv-sh.out $U/initcode-la-sh.out \
-	 kernel-rv kernel-la kernel-vf2 \
-	kernel-rv.asm kernel-la.asm kernel-vf2.asm \
-	kernel-rv.sym kernel-la.sym kernel-vf2.sym \
+	 kernel-rv kernel-la kernel-vf2 kernel-la2k1000 \
+	kernel-rv.asm kernel-la.asm kernel-vf2.asm kernel-la2k1000.asm \
+	kernel-rv.sym kernel-la.sym kernel-vf2.sym kernel-la2k1000.sym \
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
-	 kernel-vf2.bin \
+	 kernel-vf2.bin kernel-la2k1000.bin \
 	 fs.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	 include/ramdisk_img.h \
 	 ramdisk.img ramdisk.o ramdisk-embed.o \
+	 ramdisk-2k1000.img ramdisk-2k1000.o ramdisk-embed-2k1000.o \
 	$(UPROGS_RV) $(UPROGS_LA)
 
 # try to generate a unique GDB port

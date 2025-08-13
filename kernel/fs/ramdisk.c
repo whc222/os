@@ -1,4 +1,4 @@
-#ifdef VF2
+#if defined(VF2) || defined(LA2K1000)
 
 //
 // ramdisk that uses embedded filesystem image

@@ -126,20 +126,48 @@
 #define MMAPEND TRAPFRAME
 
 #elif defined(LOONGARCH)
-// Physical memory layout
+// Physical memory layout (LoongArch)
 
-// 0x00200000 -- bios loads kernel here and jumps here
-// 0x10000000 --
-// 0x1c000000 -- reset address
-// 0x1fe00000 -- I/O interrupt base address
-// 0x1fe001e0 -- uart16550 serial port
-// 0x90000000 -- RAM used by user pages
-
-#define DMWIN_MASK 0x9000000000000000
-#define DMWIN1_MASK 0x8000000000000000
-#define VIRT_DMWIN_MASK 0xf000000000000000
+// LoongArch direct-map windows
+#define DMWIN_MASK       0x9000000000000000
+#define DMWIN1_MASK      0x8000000000000000
+#define VIRT_DMWIN_MASK  0xf000000000000000
 
 #define VIRT2PHY(addr) ((addr) & ~VIRT_DMWIN_MASK)
+
+#ifdef LA2K1000
+// ===================== 2K1000 板级映射（完整度对齐 VF2） =====================
+#include "board/2k1000.h"
+
+// UART 与中断编号（IOINTC 提供 UART0=2，定时器仍用 5）
+// 早期阶段优先走 DMWIN1(0x8...) 非缓存直映，避免 0x9... 触发 TLB 异常
+#define UART0      (LA2K1000_UART0_BASE | DMWIN1_MASK)
+#define UART0_IRQ  LA2K1000_UART0_IRQ
+#define CLOCK_IRQ  5
+
+// 物理内存直映区（教学 OS 约定）
+#define PHYSBASE (0x90000000UL | DMWIN_MASK)
+#define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
+
+// 用户/内核栈与陷阱帧布局（与 VF2 块等价）
+#define USTACK_PAGE 32
+#define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
+#define USTACK_GURAD_PAGE (USTACK - PGSIZE)
+#define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
+
+#define TRAPFRAME (MAXVA - PGSIZE)
+#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
+#define MMAPEND SIG_TRAMPOLINE
+
+// 每进程内核栈
+#define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)
+
+// 便捷宏
+#define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
+
+#else
+
+// ===================== LoongArch 默认（QEMU/LS7A） =====================
 
 // qemu puts UART registers here in virtual memory.
 #define UART0 (0x1fe001e0UL | DMWIN_MASK)
@@ -150,43 +178,33 @@
 /* ============== LS7A registers =============== */
 #define LS7A_PCH_REG_BASE (0x10000000UL | DMWIN_MASK)
 
-#define LS7A_INT_MASK_REG LS7A_PCH_REG_BASE + 0x020
-#define LS7A_INT_EDGE_REG LS7A_PCH_REG_BASE + 0x060
-#define LS7A_INT_CLEAR_REG LS7A_PCH_REG_BASE + 0x080
+#define LS7A_INT_MASK_REG   LS7A_PCH_REG_BASE + 0x020
+#define LS7A_INT_EDGE_REG   LS7A_PCH_REG_BASE + 0x060
+#define LS7A_INT_CLEAR_REG  LS7A_PCH_REG_BASE + 0x080
 #define LS7A_INT_HTMSI_VEC_REG LS7A_PCH_REG_BASE + 0x200
 #define LS7A_INT_STATUS_REG LS7A_PCH_REG_BASE + 0x3a0
-#define LS7A_INT_POL_REG LS7A_PCH_REG_BASE + 0x3e0
+#define LS7A_INT_POL_REG    LS7A_PCH_REG_BASE + 0x3e0
 
-// the kernel expects there to be RAM
-// for use by user pages
-// from physical address 0x90000000 to PHYSTOP.
+// the kernel expects there to be RAM for use by user pages from PHYSBASE to PHYSTOP
 #define PHYSBASE (0x90000000UL | DMWIN_MASK)
-#define PHYSTOP (PHYSBASE + 512 * 1024 * 1024)
+#define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
 
 #define USTACK_PAGE 32
 #define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
 #define USTACK_GURAD_PAGE (USTACK - PGSIZE)
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 
-// map kernel stacks beneath the trampframe,
-// each surrounded by invalid guard pages.
+// map kernel stacks beneath the trampframe, each surrounded by invalid guard pages.
 #define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)
 
-// User memory layout.
-// Address zero first:
-//   text
-//   original data and bss
-//   fixed-size stack
-//   expandable heap
-//   ...
-//   invalid guard page
-//   KSRACK (used for kernel thread)
-//   TRAPFRAME (p->trapframe, used by the uservec)
+// User memory layout（见注释）
 #define TRAPFRAME (MAXVA - PGSIZE)
 #define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
 
 #define MMAPEND SIG_TRAMPOLINE
 
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
+
+#endif // LA2K1000
 
 #endif

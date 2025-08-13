@@ -21,7 +21,7 @@
 #include <fs/vfs/fs.h>
 #include <fs/buf.h>
 
-#ifdef VF2
+#if defined(VF2) || defined(LA2K1000)
 void ramdisk_rw(struct buf *b, int write);
 #endif
 
@@ -92,7 +92,7 @@ struct buf *bread(uint dev, uint blockno) {
 
     b = bget(dev, blockno);
     if (!b->valid) {
-#ifdef VF2
+#if defined(VF2) || defined(LA2K1000)
         ramdisk_rw(b, 0);  // 0 = read
 #else
         virtio_disk_rw(b, 0);
@@ -105,7 +105,7 @@ struct buf *bread(uint dev, uint blockno) {
 // Write b's contents to disk.  Must be locked.
 void bwrite(struct buf *b) {
     if (!holdingsleep(&b->lock)) panic("bwrite");
-#ifdef VF2
+#if defined(VF2) || defined(LA2K1000)
     ramdisk_rw(b, 1);  // 1 = write
 #else
     virtio_disk_rw(b, 1);
