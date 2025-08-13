@@ -159,7 +159,7 @@
 #define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
 #define MMAPEND SIG_TRAMPOLINE
 
-// 每进程内核栈
+// 每进程内核栈（恢复原定义）
 #define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)
 
 // 便捷宏

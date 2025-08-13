@@ -46,14 +46,19 @@ void proc_mapstacks(pagetable_t kpgtbl) {
     }
 #elif defined(LOONGARCH)
 
+#ifndef LA2K1000
     for (p = proc; p < &proc[NPROC]; p++) {
         char *pa = kalloc();
         if (pa == 0) panic("kalloc");
-
         uint64 va = KSTACK((int)(p - proc));
         if (mappages(kpgtbl, va, PGSIZE, (uint64)pa, PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) != 0)
             panic("kvmmap");
     }
+#else
+    // LA2K1000：暂时跳过 KSTACK 高位映射（避免 walk 触发 MAXVA 边界），
+    // 后续由 swtch 使用 boot_stack 作为临时内核栈，待根因修复后再恢复。
+    (void)kpgtbl;
+#endif
 #endif
 }
 
@@ -74,7 +79,11 @@ void procinit(void) {
     for (p = proc; p < &proc[NPROC]; p++) {
         initlock(&p->lock, "proc");
         p->state = UNUSED;
+#ifndef LA2K1000
         p->kstack = KSTACK((int)(p - proc));
+#else
+        p->kstack = 0;  // LA2K1000: 在 allocproc() 中为每个进程单独分配 DMW 直映内核栈
+#endif
     }
 }
 
@@ -165,11 +174,28 @@ found:
         return 0;
     }
 
+    // LA2K1000: 为新进程分配 DMW 直映内核栈（绕过 KSTACK 高位映射）。
+#ifdef LA2K1000
+    if (p->kstack == 0) {
+        char *kstk = kalloc();
+        if (kstk == 0) {
+            freeproc(p);
+            release(&p->lock);
+            return 0;
+        }
+        p->kstack = (uint64)kstk; // DMW 直映 VA 可直接作为 sp 使用
+    }
+#endif
+
     // Set up new context to start executing at forkret,
     // which returns to user space.
     memset(&p->context, 0, sizeof(p->context));
     p->context.ra = (uint64)forkret;
+#ifndef LA2K1000
     p->context.sp = p->kstack + PGSIZE;
+#else
+    p->context.sp = p->kstack + PGSIZE; // DMW 直映 VA
+#endif
 
     // Initialize VMA array
     memset(&p->vmas, 0, NVMA * sizeof(struct vma));
@@ -923,6 +949,7 @@ void forkret(void) {
         *uart = '\n';
     }
 
+    #ifndef LA2K1000
     if (first) {
         // File system initialization must be run in the context of a
         // regular process (e.g., because it calls sleep), and thus cannot
@@ -930,7 +957,14 @@ void forkret(void) {
         first = 0;
         filesystem_init();
     }
+    #endif
 
+    // Raw UART: 标记即将进入 usertrapret
+    {
+        volatile unsigned char *uart = (volatile unsigned char *)(0x800000001fe20000ULL);
+        *uart = 'U';
+        *uart = '\n';
+    }
     early_uart_puts("[F] before usertrapret\n");
     usertrapret();
 }

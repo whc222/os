@@ -99,9 +99,9 @@ CFLAGS_COMMON += -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -
 CFLAGS_COMMON += -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero
 CFLAGS_COMMON += -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc
 CFLAGS_COMMON += -fno-builtin-free
-CFLAGS_COMMON += -fno-builtin-memcpy -Wno-main
+CFLAGS_COMMON += -fno-builtin-memcpy -Wno-main -Wno-unused-variable
 CFLAGS_COMMON += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
-CFLAGS_COMMON += -I./include -I./include/fs/ext4
+CFLAGS_COMMON += -I./include -I./include/fs/ext4 
 CFLAGS_COMMON += -D QEMU
 
 # RISC-V specific CFLAGS
