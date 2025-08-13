@@ -5,11 +5,12 @@
 #include "extioi.h"
 #include "board/2k1000.h"
 
+// 通过 DMWIN1(0x8...) 非缓存直映访问片上 IOINTC 寄存器，避免 TLB 异常
 static inline void writel(uint32 val, uint64 addr) {
-  *(volatile uint32*)(addr) = val;
+  *(volatile uint32*)((addr) | DMWIN1_MASK) = val;
 }
 static inline uint32 readl(uint64 addr) {
-  return *(volatile uint32*)(addr);
+  return *(volatile uint32*)((addr) | DMWIN1_MASK);
 }
 
 // 将中断按电平触发/极性默认配置，并使能常用外设中断。

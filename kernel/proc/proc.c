@@ -848,6 +848,7 @@ int wait4(int pid, uint64 wstatus_addr, int options) {
 void scheduler(void) {
     struct proc *p;
     struct cpu *c = mycpu();
+    extern void early_uart_puts(const char *);
 
     c->proc = 0;
     for (;;) {
@@ -862,6 +863,7 @@ void scheduler(void) {
                 // before jumping back to us.
                 p->state = RUNNING;
                 c->proc = p;
+                early_uart_puts("[S] swtch to RUNNING\n");
                 swtch(&c->context, &p->context);
 
                 // Process is done running for now.
@@ -907,9 +909,19 @@ void yield(void) {
 // will swtch to forkret.
 void forkret(void) {
     static int first = 1;
+    extern void early_uart_puts(const char *);
+
+    early_uart_puts("[F] forkret enter\n");
 
     // Still holding p->lock from scheduler.
     release(&myproc()->lock);
+
+    // Raw UART probe to confirm we reached forkret (DMWIN1 uncached addr)
+    {
+        volatile unsigned char *uart = (volatile unsigned char *)(0x800000001fe20000ULL);
+        *uart = 'R';
+        *uart = '\n';
+    }
 
     if (first) {
         // File system initialization must be run in the context of a
@@ -919,6 +931,7 @@ void forkret(void) {
         filesystem_init();
     }
 
+    early_uart_puts("[F] before usertrapret\n");
     usertrapret();
 }
 

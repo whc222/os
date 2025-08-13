@@ -5,11 +5,7 @@
 // 16550 寄存器布局（2K1000 APB: 多为 4 字节步长。若将来发现为 1 字节，可再切回）
 #define THR 0  // transmit holding register
 #define LSR 5  // line status register
-#ifdef LA2K1000
-#define UART_REG_STRIDE 4
-#else
 #define UART_REG_STRIDE 1
-#endif
 #define LSR_TX_IDLE (1 << 5)
 
 static inline void mmio_write8(uint64 addr, uint8 val) {

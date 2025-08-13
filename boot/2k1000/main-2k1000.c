@@ -28,32 +28,52 @@ void main_2k1000(void) {
     extern void early_uart_puts(const char *);
     early_uart_puts("[EARLY] entered main_2k1000()\n");
 
+    early_uart_puts("[M1] before consoleinit\n");
     consoleinit();   // 若串口尚未 ready，这里会接管之后的 printf
+    early_uart_puts("[M2] after consoleinit\n");
     printfinit();
+    early_uart_puts("[M3] after printfinit\n");
     printf("\n");
     print_springos_banner2();
     printf("\n");
 
     // 板内中断控制器 + EXTIOI
+    early_uart_puts("[M4] before apic_init\n");
     apic_init();      // 在 LA2K1000 下路由到 iointc_2k1000_init()
+    early_uart_puts("[M5] after apic_init\n");
     extioi_init();
+    early_uart_puts("[M6] after extioi_init\n");
 
     // 内存/进程/陷入框架
+    early_uart_puts("[M7] before kinit\n");
     kinit();          // 物理页分配器
+    early_uart_puts("[M8] after kinit\n");
     kvminit();        // 内核页表
+    early_uart_puts("[M9] after kvminit\n");
     kvminithart();    // 开启分页
+    early_uart_puts("[M10] after kvminithart\n");
     procinit();
+    early_uart_puts("[M11] after procinit\n");
     futex_init();
+    early_uart_puts("[M12] after futex_init\n");
 
     // Trap 初始化
+    early_uart_puts("[M13] before trapinit\n");
     trapinit();
+    early_uart_puts("[M14] after trapinit\n");
 
     // 文件系统：使用内置 RAMDisk（与 VF2 一致）
+    early_uart_puts("[M15] before vfs_ext4_init\n");
     vfs_ext4_init();
+    early_uart_puts("[M16] after vfs_ext4_init\n");
+    early_uart_puts("[M17] before ramdisk_init\n");
     ramdisk_init();
+    early_uart_puts("[M18] after ramdisk_init\n");
 
     // 创建第一个用户进程并进入调度
+    early_uart_puts("[M19] before userinit\n");
     userinit();
+    early_uart_puts("[M20] before scheduler\n");
     scheduler();
 }
 

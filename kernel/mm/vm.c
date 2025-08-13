@@ -94,7 +94,12 @@ void kvminithart() {
     printf("kvminithart finish second sfence_vma\n");
 #endif
 #ifdef LOONGARCH
+#ifndef LA2K1000
     w_csr_pgdl((uint64)kernel_pagetable);
+#else
+    // 2K1000: PGDL 需要物理地址
+    w_csr_pgdl(VIRT2PHY((uint64)kernel_pagetable));
+#endif
     // flush the tlb(tlbinit)
     tlbinit();
 

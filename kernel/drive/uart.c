@@ -11,9 +11,12 @@
 #include "defs.h"
 
 // the UART control registers are memory-mapped at UART0.
-// On VF2 (VisionFive2), the 16550-compatible UART uses 4-byte register spacing.
-#ifdef VF2
+// 16550 兼容 UART 的寄存器步长设置
+// VF2 为 4 字节步长；2K1000LA 参考工程按字节地址编程，这里采用 1 字节步长
+#if defined(VF2)
 #define UART_REG_STRIDE 4
+#elif defined(LOONGARCH) && defined(LA2K1000)
+#define UART_REG_STRIDE 1
 #else
 #define UART_REG_STRIDE 1
 #endif
@@ -71,9 +74,8 @@ extern volatile int panicked;  // from printf.c
 void uartstart();
 
 void uartinit(void) {
-    // For VF2, don't touch baud/divisor/LCR; keep U-Boot configuration (usually 115200)
-    // and only enable RX interrupt (optional: clear/enable FIFO).
-#ifdef VF2
+    // 对 VF2 / LA2K1000：不修改波特率相关设置，沿用 U-Boot 配置；清 FIFO，打开 RX 中断
+#if defined(VF2) || (defined(LOONGARCH) && defined(LA2K1000))
     WriteReg(IER, 0x00);
     WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
     // Ensure IRQ output is enabled via OUT2, and assert RTS/DTR

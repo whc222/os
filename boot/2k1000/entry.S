@@ -38,70 +38,19 @@ _entry:
         mul.d       $a0, $a0, $a1               # a0 = 4096 * (CPUID + 1)
         add.d       $sp, $sp, $a0               # sp = boot_stack + 4096 * (CPUID + 1)
 
-        # 极早期 UART 直接输出（纯汇编多基址探测，不依赖 C/$gp）
-        # 直接盲写两组常见 UART 基址（均走 DMW1 0x8... 非缓存映射），逐字节输出 "EARLY OK\n"
-        # 基址1：0x8000_1fe20000（2K1000LA 常用）
-        li.d        $t1, 0x800000001fe20000
-        # 输出序列
-        ori         $t2, $zero, 69   # 'E'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 0:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 0b
-        ori         $t2, $zero, 65   # 'A'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 1:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 1b
-        ori         $t2, $zero, 82   # 'R'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 2:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 2b
-        ori         $t2, $zero, 76   # 'L'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 3:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 3b
-        ori         $t2, $zero, 89   # 'Y'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 4:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 4b
-        ori         $t2, $zero, 32   # ' '
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 5:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 5b
-        ori         $t2, $zero, 79   # 'O'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 6:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 6b
-        ori         $t2, $zero, 75   # 'K'
-        st.b        $t2, $t1, 0
-        li.w        $t3, 0x2000; 7:
-        addi.w      $t3, $t3, -1; bne $t3, $zero, 7b
-        ori         $t2, $zero, 10   # '\n'
-        st.b        $t2, $t1, 0
+        # 仅在启动核清零 BSS，避免未初始化的全局/锁导致主路径卡住
+        bnez        $tp, 2f
+        la.global   $t0, sbss_clear
+        la.global   $t1, ebss_clear
+        li.d        $t2, 0
+1:
+        bgeu        $t0, $t1, 2f
+        st.d        $t2, $t0, 0
+        addi.d      $t0, $t0, 8
+        b           1b
+2:
 
-        # 基址2：0x8000_1fe001e0（另一常见 UART0）
-        li.d        $t1, 0x800000001fe001e0
-        ori         $t2, $zero, 69;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 8:  addi.w $t3, $t3, -1; bne $t3, $zero, 8b
-        ori         $t2, $zero, 65;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 9:  addi.w $t3, $t3, -1; bne $t3, $zero, 9b
-        ori         $t2, $zero, 82;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 10: addi.w $t3, $t3, -1; bne $t3, $zero, 10b
-        ori         $t2, $zero, 76;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 11: addi.w $t3, $t3, -1; bne $t3, $zero, 11b
-        ori         $t2, $zero, 89;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 12: addi.w $t3, $t3, -1; bne $t3, $zero, 12b
-        ori         $t2, $zero, 32;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 13: addi.w $t3, $t3, -1; bne $t3, $zero, 13b
-        ori         $t2, $zero, 79;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 14: addi.w $t3, $t3, -1; bne $t3, $zero, 14b
-        ori         $t2, $zero, 75;  st.b $t2, $t1, 0
-        li.w        $t3, 0x2000; 15: addi.w $t3, $t3, -1; bne $t3, $zero, 15b
-        ori         $t2, $zero, 10;  st.b $t2, $t1, 0
-
-        # 打印完毕后，继续进入内核 C 入口
-        bl          main_2k1000
-
-        # 跳转 2k1000 专属 main
+        # 跳转 2k1000 专属 main（极早期串口已由 C 层完成）
         bl          main_2k1000
 
 1:
@@ -126,7 +75,6 @@ early_uart_banner:
 banner_str:
     .asciz "[EARLY] entered entry.S before main\n"
 
-early_msg:
-    .asciz "EARLY OK\n"
+    # 保留占位，便于必要时在极早期打印
 
 
