@@ -143,7 +143,16 @@ void uartputc_sync(int c) {
         for (;;);
     }
 
-    // wait for Transmit Holding Empty to be set in LSR.
+    // For LA2K1000, many terminal setups expect CRLF for a new line.
+    // Insert a carriage return before line feed to ensure the cursor returns to column 0.
+#if defined(LOONGARCH) && defined(LA2K1000)
+    if (c == '\n') {
+        while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
+        WriteReg(THR, '\r');
+    }
+#endif
+
+    // wait for Transmit Holding Empty to be set in LSR and send the character.
     while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
     WriteReg(THR, c);
 
