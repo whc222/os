@@ -37,10 +37,7 @@ void trapinit(void) {
     intr_on();
 
 #ifdef LA2K1000
-    // 全局开启非对齐访问容忍，避免用户/库的未对齐访存频繁触发 ALE
-    uint32 crmd = r_csr_crmd();
-    crmd |= CSR_CRMD_AM;
-    w_csr_crmd(crmd);
+    // 2K1000: 不修改 CRMD 寄存器的分页/齐位相关位，避免误置导致的 PPI/PG 切换问题
 #endif
 }
 
@@ -77,10 +74,19 @@ int vmatrylazytouch(uint64 va) {
     }
     // For anonymous mappings, memory is already zeroed
 
-    int perm = PTE_U | PTE_MAT | PTE_P | PTE_D;
+    int perm;
+#if defined(LOONGARCH) && defined(LA2K1000)
+    // 2K1000：使用 LoongArch 用户位语义（PTE_PLV 而不是 PTE_U）
+    perm = PTE_P | PTE_PLV | PTE_MAT | PTE_D;
     if (!(v->prot & PROT_READ)) perm |= PTE_NR;
     if (v->prot & PROT_WRITE) perm |= PTE_W;
     if (!(v->prot & PROT_EXEC)) perm |= PTE_NX;
+#else
+    perm = PTE_U | PTE_MAT | PTE_P | PTE_D;
+    if (!(v->prot & PROT_READ)) perm |= PTE_NR;
+    if (v->prot & PROT_WRITE) perm |= PTE_W;
+    if (!(v->prot & PROT_EXEC)) perm |= PTE_NX;
+#endif
 
     if (mappages(p->pagetable, va_aligned, PGSIZE, (uint64)pa, perm) != 0) {
         kfree(pa);
@@ -162,8 +168,9 @@ void usertrap(void) {
         uint64 badv = r_csr_badv();
 
         // 寄存器索引
-        uint32 rd_idx = (bad_instr >> 0) & 0x1F;
-        uint32 rj_idx = (bad_instr >> 5) & 0x1F; (void)rj_idx;
+        uint32 rd_idx = (bad_instr >> 0) & 0x1F;   // load 目的寄存器 / store 形式仍占位
+        uint32 rj_idx = (bad_instr >> 5) & 0x1F;   // 基址寄存器（本次未用到）
+        uint32 rk_idx = (bad_instr >> 10) & 0x1F;  // store 源寄存器
 
         // 取 trapframe 中的寄存器指针表
         uint64 *trapregs[32] = {0};
@@ -185,9 +192,10 @@ void usertrap(void) {
             sub_opcode = (bad_instr >> 24) & 0x3;
             int is_store = (sub_opcode & 0b01) ? 1 : 0;
             int byte_cnt = (sub_opcode & 0b10) ? 8 : 4;
-            if (rd_idx < 32 && trapregs[rd_idx]) {
+            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) || (is_store && rk_idx < 32 && trapregs[rk_idx])) {
                 if (is_store) {
-                    if (copyout(p->pagetable, badv, (char *)trapregs[rd_idx], byte_cnt) == 0) handled = 1;
+                    uint64 val = *trapregs[rk_idx];
+                    if (copyout(p->pagetable, badv, (char *)&val, byte_cnt) == 0) handled = 1;
                 } else {
                     uint64 val = 0;
                     if (copyin(p->pagetable, (char *)&val, badv, byte_cnt) == 0) {
@@ -204,9 +212,10 @@ void usertrap(void) {
             int byte_cnt = (byte_sel == 0) ? 1 : (byte_sel == 1 ? 2 : (byte_sel == 2 ? 4 : 8));
             int is_store = (sub_opcode & (1 << 2)) ? 1 : 0;
             int is_unsigned = (sub_opcode & (1 << 3)) ? 1 : 0;
-            if (rd_idx < 32 && trapregs[rd_idx]) {
+            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) || (is_store && rk_idx < 32 && trapregs[rk_idx])) {
                 if (is_store) {
-                    if (copyout(p->pagetable, badv, (char *)trapregs[rd_idx], byte_cnt) == 0) handled = 1;
+                    uint64 val = *trapregs[rk_idx];
+                    if (copyout(p->pagetable, badv, (char *)&val, byte_cnt) == 0) handled = 1;
                 } else {
                     uint64 val = 0;
                     if (copyin(p->pagetable, (char *)&val, badv, byte_cnt) == 0) {
@@ -348,10 +357,7 @@ void usertrapret(void) {
     w_csr_prmd(x);
 
 #ifdef LA2K1000
-    // 2K1000: 允许非对齐访问，避免用户态 ADEF(ALE) 因工具链/库发出的未对齐访存触发
-    uint32 crmd = r_csr_crmd();
-    crmd |= CSR_CRMD_AM;
-    w_csr_crmd(crmd);
+    // 2K1000: 保持 CRMD 不变，避免引入页表模式切换等副作用
 #endif
 
     // set Exception Return Address to the saved user pc.
