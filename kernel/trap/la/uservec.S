@@ -11,11 +11,12 @@
 
 uservec:    
         #ifdef LA2K1000
-        # Debug mark: entered uservec from user space
-        la.global $t0, __early_uart_base
-        ld.d  $t0, $t0, 0
-        ori   $t1, $zero, 0x75    # 'u'
-        st.b  $t1, $t0, 0
+        # Debug mark removed for production on 2K1000
+        # (避免在串口上输出杂字符)
+        # la.global $t0, __early_uart_base
+        # ld.d  $t0, $t0, 0
+        # ori   $t1, $zero, 0x75    # 'u'
+        # st.b  $t1, $t0, 0
         #endif
 	#
         # trap.c sets eentry to point here, so
@@ -28,7 +29,14 @@ uservec:
         #
         
         # swap a0 and SAVE0 so that a0 is TRAPFRAME
-        csrwr  $a0, LOONGARCH_CSR_SAVE0   # (keep original behavior for QEMU/LA)
+#ifdef LA2K1000
+        # 2K1000: 显式交换（t2=TRAPFRAME, t1=user_a0, a0=TRAPFRAME）
+        csrrd  $t2, LOONGARCH_CSR_SAVE0    # t2 = TRAPFRAME (CSR.SAVE0)
+        addi.d $t1, $a0, 0                # t1 = user a0
+        addi.d $a0, $t2, 0                # a0 = TRAPFRAME
+#else
+        csrwr  $a0, LOONGARCH_CSR_SAVE0
+#endif
 
         # save the user registers in TRAPFRAME
         st.d   $ra, $a0, 0
@@ -63,8 +71,12 @@ uservec:
         st.d   $s8, $a0, 240
 
         # save the user a0 in p->trapframe->a0
+#ifdef LA2K1000
+        st.d   $t1, $a0, 24
+#else
         csrrd  $t0, LOONGARCH_CSR_SAVE0
         st.d   $t0, $a0, 24
+#endif
 
         # restore kernel stack pointer from p->trapframe->kernel_sp
         ld.d   $sp, $a0, 248
@@ -78,9 +90,8 @@ uservec:
         # restore kernel page table from p->trapframe->kernel_pgdl
         ld.d   $t1, $a0, 280
 #ifdef LA2K1000
-        # 2K1000: 使用 DMW 直映虚拟地址的页表根
+        # 2K1000: 只写 PGDL
         csrwr  $t1, LOONGARCH_CSR_PGDL
-        csrwr  $t1, LOONGARCH_CSR_PGDH
 #else
         csrwr  $t1, LOONGARCH_CSR_PGDL
 #endif
@@ -99,9 +110,8 @@ userret:
 
         # switch to the user page table.
 #ifdef LA2K1000
-        # 2K1000: 传入的 a1 为 DMW 直映虚拟地址
+        # 2K1000: 只写 PGDL
         csrwr  $a1, LOONGARCH_CSR_PGDL
-        csrwr  $a1, LOONGARCH_CSR_PGDH
 #else
         csrwr  $a1, LOONGARCH_CSR_PGDL
 #endif
@@ -111,8 +121,8 @@ userret:
         ld.d   $t0, $a0, 24
         csrwr  $t0, LOONGARCH_CSR_SAVE0
 #ifdef LA2K1000
-        # Ensure SP restored from trapframe before returning to user
-        ld.d   $sp, $a0, 16
+        # 保持按后续通用序列恢复 SP，避免重复恢复
+        # ld.d   $sp, $a0, 16
 #endif
 
         # restore all but a0 from TRAPFRAME
@@ -151,11 +161,11 @@ userret:
         csrwr  $a0, LOONGARCH_CSR_SAVE0
         
         #ifdef LA2K1000
-        # Debug mark: about to ERTN to user
-        la.global $t0, __early_uart_base
-        ld.d  $t0, $t0, 0
-        ori   $t1, $zero, 0x72    # 'r'
-        st.b  $t1, $t0, 0
+        # Debug mark removed for production on 2K1000
+        # la.global $t0, __early_uart_base
+        # ld.d  $t0, $t0, 0
+        # ori   $t1, $zero, 0x72    # 'r'
+        # st.b  $t1, $t0, 0
         #endif
 
         # return to user mode and user pc.

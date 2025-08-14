@@ -35,6 +35,13 @@ void trapinit(void) {
     w_csr_tlbrentry((uint64)handle_tlbr);
     w_csr_merrentry((uint64)handle_merr);
     intr_on();
+
+#ifdef LA2K1000
+    // 全局开启非对齐访问容忍，避免用户/库的未对齐访存频繁触发 ALE
+    uint32 crmd = r_csr_crmd();
+    crmd |= CSR_CRMD_AM;
+    w_csr_crmd(crmd);
+#endif
 }
 
 struct vma *findvma(struct proc *p, uint64 va) {
@@ -101,7 +108,15 @@ void usertrap(void) {
     // save user program counter.
     p->trapframe->era = r_csr_era();
 
+#ifdef LA2K1000
+    uint32 estat_val = r_csr_estat();
+    uint32 ecode_val = (estat_val & CSR_ESTAT_ECODE) >> 16;  // mmexport: 0x1 PIL, 0x2 PIS, 0x3 PIF, 0x8 ADEF/ADEM, 0xB SYS
+    uint32 esubcode_val = (estat_val >> 22) & 0x1F;           // 当 ecode==0x8 时，0=ADEF, 1=ADEM
+
+    if (ecode_val == 0xb) {
+#else
     if (((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0xb) {
+#endif
         // system call
 
         if (p->killed) exit(-1);
@@ -116,19 +131,127 @@ void usertrap(void) {
 
         syscall();
 
-    } else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
-        // Page fault: Load page fault (13) or Store/AMO page fault (15)
+    }
+#ifdef LA2K1000
+    else if (ecode_val == 0x1 || ecode_val == 0x2 || ecode_val == 0x3 || (ecode_val == 0x8 && esubcode_val == 1)) {
+        // PIL/PIS/PIF 或 ADEM：按缺页懒分配处理
+        uint64 va = r_csr_badv();
+        if (!vmatrylazytouch(va)) {
+            printf("vma lazy touch failed (ecode=%x esub=%x)\n", ecode_val, esubcode_val);
+            goto unexpected_scause;
+        }
+    }
+    else if (ecode_val == 0x9) {
+        // ALE：地址非对齐。最小软件模拟常见的 load/store，避免进程被误杀
+        uint32 bad_instr = 0;
+        uint64 era_u = r_csr_era();
+        // 优先用 copyin 获取指令；失败则直接通过 walkaddr 获取内核可访问地址读取
+        if (copyin(p->pagetable, (char *)&bad_instr, era_u, sizeof(uint32)) < 0) {
+            uint64 pa_instr = walkaddr(p->pagetable, era_u);
+            if (pa_instr) {
+                bad_instr = *(volatile uint32 *)(pa_instr);
+            } else {
+                // 无法取指，退化处理：跳过本条指令
+                p->trapframe->era += 4;
+                goto ale_done;
+            }
+        }
+
+        uint32 main_opcode = (bad_instr >> 26) & 0x3F;
+        uint32 sub_opcode = 0;
+        uint64 badv = r_csr_badv();
+
+        // 寄存器索引
+        uint32 rd_idx = (bad_instr >> 0) & 0x1F;
+        uint32 rj_idx = (bad_instr >> 5) & 0x1F; (void)rj_idx;
+
+        // 取 trapframe 中的寄存器指针表
+        uint64 *trapregs[32] = {0};
+        trapregs[1] = &p->trapframe->ra;
+        trapregs[2] = &p->trapframe->tp;
+        trapregs[3] = &p->trapframe->sp;
+        trapregs[4] = &p->trapframe->a0; trapregs[5] = &p->trapframe->a1; trapregs[6] = &p->trapframe->a2; trapregs[7] = &p->trapframe->a3;
+        trapregs[8] = &p->trapframe->a4; trapregs[9] = &p->trapframe->a5; trapregs[10] = &p->trapframe->a6; trapregs[11] = &p->trapframe->a7;
+        trapregs[12] = &p->trapframe->t0; trapregs[13] = &p->trapframe->t1; trapregs[14] = &p->trapframe->t2; trapregs[15] = &p->trapframe->t3;
+        trapregs[16] = &p->trapframe->t4; trapregs[17] = &p->trapframe->t5; trapregs[18] = &p->trapframe->t6; trapregs[19] = &p->trapframe->t7; trapregs[20] = &p->trapframe->t8;
+        trapregs[21] = &p->trapframe->r21;
+        trapregs[22] = &p->trapframe->fp;
+        trapregs[23] = &p->trapframe->s0; trapregs[24] = &p->trapframe->s1; trapregs[25] = &p->trapframe->s2; trapregs[26] = &p->trapframe->s3;
+        trapregs[27] = &p->trapframe->s4; trapregs[28] = &p->trapframe->s5; trapregs[29] = &p->trapframe->s6; trapregs[30] = &p->trapframe->s7; trapregs[31] = &p->trapframe->s8;
+
+        int handled = 0;
+        // 0b001001：按 2k1000la 的注释，支持 4/8 字节 load/store（LL/SC 空间除外）
+        if (main_opcode == 0b001001) {
+            sub_opcode = (bad_instr >> 24) & 0x3;
+            int is_store = (sub_opcode & 0b01) ? 1 : 0;
+            int byte_cnt = (sub_opcode & 0b10) ? 8 : 4;
+            if (rd_idx < 32 && trapregs[rd_idx]) {
+                if (is_store) {
+                    if (copyout(p->pagetable, badv, (char *)trapregs[rd_idx], byte_cnt) == 0) handled = 1;
+                } else {
+                    uint64 val = 0;
+                    if (copyin(p->pagetable, (char *)&val, badv, byte_cnt) == 0) {
+                        *trapregs[rd_idx] = val;
+                        handled = 1;
+                    }
+                }
+            }
+        }
+        // 0b001010：基本 load/store，支持 1/2/4/8，含有符号扩展位
+        else if (main_opcode == 0b001010) {
+            sub_opcode = (bad_instr >> 22) & 0xF;
+            int byte_sel = (sub_opcode & 0x3);
+            int byte_cnt = (byte_sel == 0) ? 1 : (byte_sel == 1 ? 2 : (byte_sel == 2 ? 4 : 8));
+            int is_store = (sub_opcode & (1 << 2)) ? 1 : 0;
+            int is_unsigned = (sub_opcode & (1 << 3)) ? 1 : 0;
+            if (rd_idx < 32 && trapregs[rd_idx]) {
+                if (is_store) {
+                    if (copyout(p->pagetable, badv, (char *)trapregs[rd_idx], byte_cnt) == 0) handled = 1;
+                } else {
+                    uint64 val = 0;
+                    if (copyin(p->pagetable, (char *)&val, badv, byte_cnt) == 0) {
+                        if (!is_unsigned) {
+                            if (byte_cnt == 1 && (val & (1ULL << 7))) val |= 0xFFFFFFFFFFFFFF00ULL;
+                            if (byte_cnt == 2 && (val & (1ULL << 15))) val |= 0xFFFFFFFFFFFF0000ULL;
+                            if (byte_cnt == 4 && (val & (1ULL << 31))) val |= 0xFFFFFFFF00000000ULL;
+                        }
+                        *trapregs[rd_idx] = val;
+                        handled = 1;
+                    }
+                }
+            }
+        }
+
+        if (handled) {
+            p->trapframe->era += 4; // 前进到下一条指令
+        } else {
+            // 未覆盖的编码：降级策略，跳过该指令，避免误杀进程（记录一次日志）
+            printf("ALE emulate failed: instr=%08x\n", bad_instr);
+            p->trapframe->era += 4;
+        }
+ale_done:;
+    }
+#else
+    else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
+        // Page fault: Load/Store page invalid -> lazy alloc
         uint64 va = r_csr_badv();
         if (!vmatrylazytouch(va)) {
             printf("vma lazy touch failed\n");
             goto unexpected_scause;
         }
-    } else if ((which_dev = devintr()) != 0) {
+    }
+#endif
+    else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
 unexpected_scause:
+        #ifdef LA2K1000
+        printf("usertrap(): unexpected trapcause %x pid=%d\n", estat_val, p->pid);
+        printf("            ecode=%x esub=%x era=%lx badv=%lx badi=%x\n", ecode_val, esubcode_val, r_csr_era(), r_csr_badv(), r_csr_badi());
+        #else
         printf("usertrap(): unexpected trapcause %x pid=%d\n", r_csr_estat(), p->pid);
         printf("            era=%ld badi=%x\n", r_csr_era(), r_csr_badi());
+        #endif
         p->killed = 1;
     }
 
@@ -224,6 +347,13 @@ void usertrapret(void) {
 #endif
     w_csr_prmd(x);
 
+#ifdef LA2K1000
+    // 2K1000: 允许非对齐访问，避免用户态 ADEF(ALE) 因工具链/库发出的未对齐访存触发
+    uint32 crmd = r_csr_crmd();
+    crmd |= CSR_CRMD_AM;
+    w_csr_crmd(crmd);
+#endif
+
     // set Exception Return Address to the saved user pc.
     // 若 era 为 0（未初始化），以 0 作为无效值会立即触发异常
 #ifdef LA2K1000
@@ -235,12 +365,8 @@ void usertrapret(void) {
     w_csr_era(p->trapframe->era);
 
     // tell uservec.S the user page table to switch to.
-#ifndef LA2K1000
+
     volatile uint64 pgdl = VIRT2PHY((uint64)(p->pagetable));
-#else
-    // 2K1000: 传入 DMW 直映虚拟地址，TLB refill 使用虚拟访问页表
-    volatile uint64 pgdl = (uint64)(p->pagetable);
-#endif
 
     // jump to uservec.S at the top of memory, which
     // switches to the user page table, restores user registers,

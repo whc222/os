@@ -97,9 +97,9 @@ void kvminithart() {
 #ifndef LA2K1000
     w_csr_pgdl((uint64)kernel_pagetable);
 #else
-    // 2K1000: TLB refill 例程按虚拟地址访问页表根，使用 DMW 直映虚拟地址
-    w_csr_pgdl((uint64)kernel_pagetable);
-    w_csr_pgdh((uint64)kernel_pagetable);
+    // LA2K1000: 硬件页表根必须使用物理地址
+    w_csr_pgdl(VIRT2PHY((uint64)kernel_pagetable));
+    w_csr_pgdh(VIRT2PHY((uint64)kernel_pagetable));
 #endif
     // flush the tlb(tlbinit)
     tlbinit();
@@ -339,19 +339,32 @@ void uvmfirst(pagetable_t pagetable, uchar *src, uint sz) {
     //   panic("uvmfirst: more than a page");
     mem = kalloc();
     memset(mem, 0, PGSIZE);
+    // LA2K1000: 用户首页需带 PTE_U，其它 LA 平台保持原样
+#ifdef LA2K1000
+    mappages(pagetable, 0, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
+#else
     mappages(pagetable, 0, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+#endif
     memmove(mem, src, MIN(sz, PGSIZE));
 
     mem = kalloc();
     memset(mem, 0, PGSIZE);
+    #ifdef LA2K1000
+    mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
+    #else
     mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+    #endif
     if (sz > PGSIZE) {
         memmove(mem, (uchar *)((uint64)src + PGSIZE), MIN(sz - PGSIZE, PGSIZE));
     }
 
     mem = kalloc();
     memset(mem, 0, PGSIZE);
+    #ifdef LA2K1000
+    mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
+    #else
     mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
+    #endif
     if (sz > 2 * PGSIZE) {
         memmove(mem, (uchar *)((uint64)src + 2 * PGSIZE), MIN(sz - 2 * PGSIZE, PGSIZE));
     }
@@ -396,8 +409,13 @@ uint64 uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm) {
         }
         memset(mem, 0, PGSIZE);
 
+        #ifdef LA2K1000
+        if (mappages(pagetable, a, PGSIZE, (uint64)mem,
+                     PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U) != 0) {
+        #else
         if (mappages(pagetable, a, PGSIZE, (uint64)mem,
                      PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D) != 0) {
+        #endif
             kfree(mem);
             uvmdealloc(pagetable, a, oldsz);
             return 0;
@@ -479,9 +497,24 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
         flags = PTE_FLAGS(*pte);
         if ((mem = kalloc()) == 0) goto err;
         memmove(mem, (char *)pa, PGSIZE);
-        if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0) {
+#ifdef LA2K1000
+        // 2K1000: 若目标页已存在（例如预先布置的区域），直接写入现有页，避免 remap
+        pte_t *dstpte = walk(new, i, 0);
+        if (dstpte && (*dstpte & PTE_V)) {
+#ifdef LOONGARCH
+            uint64 dstpa = PTE2PA(*dstpte) | DMWIN_MASK;
+#else
+            uint64 dstpa = PTE2PA(*dstpte);
+#endif
+            memmove((void *)dstpa, mem, PGSIZE);
             kfree(mem);
-            goto err;
+        } else
+#endif
+        {
+            if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0) {
+                kfree(mem);
+                goto err;
+            }
         }
     }
     if (myproc()->pid != 1) {
@@ -496,9 +529,23 @@ int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz) {
             flags = PTE_FLAGS(*pte);
             if ((mem = kalloc()) == 0) goto err;
             memmove(mem, (char *)pa, PGSIZE);
-            if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0) {
+#ifdef LA2K1000
+            pte_t *dstpte2 = walk(new, i, 0);
+            if (dstpte2 && (*dstpte2 & PTE_V)) {
+#ifdef LOONGARCH
+                uint64 dstpa2 = PTE2PA(*dstpte2) | DMWIN_MASK;
+#else
+                uint64 dstpa2 = PTE2PA(*dstpte2);
+#endif
+                memmove((void *)dstpa2, mem, PGSIZE);
                 kfree(mem);
-                goto err;
+            } else
+#endif
+            {
+                if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0) {
+                    kfree(mem);
+                    goto err;
+                }
             }
         }
     }

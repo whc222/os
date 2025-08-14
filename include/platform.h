@@ -294,6 +294,10 @@ typedef uint64 *pagetable_t;  // 512 PTEs
 #include "types.h"
 #define CSR_CRMD_IE_SHIFT 2
 #define CSR_CRMD_IE (0x1 << CSR_CRMD_IE_SHIFT)
+// LoongArch: CRMD.AM（Address-Misaligned enable），置位后允许硬件处理非对齐访问
+#ifndef CSR_CRMD_AM
+#define CSR_CRMD_AM (1U << 4)
+#endif
 
 #define EXT_INT_EN_SHIFT 48
 

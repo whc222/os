@@ -8,11 +8,7 @@
 .align 4
 kernelvec:
 #ifdef LA2K1000
-        # Debug mark: entered kernelvec
-        la.global $t0, __early_uart_base
-        ld.d  $t0, $t0, 0
-        ori   $t1, $zero, 0x6b    # 'k'
-        st.b  $t1, $t0, 0
+        # Debug mark removed for production on 2K1000 (avoid stray chars)
 #endif
         // make room to save registers.
         addi.d $sp, $sp, -256
@@ -54,11 +50,7 @@ kernelvec:
         bl kerneltrap
 
 #ifdef LA2K1000
-        # Debug mark: leaving kernelvec
-        la.global $t0, __early_uart_base
-        ld.d  $t0, $t0, 0
-        ori   $t1, $zero, 0x4b    # 'K'
-        st.b  $t1, $t0, 0
+        # Debug mark removed for production on 2K1000 (avoid stray chars)
 #endif
         // restore register
         ld.d $ra, $sp, 0

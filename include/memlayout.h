@@ -149,15 +149,16 @@
 #define PHYSBASE (0x90000000UL | DMWIN_MASK)
 #define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
 
-// 用户/内核栈与陷阱帧布局（与 VF2 块等价）
-#define USTACK_PAGE 32
-#define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
-#define USTACK_GURAD_PAGE (USTACK - PGSIZE)
-#define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
-
-#define TRAPFRAME (0x40000000ULL - PGSIZE)      // 放低到 1GiB 边界以下，规避硬件高位 VA 限制
+// 用户/内核栈与陷阱帧布局（2K1000：将用户地址空间统一压到 1GiB 以下）
+#define TRAPFRAME (0x40000000ULL - PGSIZE)      // 1GiB 边界下方一页
 #define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
-#define MMAPEND SIG_TRAMPOLINE
+
+#define USTACK_PAGE 32
+#define USTACK_TOP (SIG_TRAMPOLINE)             // 栈顶紧贴信号跳板页下方
+#define USTACK (USTACK_TOP - USTACK_PAGE * PGSIZE)
+#define USTACK_GURAD_PAGE (USTACK - PGSIZE)
+
+#define MMAPEND (USTACK)                        // mmap 空间位于栈之下，避免覆盖栈/跳板/陷阱帧
 
 // 每进程内核栈（恢复原定义）
 #define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)

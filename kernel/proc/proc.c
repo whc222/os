@@ -900,7 +900,7 @@ void scheduler(void) {
                 p->state = RUNNING;
                 c->proc = p;
 #ifdef LA2K1000
-                early_uart_puts("[S] swtch to RUNNING\n");
+                // Quiet 2K1000: avoid stray UART chars during context switch
 #endif
                 swtch(&c->context, &p->context);
 
@@ -950,7 +950,7 @@ void forkret(void) {
     extern void early_uart_puts(const char *);
 
 #ifdef LA2K1000
-    early_uart_puts("[F] forkret enter\n");
+    // Quiet 2K1000: avoid stray UART chars at fork return
 #endif
 
     // Still holding p->lock from scheduler.
@@ -973,7 +973,7 @@ void forkret(void) {
     #endif
 
 #ifdef LA2K1000
-    early_uart_puts("[F] before usertrapret\n");
+    // Quiet 2K1000: avoid stray UART chars before usertrapret
 #endif
     usertrapret();
 }

@@ -12,6 +12,7 @@
 #include "fs/ext4/ext4_blockdev.h"
 #include "fs/ext4/ext4_errno.h"
 #include "fs/ext4/misc/queue.h"
+#include "memlayout.h"
 #ifdef VF2
 // Binary-embedded ramdisk symbols provided by objcopy in the final link
 extern unsigned char _binary_ramdisk_img_start[];
@@ -134,7 +135,21 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
         struct buf *b = bread(0, blk_id + i);
+#ifdef LA2K1000
+        // 若目标缓冲不是内核直映地址，走用户拷贝路径
+        if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
+            char *kpage = kalloc();
+            if (!kpage) { brelse(b); return EINVAL; }
+            memmove(kpage, b->data, BSIZE);
+            if (copyout(myproc()->pagetable, buf_ptr, kpage, BSIZE) != 0) {
+                kfree(kpage); brelse(b); return EFAULT; }
+            kfree(kpage);
+        } else {
+            memmove((void *)buf_ptr, b->data, BSIZE);
+        }
+#else
         memmove((void *)buf_ptr, b->data, BSIZE);
+#endif
         buf_ptr += BSIZE;
         brelse(b);
     }

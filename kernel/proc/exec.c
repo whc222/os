@@ -320,8 +320,13 @@ int execve(char *path, char **argv, char **envp) {
             if (start_vaddr == 0) start_vaddr = ph.vaddr;
 
             uint64 sz1;
+            #ifdef LA2K1000
+            if ((sz1 = uvmalloc(pagetable, PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz),
+                                PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U)) == 0)
+            #else
             if ((sz1 = uvmalloc(pagetable, PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz),
                                 PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) == 0)
+            #endif
                 goto bad;
             start_vaddr = PGROUNDUP(ph.vaddr + ph.memsz);
             sz = sz1;
@@ -345,8 +350,13 @@ int execve(char *path, char **argv, char **envp) {
     sp = USTACK_TOP;
     stackbase = USTACK;
     uint64 sz1;
+    #ifdef LA2K1000
+    if ((sz1 = uvmalloc(pagetable, USTACK, USTACK + USTACK_PAGE * PGSIZE,
+                        PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U)) == 0)
+    #else
     if ((sz1 = uvmalloc(pagetable, USTACK, USTACK + USTACK_PAGE * PGSIZE,
                         PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) == 0)
+    #endif
         goto bad;
     uvmclear(pagetable, USTACK);
 
@@ -494,7 +504,16 @@ static int loadseg(pagetable_t pagetable, uint64 va, struct inode *ip, uint offs
             n = sz - i;
         else
             n = PGSIZE;
+        // LA2K1000: walkaddr() 返回可访问的直映地址；其他平台保持原样
+#if defined(LOONGARCH)
+#ifdef LA2K1000
+        if (ip->i_op->read(ip, 0, pa, offset + i, n) != n) return -1;
+#else
         if (ip->i_op->read(ip, 0, (uint64)pa, offset + i, n) != n) return -1;
+#endif
+#else
+        if (ip->i_op->read(ip, 0, (uint64)pa, offset + i, n) != n) return -1;
+#endif
     }
 
     return 0;
