@@ -551,7 +551,13 @@ static inline void intr_off() { w_csr_crmd(r_csr_crmd() & ~CSR_CRMD_IE); }
 #define PXSHIFT(level) (PGSHIFT + (9 * (level)))
 #define PX(level, va) ((((uint64)(va)) >> PXSHIFT(level)) & PXMASK)
 
+#ifdef LA2K1000
+// LA2K1000: 使用39位地址空间 (2^39)
+#define MAXVA (1ULL << 39)
+#else
+// 其他LoongArch平台: 使用48位地址空间
 #define MAXVA (1ULL << (9 + 9 + 9 + 9 + 12 - 2))
+#endif
 
 #define dsb() __sync_synchronize()  // For virtio-blk-pci
 

@@ -136,7 +136,7 @@
 #define VIRT2PHY(addr) ((addr) & ~VIRT_DMWIN_MASK)
 
 #ifdef LA2K1000
-// ===================== 2K1000 板级映射（完整度对齐 VF2） =====================
+// ===================== 2K1000 板级映射（39位地址空间高位使用） =====================
 #include "board/2k1000.h"
 
 // UART 与中断编号（IOINTC 提供 UART0=2，定时器仍用 5）
@@ -149,18 +149,21 @@
 #define PHYSBASE (0x90000000UL | DMWIN_MASK)
 #define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
 
-// 用户/内核栈与陷阱帧布局（2K1000：将用户地址空间统一压到 1GiB 以下）
-#define TRAPFRAME (0x40000000ULL - PGSIZE)      // 1GiB 边界下方一页
-#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
+// 39位地址空间最大值 (2^39 - 1)
+#define MAXVA_39BIT (1ULL << 39)
+
+// 用户/内核栈与陷阱帧布局（2K1000：启用39位高位使用）
+#define TRAPFRAME (MAXVA_39BIT - PGSIZE)                    // 39位地址空间顶部下方一页
+#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)               // 信号跳板页
 
 #define USTACK_PAGE 32
-#define USTACK_TOP (SIG_TRAMPOLINE)             // 栈顶紧贴信号跳板页下方
-#define USTACK (USTACK_TOP - USTACK_PAGE * PGSIZE)
-#define USTACK_GURAD_PAGE (USTACK - PGSIZE)
+#define USTACK_TOP (SIG_TRAMPOLINE)                         // 栈顶紧贴信号跳板页下方
+#define USTACK (USTACK_TOP - USTACK_PAGE * PGSIZE)          // 用户栈空间
+#define USTACK_GURAD_PAGE (USTACK - PGSIZE)                 // 栈保护页
 
-#define MMAPEND (USTACK)                        // mmap 空间位于栈之下，避免覆盖栈/跳板/陷阱帧
+#define MMAPEND (USTACK)                                    // mmap 空间位于栈之下
 
-// 每进程内核栈（恢复原定义）
+// 每进程内核栈（使用高位地址空间）
 #define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)
 
 // 便捷宏
