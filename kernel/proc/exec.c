@@ -85,7 +85,8 @@ int execve(char *path, char **argv, char **envp) {
         if (ph.memsz < ph.filesz) goto bad;
         if (ph.vaddr + ph.memsz < ph.vaddr) goto bad;
         uint64 sz1;
-        if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, PTE_W|PTE_X|PTE_R|PTE_U)) == 0)
+        if ((sz1 = uvmalloc(pagetable, sz, ph.vaddr + ph.memsz, PTE_W | PTE_X | PTE_R | PTE_U)) ==
+            0)
             goto bad;
         sz = sz1;
 
@@ -96,7 +97,8 @@ int execve(char *path, char **argv, char **envp) {
 
         if (loadseg(pagetable, PGROUNDDOWN(ph.vaddr), ip, PGROUNDDOWN(ph.off),
                     ph.filesz + margin_size) < 0) {
-            // printf("VF2DBG: execve loadseg failed vaddr=0x%lx off=0x%lx filesz=0x%lx\n", ph.vaddr, ph.off, ph.filesz);
+            // printf("VF2DBG: execve loadseg failed vaddr=0x%lx off=0x%lx filesz=0x%lx\n",
+            // ph.vaddr, ph.off, ph.filesz);
             goto bad;
         }
     }
@@ -110,11 +112,11 @@ int execve(char *path, char **argv, char **envp) {
     // Use USTACK definitions from memlayout.h for separated layout
     sz = PGROUNDUP(sz);  // Only program segments, no stack
     uint64 sz1;
-    
+
     // Allocate stack at fixed high address
     if ((sz1 = uvmalloc(pagetable, USTACK, USTACK_TOP, PTE_W | PTE_R | PTE_U)) == 0) goto bad;
     uvmclear(pagetable, USTACK);  // Guard page
-    
+
     sp = USTACK_TOP;
     stackbase = USTACK;
     sp -= sizeof(uint64);
@@ -218,7 +220,7 @@ int execve(char *path, char **argv, char **envp) {
     // Commit to the user image.
     oldpagetable = p->pagetable;
     p->pagetable = pagetable;
-    p->sz = sz;  // Process size only includes program segments, not stack
+    p->sz = sz;                     // Process size only includes program segments, not stack
     p->trapframe->epc = elf.entry;  // initial program counter = main
     p->trapframe->sp = sp;          // initial stack pointer
 
@@ -320,13 +322,13 @@ int execve(char *path, char **argv, char **envp) {
             if (start_vaddr == 0) start_vaddr = ph.vaddr;
 
             uint64 sz1;
-            #ifdef LA2K1000
+#ifdef LA2K1000
             if ((sz1 = uvmalloc(pagetable, PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz),
                                 PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U)) == 0)
-            #else
+#else
             if ((sz1 = uvmalloc(pagetable, PGROUNDDOWN(start_vaddr), PGROUNDUP(ph.vaddr + ph.memsz),
                                 PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) == 0)
-            #endif
+#endif
                 goto bad;
             start_vaddr = PGROUNDUP(ph.vaddr + ph.memsz);
             sz = sz1;
@@ -350,13 +352,13 @@ int execve(char *path, char **argv, char **envp) {
     sp = USTACK_TOP;
     stackbase = USTACK;
     uint64 sz1;
-    #ifdef LA2K1000
+#ifdef LA2K1000
     if ((sz1 = uvmalloc(pagetable, USTACK, USTACK + USTACK_PAGE * PGSIZE,
                         PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U)) == 0)
-    #else
+#else
     if ((sz1 = uvmalloc(pagetable, USTACK, USTACK + USTACK_PAGE * PGSIZE,
                         PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D)) == 0)
-    #endif
+#endif
         goto bad;
     uvmclear(pagetable, USTACK);
 
@@ -389,7 +391,9 @@ int execve(char *path, char **argv, char **envp) {
 
     // 准备辅助向量，提供常见项并包含 AT_RANDOM 指向16字节缓冲
     uint64 aux[MAX_AT * 2];
-    aux[0] = 0; aux[1] = 0; aux[2] = 0; // 初始化
+    aux[0] = 0;
+    aux[1] = 0;
+    aux[2] = 0;  // 初始化
     alloc_aux(aux, AT_PAGESZ, PGSIZE);
     alloc_aux(aux, AT_ENTRY, elf.entry);
     alloc_aux(aux, AT_UID, p->uid);
@@ -417,9 +421,9 @@ int execve(char *path, char **argv, char **envp) {
         uint64 aux_bytes = (uint64)(argc_aux * 2) * sizeof(uint64) + 2 * sizeof(uint64);
         uint64 env_bytes = (envc + 1) * sizeof(uint64);
         uint64 argv_bytes = (argc + 1) * sizeof(uint64);
-        uint64 total_tables = aux_bytes + env_bytes + argv_bytes + sizeof(uint64); // +argc
+        uint64 total_tables = aux_bytes + env_bytes + argv_bytes + sizeof(uint64);  // +argc
         if (((sp - total_tables) & 0xf) != 0) {
-            sp -= sizeof(uint64); // 插入 8 字节填充
+            sp -= sizeof(uint64);  // 插入 8 字节填充
         }
         // 放置 auxv
         sp -= aux_bytes;

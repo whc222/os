@@ -18,15 +18,16 @@
 extern unsigned char _binary_ramdisk_img_start[];
 extern unsigned char _binary_ramdisk_img_end[];
 #define RD_START _binary_ramdisk_img_start
-#define RD_END   _binary_ramdisk_img_end
-#define RD_LEN   ((uint64)(RD_END - RD_START))
+#define RD_END _binary_ramdisk_img_end
+#define RD_LEN ((uint64)(RD_END - RD_START))
 #endif
 
 static int blockdev_lock(struct ext4_blockdev *bdev);
 static int blockdev_unlock(struct ext4_blockdev *bdev);
 static int blockdev_open(struct ext4_blockdev *bdev);
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt);
-static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id, uint32_t blk_cnt);
+static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id,
+                          uint32_t blk_cnt);
 static int blockdev_close(struct ext4_blockdev *bdev);
 
 struct ext4_blockdev_iface biface;
@@ -65,7 +66,7 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
         iface->ph_bsize = BSIZE;
         iface->ph_bbuf = ph_bbuf;
         iface->ph_bcnt = bd->part_size / (uint64)bd->bdif->ph_bsize;
-        iface->ph_refctr = 0; // ensure known initial state
+        iface->ph_refctr = 0;  // ensure known initial state
 
         printf("vfs_ext4_blockdev_init: ph_bsize=%d, ph_bcnt=%ld\n", iface->ph_bsize,
                iface->ph_bcnt);
@@ -104,7 +105,7 @@ static int blockdev_unlock(struct ext4_blockdev *bdev) { return EOK; }
 static int blockdev_open(struct ext4_blockdev *bdev) {
     // printf("blockdev_open called\n");
     if (bdev && bdev->bdif) {
-        bdev->bdif->ph_refctr = 1; // mark device open
+        bdev->bdif->ph_refctr = 1;  // mark device open
     }
     return EOK;
 }
@@ -112,7 +113,7 @@ static int blockdev_open(struct ext4_blockdev *bdev) {
 static int blockdev_close(struct ext4_blockdev *bdev) {
     // printf("blockdev_close called\n");
     if (bdev && bdev->bdif) {
-        bdev->bdif->ph_refctr = 0; // mark device closed
+        bdev->bdif->ph_refctr = 0;  // mark device closed
     }
     return EOK;
 }
@@ -139,10 +140,16 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
         // 若目标缓冲不是内核直映地址，走用户拷贝路径
         if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
             char *kpage = kalloc();
-            if (!kpage) { brelse(b); return EINVAL; }
+            if (!kpage) {
+                brelse(b);
+                return EINVAL;
+            }
             memmove(kpage, b->data, BSIZE);
             if (copyout(myproc()->pagetable, buf_ptr, kpage, BSIZE) != 0) {
-                kfree(kpage); brelse(b); return EFAULT; }
+                kfree(kpage);
+                brelse(b);
+                return EFAULT;
+            }
             kfree(kpage);
         } else {
             memmove((void *)buf_ptr, b->data, BSIZE);

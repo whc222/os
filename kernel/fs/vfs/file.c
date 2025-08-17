@@ -137,7 +137,7 @@ int filestatx(struct file *f, uint64 addr) {
         memset(&sx, 0, sizeof(sx));
         sx.stx_blksize = 4096;
         sx.stx_nlink = 1;
-        sx.stx_mode = 0x81A4; // S_IFREG | 0644
+        sx.stx_mode = 0x81A4;  // S_IFREG | 0644
         sx.stx_ino = 1;
         sx.stx_size = 0;
         sx.stx_blocks = 1;
@@ -179,7 +179,8 @@ int read_interrupt(struct file *f, uint64 addr, int n) {
 #ifdef RISCV
     if (virtio_counter > 0) {
         // printf("get_virtio() = %lu\n", get_virtio());
-        len += snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", VIRTIO0_IRQ, virtio_counter);
+        len +=
+            snprintf(buf + len, sizeof(buf) - len, "%d:        %lu\n", VIRTIO0_IRQ, virtio_counter);
     }
     if (clock_counter > 0) {
         // printf("get_clock() = %lu\n", get_clock());
@@ -204,7 +205,7 @@ int read_interrupt(struct file *f, uint64 addr, int n) {
     }
 #endif
 
-    if (f->f_pos >= len) return 0; // EOF
+    if (f->f_pos >= len) return 0;  // EOF
     int remain = len - f->f_pos;
     int tocopy = (remain < n) ? remain : n;
     if (copyout(myproc()->pagetable, addr, buf + f->f_pos, tocopy) < 0) return -1;
@@ -214,8 +215,7 @@ int read_interrupt(struct file *f, uint64 addr, int n) {
 
 /* Read from file f. */
 /* addr is a user virtual address. */
-int fileread(struct file *f, uint64 addr, int n)
-{
+int fileread(struct file *f, uint64 addr, int n) {
     int r = 0;
 
 #ifdef LA2K1000
@@ -227,29 +227,27 @@ int fileread(struct file *f, uint64 addr, int n)
 
     // printf("fileread addr = %lx, n = %d\n", addr, n);
 
-    if(get_fops()->readable(f) == 0)
-        return -1;
+    if (get_fops()->readable(f) == 0) return -1;
 
     if (f->f_type == FD_INTERRUPT) {
         return read_interrupt(f, addr, n);
     }
 
-    if(f->f_type == FD_PIPE){
+    if (f->f_type == FD_PIPE) {
         r = piperead(f->f_pipe, addr, n);
-    } else if(f->f_type == FD_DEVICE){
-        if(f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read)
-            return -1;
+    } else if (f->f_type == FD_DEVICE) {
+        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read) return -1;
         r = devsw[f->f_major].read(1, addr, n);
-    } else if(f->f_type == FD_REG){
+    } else if (f->f_type == FD_REG) {
         // printf("here1\n");
         r = vfs_ext_read(f, 1, addr, n);
     } else if (f->f_type == 9) {
         char a = 0;
-        copyout(myproc()->pagetable, addr, (char*)&a, sizeof(char));
+        copyout(myproc()->pagetable, addr, (char *)&a, sizeof(char));
         return 0;
     } else if (f->f_type == 8) {
         return 0;
-    } else{
+    } else {
         panic("fileread");
     }
     // printf("fileread done r = %d\n", r);
@@ -259,8 +257,7 @@ int fileread(struct file *f, uint64 addr, int n)
 
 /* Write to file f. */
 /* addr is a user virtual address. */
-int filewrite(struct file *f, uint64 addr, int n)
-{
+int filewrite(struct file *f, uint64 addr, int n) {
     int ret = 0;
 
 #ifdef LA2K1000
@@ -269,28 +266,27 @@ int filewrite(struct file *f, uint64 addr, int n)
         return -1;
     }
 #endif
-    if(get_fops()->writable(f) == 0)
-        return -1;
+    if (get_fops()->writable(f) == 0) return -1;
 
     if (f->f_type == FD_INTERRUPT) return -1;
 
-    if(f->f_type == FD_PIPE){
+    if (f->f_type == FD_PIPE) {
         ret = pipewrite(f->f_pipe, addr, n);
-    } else if(f->f_type == FD_DEVICE){
+    } else if (f->f_type == FD_DEVICE) {
         // printf("filewrite: device write, major=%d, NDEV=%d\n", f->f_major, NDEV);
-        if(f->f_major < 0 || f->f_major >= NDEV) {
+        if (f->f_major < 0 || f->f_major >= NDEV) {
             // printf("filewrite: invalid major number %d\n", f->f_major);
             return -1;
         }
-        if(!devsw[f->f_major].write) {
+        if (!devsw[f->f_major].write) {
             // printf("filewrite: no write function for device %d\n", f->f_major);
             return -1;
         }
         // printf("filewrite: calling device write function\n");
         ret = devsw[f->f_major].write(1, addr, n);
         // printf("filewrite: device write returned %d\n", ret);
-    } else if(f->f_type == FD_REG){
-       ret = vfs_ext_write(f, 1, addr, n);
+    } else if (f->f_type == FD_REG) {
+        ret = vfs_ext_write(f, 1, addr, n);
     } else {
         panic("filewrite");
     }
@@ -301,11 +297,10 @@ int filewrite(struct file *f, uint64 addr, int n)
 int filewriteat(struct file *f, uint64 addr, int n, uint64 offset) {
     int r = 0;
 
-    if(get_fops()->writable(f) == 0)
-        return -1;
+    if (get_fops()->writable(f) == 0) return -1;
 
-    if(f->f_type == FD_REG){
-       r = vfs_ext_writeat(f, 0, addr, n, offset);
+    if (f->f_type == FD_REG) {
+        r = vfs_ext_writeat(f, 0, addr, n, offset);
     } else {
         return -1;
     }

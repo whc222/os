@@ -30,7 +30,8 @@ void plicinithart(void) {
     *(uint32*)(PLIC_SENABLE(hart) + 4) = 0u;
     uint32 sen_lo = *(uint32*)PLIC_SENABLE(hart);
     uint32 sen_hi = *(uint32*)(PLIC_SENABLE(hart) + 4);
-    printf("[PLIC] SENABLE hart=%d lo=0x%x hi=0x%x (UART disabled at boot)\n", hart, sen_lo, sen_hi);
+    printf("[PLIC] SENABLE hart=%d lo=0x%x hi=0x%x (UART disabled at boot)\n", hart, sen_lo,
+           sen_hi);
 #else
     *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ);
 #endif

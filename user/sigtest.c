@@ -5,16 +5,11 @@
 
 struct sigaction act;
 
-void aaa() {
-    printf("111\n");
-}
+void aaa() { printf("111\n"); }
 
-void bbb() {
-    printf("222\n");
-}
+void bbb() { printf("222\n"); }
 
 void handler(int signum);
-
 
 int main() {
     printf("Start Test\n");
@@ -42,5 +37,5 @@ int main() {
 
 void handler(int signum) {
     printf("Signal %d\n", signum);
-    return ;
+    return;
 }

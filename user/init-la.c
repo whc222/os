@@ -30,9 +30,9 @@ char *basic_name[] = {"brk",          "chdir",  "clone",  "close",  "dup",      
                       "sleep",        "times",  "umount", "uname",  "unlink",   "wait",   "waitpid",
                       "write",        "yield",  "mmap",   "munmap"};
 
-
 char *interrupt_name[] = {"interrupts-test-1", "interrupts-test-2"};
-char *copy_file_range_name[] = {"copy-file-range-test-1", "copy-file-range-test-2", "copy-file-range-test-3", "copy-file-range-test-4"};
+char *copy_file_range_name[] = {"copy-file-range-test-1", "copy-file-range-test-2",
+                                "copy-file-range-test-3", "copy-file-range-test-4"};
 char *splice_name[] = {"test_splice"};
 char *test_args[] = {"1", "2", "3", "4", "5"};
 
@@ -94,73 +94,70 @@ char *bb_cmds[][10] = {
     // {"cp", "busybox_cmd.txt", "busybox_cmd.bak", NULL},
     // {"rm", "busybox_cmd.bak", NULL},
     // {"find", ".", "-name", "busybox_cmd.txt", NULL},
-    {NULL}
-};
+    {NULL}};
 
-const char *bb_test_success[] = {
-    "echo \"#### independent command test\"",
-    "ash -c exit",
-    "sh -c exit",
-    "basename /aaa/bbb",
-    "cal",
-    "clear",
-    "date",
-    "df",
-    "dirname /aaa/bbb",
-    "dmesg",
-    "du",
-    "expr 1 + 1",
-    "false",
-    "true",
-    "which ls",
-    "uname",
-    "uptime",
-    "printf \"abc\\n\"",
-    "ps",
-    "pwd",
-    "free",
-    "hwclock",
-    "kill 10",
-    "ls",
-    "sleep 1",
-    "echo \"#### file operation test\"",
-    "touch test.txt",
-    "echo \"hello world\" > test.txt",
-    "cat test.txt",
-    "cut -c 3 test.txt",
-    "od test.txt",
-    "head test.txt",
-    "tail test.txt",
-    "hexdump -C test.txt",
-    "md5sum test.txt",
-    "echo 'ccccccc' >> test.txt",
-    "echo 'bbbbbbb' >> test.txt",
-    "echo 'aaaaaaa' >> test.txt",
-    "echo '2222222' >> test.txt",
-    "echo '1111111' >> test.txt",
-    "echo 'bbbbbbb' >> test.txt",
-    "sort test.txt | busybox uniq",
-    "stat test.txt",
-    "strings test.txt",
-    "wc test.txt",
-    "[ -f test.txt ]",
-    "more test.txt",
-    "rm test.txt",
-    "mkdir test_dir",
-    "mv test_dir test",
-    "rmdir test",
-    "grep hello busybox_cmd.txt",
-    "cp busybox_cmd.txt busybox_cmd.bak",
-    "rm busybox_cmd.bak",
-    "find . -name busybox_cmd.txt",
-    NULL
-  };
+const char *bb_test_success[] = {"echo \"#### independent command test\"",
+                                 "ash -c exit",
+                                 "sh -c exit",
+                                 "basename /aaa/bbb",
+                                 "cal",
+                                 "clear",
+                                 "date",
+                                 "df",
+                                 "dirname /aaa/bbb",
+                                 "dmesg",
+                                 "du",
+                                 "expr 1 + 1",
+                                 "false",
+                                 "true",
+                                 "which ls",
+                                 "uname",
+                                 "uptime",
+                                 "printf \"abc\\n\"",
+                                 "ps",
+                                 "pwd",
+                                 "free",
+                                 "hwclock",
+                                 "kill 10",
+                                 "ls",
+                                 "sleep 1",
+                                 "echo \"#### file operation test\"",
+                                 "touch test.txt",
+                                 "echo \"hello world\" > test.txt",
+                                 "cat test.txt",
+                                 "cut -c 3 test.txt",
+                                 "od test.txt",
+                                 "head test.txt",
+                                 "tail test.txt",
+                                 "hexdump -C test.txt",
+                                 "md5sum test.txt",
+                                 "echo 'ccccccc' >> test.txt",
+                                 "echo 'bbbbbbb' >> test.txt",
+                                 "echo 'aaaaaaa' >> test.txt",
+                                 "echo '2222222' >> test.txt",
+                                 "echo '1111111' >> test.txt",
+                                 "echo 'bbbbbbb' >> test.txt",
+                                 "sort test.txt | busybox uniq",
+                                 "stat test.txt",
+                                 "strings test.txt",
+                                 "wc test.txt",
+                                 "[ -f test.txt ]",
+                                 "more test.txt",
+                                 "rm test.txt",
+                                 "mkdir test_dir",
+                                 "mv test_dir test",
+                                 "rmdir test",
+                                 "grep hello busybox_cmd.txt",
+                                 "cp busybox_cmd.txt busybox_cmd.bak",
+                                 "rm busybox_cmd.bak",
+                                 "find . -name busybox_cmd.txt",
+                                 NULL};
 
 void test_pre() {
     int pid;
 
     int basic_testcases = 32;
-    
+
     printf("before chdir basic-glibc\n");
     chdir(basic_path_glibc);
     printf("after chdir basic-glibc\n");
@@ -387,7 +384,6 @@ void test_final() {
     }
     printf("#### OS COMP TEST GROUP END splice-musl ####\n");
 
-
     chdir(bb_path_glibc);
     printf("#### OS COMP TEST GROUP START splice-glibc ####\n");
     for (int i = 0; i < 5; i++) {
@@ -405,18 +401,17 @@ void test_final() {
     }
     printf("#### OS COMP TEST GROUP END splice-glibc ####\n");
 
-
-    return ;
+    return;
 }
 
 void test_on_site() {
     int pid;
-    
+
     mkdirat(AT_FDCWD, "/etc", 0755);
-    
+
     // Create git configuration files to avoid warnings
     int fd;
-    
+
     // Create /etc/gitconfig
     fd = openat(AT_FDCWD, "/etc/gitconfig", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
@@ -431,7 +426,7 @@ void test_on_site() {
         write(fd, syscfg, strlen(syscfg));
         close(fd);
     }
-    
+
     // Create /tmp/.config directory and git config
     mkdirat(AT_FDCWD, "/tmp/.config", 0755);
     mkdirat(AT_FDCWD, "/tmp/.config/git", 0755);
@@ -441,7 +436,7 @@ void test_on_site() {
         write(fd, usrcfg, strlen(usrcfg));
         close(fd);
     }
-    
+
     // Create /tmp/.gitconfig
     fd = openat(AT_FDCWD, "/tmp/.gitconfig", O_CREAT | O_WRONLY, 0644);
     if (fd >= 0) {
@@ -460,10 +455,10 @@ void test_on_site() {
 
     pid = fork();
     if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
+        printf("init: fork failed\n");
+        exit(1);
     }
-    if(pid == 0) {
+    if (pid == 0) {
         execve("busybox", git_testcode, env);
         printf("init: exec git_testcode failed\n");
         exit(1);
@@ -474,22 +469,20 @@ void test_on_site() {
 
     pid = fork();
     if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
+        printf("init: fork failed\n");
+        exit(1);
     }
-    if(pid == 0) {
+    if (pid == 0) {
         execve("busybox", git_testcode, env);
         printf("init: exec git_testcode failed\n");
         exit(1);
     }
     wait(0);
 
-    return ;
+    return;
 }
 
-
 int main() {
-
     if (openat(AT_FDCWD, "console", O_RDWR, 0600) < 0) {
         mknod("console", CONSOLE, 0);
         openat(AT_FDCWD, "console", O_RDWR, 0600);

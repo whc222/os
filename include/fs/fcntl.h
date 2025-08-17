@@ -3,16 +3,16 @@
 #define O_RDWR 0x002
 #define O_CREATE 0x40  // 修改为与测试程序一致
 #define O_CREAT 0x40   // Alias for O_CREATE
-#define O_TRUNC     0x200
+#define O_TRUNC 0x200
 #define O_DIRECTORY 0x004
-#define O_CLOEXEC   0x008
-#define O_APPEND    0x400
-#define O_NONBLOCK  0x800
+#define O_CLOEXEC 0x008
+#define O_APPEND 0x400
+#define O_NONBLOCK 0x800
 
 #define AT_FDCWD -100
 #define AT_REMOVEDIR 0x200
 
-#define UTIME_NOW  ((1l << 30) - 1l)
+#define UTIME_NOW ((1l << 30) - 1l)
 #define UTIME_OMIT ((1l << 30) - 2l)
 
 #define SEEK_SET 0

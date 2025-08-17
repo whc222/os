@@ -30,7 +30,8 @@ static inline int k_str_contains(const char *s, const char *pat) {
         const char *a = p;
         const char *b = pat;
         while (*a && *b && *a == *b) {
-            a++; b++;
+            a++;
+            b++;
         }
         if (*b == '\0') return 1;
     }
@@ -40,14 +41,14 @@ static inline int k_str_contains(const char *s, const char *pat) {
 // Linux dirent d_type values
 #ifndef DT_UNKNOWN
 #define DT_UNKNOWN 0
-#define DT_FIFO    1
-#define DT_CHR     2
-#define DT_DIR     4
-#define DT_BLK     6
-#define DT_REG     8
-#define DT_LNK     10
-#define DT_SOCK    12
-#define DT_WHT     14
+#define DT_FIFO 1
+#define DT_CHR 2
+#define DT_DIR 4
+#define DT_BLK 6
+#define DT_REG 8
+#define DT_LNK 10
+#define DT_SOCK 12
+#define DT_WHT 14
 #endif
 
 struct spinlock extlock;
@@ -158,7 +159,7 @@ int vfs_ext_ioctl(struct file *f, int cmd, void *args) {
 
 int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
@@ -170,7 +171,8 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         }
         r = ext4_fread(file, buf, n, &byteread);
         if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config")) {
-            // printf("DEBUG: vfs_ext_read path='%s' req=%d ret=%d byteread=%lu\n", f->f_path, n, r, byteread);
+            // printf("DEBUG: vfs_ext_read path='%s' req=%d ret=%d byteread=%lu\n", f->f_path, n, r,
+            // byteread);
             if (k_str_contains(f->f_path, "/.git/config") && byteread > 0) {
                 int maxp = byteread > 120 ? 120 : (int)byteread;
                 char save = buf[maxp];
@@ -181,9 +183,9 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         }
         if (r != EOK) {
             kfree(buf);
-            return -r; // propagate error
+            return -r;  // propagate error
         }
-       //  printf("copyout: addr = %lx, byteread = %ld\n", addr, byteread);
+        //  printf("copyout: addr = %lx, byteread = %ld\n", addr, byteread);
         if (copyout(myproc()->pagetable, addr, buf, byteread) != 0) {
             printf("copyout failed\n");
             kfree(buf);
@@ -192,13 +194,14 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         // printf("here2\n");
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config")) {
-            // printf("DEBUG: vfs_ext_read path='%s' req=%d ret=%d byteread=%lu\n", f->f_path, n, r, byteread);
+            // printf("DEBUG: vfs_ext_read path='%s' req=%d ret=%d byteread=%lu\n", f->f_path, n, r,
+            // byteread);
             if (k_str_contains(f->f_path, "/.git/config") && byteread > 0) {
                 int maxp = byteread > 120 ? 120 : (int)byteread;
-                char tmp = ((char*)addr)[0]; // avoid unused warnings
+                char tmp = ((char *)addr)[0];  // avoid unused warnings
                 (void)tmp;
                 char save = kbuf[maxp];
                 kbuf[maxp] = '\0';
@@ -209,27 +212,28 @@ int vfs_ext_read(struct file *f, int user_addr, const uint64 addr, int n) {
         if (r != EOK) {
             return -r;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
-    f -> f_pos = file->fpos;
+    f->f_pos = file->fpos;
     // printf("vfs_ext_read: return byteread = %ld\n", byteread);
     return byteread;
 }
 
 int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int offset) {
     uint64 byteread = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_read: cannot get ext4 file\n");
     }
-    
+
     // Save original file position
     uint64 original_pos = file->fpos;
-    
+
     int r = ext4_fseek(file, offset, SEEK_SET);
     if (r != EOK) {
         if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config")) {
-            // printf("DEBUG: vfs_ext_readat fseek path='%s' off=%d ret=%d\n", f->f_path, offset, r);
+            // printf("DEBUG: vfs_ext_readat fseek path='%s' off=%d ret=%d\n", f->f_path, offset,
+            // r);
         }
         return -r;
     }
@@ -239,9 +243,11 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
             panic("vfs_ext_read: kalloc failed\n");
         }
         r = ext4_fread(file, buf, n, &byteread);
-        // if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/objects/")) {
-        //     // printf("DEBUG: vfs_ext_readat path='%s' off=%d req=%d ret=%d byteread=%lu\n", f->f_path, offset, n, r, byteread);
-        //     if (k_str_contains(f->f_path, "/.git/objects/") && byteread > 0) {
+        // if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config")
+        // || k_str_contains(f->f_path, "/.git/objects/")) {
+        //     // printf("DEBUG: vfs_ext_readat path='%s' off=%d req=%d ret=%d byteread=%lu\n",
+        //     f->f_path, offset, n, r, byteread); if (k_str_contains(f->f_path, "/.git/objects/")
+        //     && byteread > 0) {
         //         int dump = byteread > 32 ? 32 : byteread;
         //         // printf("DEBUG: vfs_ext_readat data[dec]:");
         //         for (int i = 0; i < dump; i++) {
@@ -265,11 +271,13 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(file, kbuf, n, &byteread);
-        // if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/objects/")) {
-        //     // printf("DEBUG: vfs_ext_readat path='%s' off=%d req=%d ret=%d byteread=%lu\n", f->f_path, offset, n, r, byteread);
-        //     if (k_str_contains(f->f_path, "/.git/objects/") && byteread > 0) {
+        // if (k_str_contains(f->f_path, "gitconfig") || k_str_contains(f->f_path, "/.git/config")
+        // || k_str_contains(f->f_path, "/.git/objects/")) {
+        //     // printf("DEBUG: vfs_ext_readat path='%s' off=%d req=%d ret=%d byteread=%lu\n",
+        //     f->f_path, offset, n, r, byteread); if (k_str_contains(f->f_path, "/.git/objects/")
+        //     && byteread > 0) {
         //         int dump = byteread > 32 ? 32 : byteread;
         //         unsigned char *bp = (unsigned char *)addr;
         //         // printf("DEBUG: vfs_ext_readat data[dec]:");
@@ -285,9 +293,9 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
             ext4_fseek(file, original_pos, SEEK_SET);
             return -r;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
-    
+
     // Restore original file position
     r = ext4_fseek(file, original_pos, SEEK_SET);
     if (r != EOK) {
@@ -298,7 +306,7 @@ int vfs_ext_readat(struct file *f, int user_addr, const uint64 addr, int n, int 
 
 int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
     uint64 bytewrite = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_write: cannot get ext4 file\n");
     }
@@ -313,12 +321,14 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
             return -1;
         }
         int r = ext4_fwrite(file, buf, n, &bytewrite);
-        if (k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/config.lock")) {
+        if (k_str_contains(f->f_path, "/.git/config") ||
+            k_str_contains(f->f_path, "/.git/config.lock")) {
             int maxp = n > 120 ? 120 : n;
             char save = buf[maxp];
-            ((char*)buf)[maxp] = '\0';
-            // printf("DEBUG: vfs_ext_write path='%s' n=%d wrote=%lu first=%s\n", f->f_path, n, bytewrite, buf);
-            ((char*)buf)[maxp] = save;
+            ((char *)buf)[maxp] = '\0';
+            // printf("DEBUG: vfs_ext_write path='%s' n=%d wrote=%lu first=%s\n", f->f_path, n,
+            // bytewrite, buf);
+            ((char *)buf)[maxp] = save;
         }
         if (r != EOK) {
             kfree(buf);
@@ -326,33 +336,35 @@ int vfs_ext_write(struct file *f, int user_addr, const uint64 addr, int n) {
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fwrite(file, kbuf, n, &bytewrite);
-        if (k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/config.lock")) {
+        if (k_str_contains(f->f_path, "/.git/config") ||
+            k_str_contains(f->f_path, "/.git/config.lock")) {
             int maxp = n > 120 ? 120 : n;
             char save = kbuf[maxp];
             kbuf[maxp] = '\0';
-            // printf("DEBUG: vfs_ext_write path='%s' n=%d wrote=%lu first=%s\n", f->f_path, n, bytewrite, kbuf);
+            // printf("DEBUG: vfs_ext_write path='%s' n=%d wrote=%lu first=%s\n", f->f_path, n,
+            // bytewrite, kbuf);
             kbuf[maxp] = save;
         }
         if (r != EOK) {
             return -r;
         }
     }
-    f -> f_pos = file->fpos;
+    f->f_pos = file->fpos;
     return bytewrite;
 }
 
 int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int offset) {
     uint64 bytewrite = 0;
-    struct ext4_file *file = (struct ext4_file *)f -> f_extfile;
+    struct ext4_file *file = (struct ext4_file *)f->f_extfile;
     if (file == NULL) {
         panic("vfs_ext_writeat: cannot get ext4 file\n");
     }
-    
+
     // Save original file position
     uint64 original_pos = file->fpos;
-    
+
     // Handle hole filling: if writing beyond current file size, fill with zeros
     if (offset > file->fsize) {
         // Seek to current end of file
@@ -360,7 +372,7 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
         if (r != EOK) {
             return -r;
         }
-        
+
         // Fill the gap with zeros
         uint64 hole_size = offset - file->fsize;
         char *zero_buf = kalloc();
@@ -368,7 +380,7 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
             return -1;
         }
         memset(zero_buf, 0, PGSIZE);
-        
+
         uint64 remaining_hole = hole_size;
         while (remaining_hole > 0) {
             uint64 chunk = (remaining_hole > PGSIZE) ? PGSIZE : remaining_hole;
@@ -383,7 +395,7 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
         }
         kfree(zero_buf);
     }
-    
+
     int r = ext4_fseek(file, offset, SEEK_SET);
     if (r != EOK) {
         ext4_fseek(file, original_pos, SEEK_SET);
@@ -401,12 +413,14 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
             return -1;
         }
         r = ext4_fwrite(file, buf, n, &bytewrite);
-        if (k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/config.lock")) {
+        if (k_str_contains(f->f_path, "/.git/config") ||
+            k_str_contains(f->f_path, "/.git/config.lock")) {
             int maxp = n > 120 ? 120 : n;
             char save = buf[maxp];
-            ((char*)buf)[maxp] = '\0';
-            // printf("DEBUG: vfs_ext_writeat path='%s' off=%d n=%d wrote=%lu first=%s\n", f->f_path, offset, n, bytewrite, buf);
-            ((char*)buf)[maxp] = save;
+            ((char *)buf)[maxp] = '\0';
+            // printf("DEBUG: vfs_ext_writeat path='%s' off=%d n=%d wrote=%lu first=%s\n",
+            // f->f_path, offset, n, bytewrite, buf);
+            ((char *)buf)[maxp] = save;
         }
         if (r != EOK) {
             kfree(buf);
@@ -416,13 +430,15 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fwrite(file, kbuf, n, &bytewrite);
-        if (k_str_contains(f->f_path, "/.git/config") || k_str_contains(f->f_path, "/.git/config.lock")) {
+        if (k_str_contains(f->f_path, "/.git/config") ||
+            k_str_contains(f->f_path, "/.git/config.lock")) {
             int maxp = n > 120 ? 120 : n;
             char save = kbuf[maxp];
             kbuf[maxp] = '\0';
-            // printf("DEBUG: vfs_ext_writeat path='%s' off=%d n=%d wrote=%lu first=%s\n", f->f_path, offset, n, bytewrite, kbuf);
+            // printf("DEBUG: vfs_ext_writeat path='%s' off=%d n=%d wrote=%lu first=%s\n",
+            // f->f_path, offset, n, bytewrite, kbuf);
             kbuf[maxp] = save;
         }
         if (r != EOK) {
@@ -431,7 +447,7 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
             return -r;
         }
     }
-    
+
     // Restore original file position
     r = ext4_fseek(file, original_pos, SEEK_SET);
     if (r != EOK) {
@@ -517,7 +533,8 @@ int vfs_ext_openat(struct file *f) {
         *dir = var.dir;
         f->f_extfile = dir;
     } else {
-        // printf("DEBUG: vfs_ext_openat - trying to open as file: %s (dir_open returned %d)\n", f->f_path, r);
+        // printf("DEBUG: vfs_ext_openat - trying to open as file: %s (dir_open returned %d)\n",
+        // f->f_path, r);
         file = alloc_ext4_file();
         if (file == NULL) {
             return -ENOMEM;
@@ -527,12 +544,15 @@ int vfs_ext_openat(struct file *f) {
         if (r != EOK) {
             // If file doesn't exist and O_CREAT/O_CREATE is set, try to create it
             if (r == ENOENT && (f->f_flags & (O_CREAT | O_CREATE))) {
-                // printf("DEBUG: vfs_ext_openat - file doesn't exist, trying to create with O_CREAT: %s\n", f->f_path);
+                // printf("DEBUG: vfs_ext_openat - file doesn't exist, trying to create with
+                // O_CREAT: %s\n", f->f_path);
                 r = ext4_fopen2(file, f->f_path, f->f_flags);
-                // printf("DEBUG: vfs_ext_openat - second ext4_fopen2 with O_CREAT returned %d for %s\n", r, f->f_path);
+                // printf("DEBUG: vfs_ext_openat - second ext4_fopen2 with O_CREAT returned %d for
+                // %s\n", r, f->f_path);
             }
             if (r != EOK) {
-                // printf("DEBUG: vfs_ext_openat - failed to open/create file %s, error=%d\n", f->f_path, r);
+                // printf("DEBUG: vfs_ext_openat - failed to open/create file %s, error=%d\n",
+                // f->f_path, r);
                 free_ext4_file(file);
                 return -r;
             }
@@ -553,10 +573,10 @@ int vfs_ext_openat(struct file *f) {
             f->f_type = FD_REG;
         }
     }
-  // Debug: when opening console, print type/major to verify device path
-  if (strcmp(f->f_path, "/console") == 0 || strcmp(f->f_path, "console") == 0) {
-      printf("[open] %s type=%d major=%d\n", f->f_path, f->f_type, f->f_major);
-  }
+    // Debug: when opening console, print type/major to verify device path
+    if (strcmp(f->f_path, "/console") == 0 || strcmp(f->f_path, "console") == 0) {
+        printf("[open] %s type=%d major=%d\n", f->f_path, f->f_type, f->f_major);
+    }
     // printf("DEBUG: vfs_ext_openat - successfully opened %s\n", f->f_path);
     return EOK;
 }
@@ -660,7 +680,7 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
         st->st_mode = ext4_inode_get_mode(sb, ref.inode);
     } else {
         // Fallback: treat as regular file with default perms
-        st->st_mode = 0100000 | 0644; // S_IFREG | 0644
+        st->st_mode = 0100000 | 0644;  // S_IFREG | 0644
     }
     st->st_nlink = ext4_inode_get_links_cnt(ref.inode);
     st->st_uid = 0;
@@ -679,10 +699,12 @@ int vfs_ext_fstat(struct file *f, struct kstat *st) {
     st->st_atime_sec = ext4_inode_get_access_time(ref.inode);
     st->st_ctime_sec = ext4_inode_get_change_inode_time(ref.inode);
     st->st_mtime_sec = ext4_inode_get_modif_time(ref.inode);
-    
-    // printf("DEBUG vfs_ext_fstat: path=%s, size_lo=%u, blocks=%u, blksize=%u, st_size=%lu, st_blocks=%lu\n", 
-    //        f->f_path, ref.inode->size_lo, ref.inode->blocks_count_lo, st->st_blksize, st->st_size, st->st_blocks);
-    
+
+    // printf("DEBUG vfs_ext_fstat: path=%s, size_lo=%u, blocks=%u, blksize=%u, st_size=%lu,
+    // st_blocks=%lu\n",
+    //        f->f_path, ref.inode->size_lo, ref.inode->blocks_count_lo, st->st_blksize,
+    //        st->st_size, st->st_blocks);
+
     return EOK;
 }
 
@@ -695,7 +717,8 @@ int vfs_ext_statx(struct file *f, struct statx *st) {
     int r = ext4_fs_get_inode_ref(&file->mp->fs, file->inode, &ref);
     if (r != EOK) {
         if (strcmp(myproc()->name, "git") == 0) {
-            // printf("DEBUG: vfs_ext_statx ext4_fs_get_inode_ref failed path='%s' rc=%d\n", f->f_path, r);
+            // printf("DEBUG: vfs_ext_statx ext4_fs_get_inode_ref failed path='%s' rc=%d\n",
+            // f->f_path, r);
         }
         return -r;
     }
@@ -707,7 +730,7 @@ int vfs_ext_statx(struct file *f, struct statx *st) {
         st->stx_mode = ext4_inode_get_mode(sb2, ref.inode);
         st->stx_blksize = ext4_sb_get_block_size(sb2);
     } else {
-        st->stx_mode = 0100000 | 0644; // S_IFREG | 0644
+        st->stx_mode = 0100000 | 0644;  // S_IFREG | 0644
         st->stx_blksize = 4096;
     }
     st->stx_nlink = ext4_inode_get_links_cnt(ref.inode);
@@ -720,11 +743,12 @@ int vfs_ext_statx(struct file *f, struct statx *st) {
     st->stx_atime.tv_sec = ext4_inode_get_access_time(ref.inode);
     st->stx_ctime.tv_sec = ext4_inode_get_change_inode_time(ref.inode);
     st->stx_mtime.tv_sec = ext4_inode_get_modif_time(ref.inode);
-    
+
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: vfs_ext_statx ok path='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n", f->f_path, st->stx_mode, st->stx_size, st->stx_blksize, st->stx_blocks);
+        // printf("DEBUG: vfs_ext_statx ok path='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n",
+        // f->f_path, st->stx_mode, st->stx_size, st->stx_blksize, st->stx_blocks);
     }
-    
+
     return EOK;
 }
 
@@ -753,7 +777,8 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         }
 
         int namelen = strlen((const char *)rentry->name);
-        int reclen = sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
+        int reclen =
+            sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
         if (reclen < sizeof(struct linux_dirent64)) {
             reclen = sizeof(struct linux_dirent64);
         }
@@ -776,11 +801,11 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
             d->d_type = DT_UNKNOWN;
         }
         d->d_ino = rentry->inode;
-        d->d_off = index + 1; // start from 1
+        d->d_off = index + 1;  // start from 1
         d->d_reclen = aligned;
         ++index;
         totlen += d->d_reclen;
-        d = (struct linux_dirent64 *) ((char *) d + d->d_reclen);
+        d = (struct linux_dirent64 *)((char *)d + d->d_reclen);
     }
     // f->f_pos += totlen;
 
@@ -984,14 +1009,14 @@ ssize_t vfs_ext_readi(struct inode *self, int user_addr, uint64 addr, uint off, 
         }
         kfree(buf);
     } else {
-        char *kbuf = (char *) addr;
+        char *kbuf = (char *)addr;
         r = ext4_fread(file, kbuf, n, &byteread);
         if (r != EOK) {
             ext4_fclose(file);
             kfree(file);
             return 0;
         }
-        memmove((char *) addr, kbuf, byteread);
+        memmove((char *)addr, kbuf, byteread);
     }
     r = ext4_fseek(file, oldoff, SEEK_SET);
     if (r != EOK) {
@@ -1021,7 +1046,6 @@ struct inode_operations ext4_inode_op = {
 };
 
 struct inode_operations *get_ext4_inode_op(void) { return &ext4_inode_op; }
-
 
 int vfs_ext_readlink(const char *path, uint64 ubuf, size_t bufsize) {
     uint64 readbytes = 0;

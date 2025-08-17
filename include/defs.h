@@ -26,39 +26,38 @@ void consoleinit(void);
 void consoleintr(int);
 void consputc(int);
 
-
 // exec.c
 int exec(char *, char **);
 
 // file.c
-struct  file *filealloc(void);
-void    fileclose(struct file *);
-struct  file *filedup(struct file *);
-void    fileinit(void);
-int     fileread(struct file *, uint64, int n);
-int     filestat(struct file *, uint64 addr);
-int     filewrite(struct file *, uint64, int n);
+struct file *filealloc(void);
+void fileclose(struct file *);
+struct file *filedup(struct file *);
+void fileinit(void);
+int fileread(struct file *, uint64, int n);
+int filestat(struct file *, uint64 addr);
+int filewrite(struct file *, uint64, int n);
 
 // fs.c
-void    fsinit(int);
+void fsinit(int);
 void futex_init(void);
-int     dirlink(struct inode *, char *, uint);
-struct  inode *dirlookup(struct inode *, char *, uint *);
-struct  inode *ialloc(uint, short);
-struct  inode *idup(struct inode *);
-void    iinit();
-void    ilock(struct inode *);
-void    iput(struct inode *);
-void    iunlock(struct inode *);
-void    iunlockput(struct inode *);
-void    iupdate(struct inode *);
-int     namecmp(const char *, const char *);
-struct  inode *namei(char *);
-struct  inode *nameiparent(char *, char *);
-int     readi(struct inode *, int, uint64, uint, uint);
-void    stati(struct inode *, struct stat *);
-int     writei(struct inode *, int, uint64, uint, uint);
-void    itrunc(struct inode *);
+int dirlink(struct inode *, char *, uint);
+struct inode *dirlookup(struct inode *, char *, uint *);
+struct inode *ialloc(uint, short);
+struct inode *idup(struct inode *);
+void iinit();
+void ilock(struct inode *);
+void iput(struct inode *);
+void iunlock(struct inode *);
+void iunlockput(struct inode *);
+void iupdate(struct inode *);
+int namecmp(const char *, const char *);
+struct inode *namei(char *);
+struct inode *nameiparent(char *, char *);
+int readi(struct inode *, int, uint64, uint, uint);
+void stati(struct inode *, struct stat *);
+int writei(struct inode *, int, uint64, uint, uint);
+void itrunc(struct inode *);
 
 // kalloc.c
 void *kalloc(void);
@@ -66,10 +65,10 @@ void kfree(void *);
 void kinit(void);
 
 // pipe.c
-int     pipealloc(struct file **, struct file **);
-void    pipeclose(struct pipe *, int);
-int     piperead(struct pipe *, uint64, int);
-int     pipewrite(struct pipe *, uint64, int);
+int pipealloc(struct file **, struct file **);
+void pipeclose(struct pipe *, int);
+int piperead(struct pipe *, uint64, int);
+int pipewrite(struct pipe *, uint64, int);
 
 // printf.c
 int printf(char *, ...) __attribute__((format(printf, 1, 2)));
@@ -235,30 +234,30 @@ int waitpid(int pid, uint64 wstatus_addr, int options);
 int wait4(int pid, uint64 wstatus_addr, int options);
 int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint64 ctid);
 
-#define CLONE_VM             0x00000100
-#define CLONE_FS             0x00000200
-#define CLONE_FILES          0x00000400
-#define CLONE_SIGHAND        0x00000800
-#define CLONE_PIDFD          0x00001000
-#define CLONE_PTRACE         0x00002000
-#define CLONE_VFORK          0x00004000
-#define CLONE_PARENT         0x00008000
-#define CLONE_THREAD         0x00010000
-#define CLONE_NEWNS          0x00020000
-#define CLONE_SYSVSEM        0x00040000
-#define CLONE_SETTLS         0x00080000
-#define CLONE_PARENT_SETTID  0x00100000
+#define CLONE_VM 0x00000100
+#define CLONE_FS 0x00000200
+#define CLONE_FILES 0x00000400
+#define CLONE_SIGHAND 0x00000800
+#define CLONE_PIDFD 0x00001000
+#define CLONE_PTRACE 0x00002000
+#define CLONE_VFORK 0x00004000
+#define CLONE_PARENT 0x00008000
+#define CLONE_THREAD 0x00010000
+#define CLONE_NEWNS 0x00020000
+#define CLONE_SYSVSEM 0x00040000
+#define CLONE_SETTLS 0x00080000
+#define CLONE_PARENT_SETTID 0x00100000
 #define CLONE_CHILD_CLEARTID 0x00200000
-#define CLONE_DETACHED       0x00400000
-#define CLONE_UNTRACED       0x00800000
-#define CLONE_CHILD_SETTID   0x01000000
-#define CLONE_NEWCGROUP      0x02000000
-#define CLONE_NEWUTS         0x04000000
-#define CLONE_NEWIPC         0x08000000
-#define CLONE_NEWUSER        0x10000000
-#define CLONE_NEWPID         0x20000000
-#define CLONE_NEWNET         0x40000000
-#define CLONE_IO             0x80000000
+#define CLONE_DETACHED 0x00400000
+#define CLONE_UNTRACED 0x00800000
+#define CLONE_CHILD_SETTID 0x01000000
+#define CLONE_NEWCGROUP 0x02000000
+#define CLONE_NEWUTS 0x04000000
+#define CLONE_NEWIPC 0x08000000
+#define CLONE_NEWUSER 0x10000000
+#define CLONE_NEWPID 0x20000000
+#define CLONE_NEWNET 0x40000000
+#define CLONE_IO 0x80000000
 
 // waitpid options
 #define WNOHANG 1

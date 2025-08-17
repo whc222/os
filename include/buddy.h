@@ -5,7 +5,7 @@
 
 struct buddy;
 
-struct buddy * buddy_new(int level);
+struct buddy *buddy_new(int level);
 void buddy_delete(struct buddy *);
 int buddy_alloc(struct buddy *, int size);
 void buddy_free(struct buddy *, int offset);

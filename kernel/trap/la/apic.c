@@ -30,10 +30,8 @@ void apic_complete(uint64 irq)
     // 2K1000 IOINTC：将 64 位 mask 拆分写入两个 32 位清除寄存器
     uint32 lo = (uint32)(irq & 0xFFFFFFFFu);
     uint32 hi = (uint32)((irq >> 32) & 0xFFFFFFFFu);
-    if (lo)
-        *(volatile uint32*)(LA2K1000_INTCLR_0) = lo;
-    if (hi)
-        *(volatile uint32*)(LA2K1000_INTCLR_1) = hi;
+    if (lo) *(volatile uint32*)(LA2K1000_INTCLR_0) = lo;
+    if (hi) *(volatile uint32*)(LA2K1000_INTCLR_1) = hi;
 #else
     *(volatile uint64*)(LS7A_INT_CLEAR_REG) = (irq);
 #endif

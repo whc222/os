@@ -33,7 +33,7 @@ struct vma *findvma(struct proc *p, uint64 va) {
         //     printf("findvma: vma[%d] = %lx\n", i, vv->addr);
         // }
         if (vv->valid == 1 && va >= vv->addr && va < vv->addr + vv->length) {
-            //printf("findvma: vma[%d] = %lx\n", i, vv->addr);
+            // printf("findvma: vma[%d] = %lx\n", i, vv->addr);
             return vv;
         }
     }
@@ -52,13 +52,14 @@ int vmatrylazytouch(uint64 va) {
     memset(pa, 0, PGSIZE);
 
     uint64 va_aligned = PGROUNDDOWN(va);
-    
+
     // For file-backed mappings, read from file
     if (v->f != NULL) {
         int file_off = v->offset + PGROUNDDOWN(va - v->addr);
         int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, file_off);
         if (strcmp(p->name, "git") == 0) {
-            // printf("DEBUG: vmatrylazytouch pid=%d va=%lx va_aligned=%lx file_off=%x read=%d\n", p->pid, va, va_aligned, file_off, read_bytes);
+            // printf("DEBUG: vmatrylazytouch pid=%d va=%lx va_aligned=%lx file_off=%x read=%d\n",
+            // p->pid, va, va_aligned, file_off, read_bytes);
         }
         if (read_bytes < 0) {
             kfree(pa);
@@ -81,7 +82,8 @@ int vmatrylazytouch(uint64 va) {
     }
 
     if (strcmp(p->name, "git") == 0) {
-        // printf("DEBUG: vmatrylazytouch MAP pid=%d va=%lx -> pa=%lx perm=0x%x\n", p->pid, va_aligned, (uint64)pa, perm);
+        // printf("DEBUG: vmatrylazytouch MAP pid=%d va=%lx -> pa=%lx perm=0x%x\n", p->pid,
+        // va_aligned, (uint64)pa, perm);
     }
 
     return 1;
@@ -135,7 +137,7 @@ void usertrap(void) {
     } else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
-unexpected_scause:
+    unexpected_scause:
         printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
         printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
         setkilled(p);
@@ -250,29 +252,25 @@ inline uint64 get_clock() {
     return clock_counter;
 }
 
-inline uint64 get_virtio() {
-    return virtio_counter;
-}
+inline uint64 get_virtio() { return virtio_counter; }
 
-inline uint64 get_uart() {
-    return uart_counter;
-}
+inline uint64 get_uart() { return uart_counter; }
 
 void counter(int irq) {
     acquire(&interrupt);
     switch (irq) {
-        case CLOCK_IRQ: // 5
+        case CLOCK_IRQ:  // 5
             clock_counter++;
             break;
-        case VIRTIO0_IRQ: // 1
+        case VIRTIO0_IRQ:  // 1
             virtio_counter++;
             break;
-        case UART0_IRQ: // 10
+        case UART0_IRQ:  // 10
             uart_counter++;
             break;
     }
     release(&interrupt);
-    return ;
+    return;
 }
 
 int devintr() {
@@ -308,8 +306,8 @@ int devintr() {
 #ifdef VF2
         // Extra debug: on no-irq case, peek pending bits to help locate source
         if (!irq) {
-            uint32 pend_lo = *(uint32*)(PLIC + 0x1000);
-            uint32 pend_hi = *(uint32*)(PLIC + 0x1004);
+            uint32 pend_lo = *(uint32 *)(PLIC + 0x1000);
+            uint32 pend_hi = *(uint32 *)(PLIC + 0x1004);
             printf("[PLIC] pending lo=0x%x hi=0x%x\n", pend_lo, pend_hi);
         }
 #endif

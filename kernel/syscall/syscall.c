@@ -8,27 +8,22 @@
 #include "defs.h"
 
 // Fetch the uint64 at addr from the current process.
-int
-fetchaddr(uint64 addr, uint64 *ip)
-{
-  struct proc *p = myproc();
-  // if(addr >= p->sz || addr+sizeof(uint64) > p->sz) // both tests needed, in case of overflow
-  //   return -1;
-  if(copyin(p->pagetable, (char *)ip, addr, sizeof(*ip)) != 0)
-    return -1;
-  return 0;
+int fetchaddr(uint64 addr, uint64 *ip) {
+    struct proc *p = myproc();
+    // if(addr >= p->sz || addr+sizeof(uint64) > p->sz) // both tests needed, in case of overflow
+    //   return -1;
+    if (copyin(p->pagetable, (char *)ip, addr, sizeof(*ip)) != 0) return -1;
+    return 0;
 }
 
 // Fetch the nul-terminated string at addr from the current process.
 // Returns length of string, not including nul, or -1 for error.
-int
-fetchstr(uint64 addr, char *buf, int max)
-{
-  struct proc *p = myproc();
-  if(copyinstr(p->pagetable, buf, addr, max) < 0) {
-    return -1;
-  }
-  return strlen(buf);
+int fetchstr(uint64 addr, char *buf, int max) {
+    struct proc *p = myproc();
+    if (copyinstr(p->pagetable, buf, addr, max) < 0) {
+        return -1;
+    }
+    return strlen(buf);
 }
 
 static uint64 argraw(int n) {
@@ -168,44 +163,44 @@ extern uint64 sys_fdatasync(void);
 static uint64 (*syscalls[])(void) = {
     [SYS_fork] sys_fork,
     [SYS_exit] sys_exit,
-    [SYS_wait] sys_wait,           
+    [SYS_wait] sys_wait,
     [SYS_pipe2] sys_pipe2,
-    [SYS_read] sys_read,           
-    [SYS_pread64] sys_pread64,           
+    [SYS_read] sys_read,
+    [SYS_pread64] sys_pread64,
     [SYS_kill] sys_kill,
-    [SYS_execve] sys_execve,       
+    [SYS_execve] sys_execve,
     [SYS_fstat] sys_fstat,
-    [SYS_chdir] sys_chdir,         
+    [SYS_chdir] sys_chdir,
     [SYS_dup] sys_dup,
-    [SYS_getpid] sys_getpid,       
+    [SYS_getpid] sys_getpid,
     [SYS_getppid] sys_getppid,
-    [SYS_sbrk] sys_sbrk,           
+    [SYS_sbrk] sys_sbrk,
     [SYS_sleep] sys_sleep,
-    [SYS_uptime] sys_uptime,       
+    [SYS_uptime] sys_uptime,
     [SYS_openat] sys_openat,
-    [SYS_write] sys_write,         
+    [SYS_write] sys_write,
     [SYS_unlinkat] sys_unlinkat,
-    [SYS_linkat] sys_linkat,       
+    [SYS_linkat] sys_linkat,
     [SYS_mkdirat] sys_mkdirat,
-    [SYS_close] sys_close,         
+    [SYS_close] sys_close,
     [SYS_mknod] sys_mknod,
-    [SYS_exec] sys_exec,           
+    [SYS_exec] sys_exec,
     [SYS_getcwd] sys_getcwd,
-    [SYS_dup3] sys_dup3,           
+    [SYS_dup3] sys_dup3,
     [SYS_getdents64] sys_getdents64,
-    [SYS_umount2] sys_umount2,     
+    [SYS_umount2] sys_umount2,
     [SYS_mount] sys_mount,
-    [SYS_shutdown] sys_shutdown,   
+    [SYS_shutdown] sys_shutdown,
     [SYS_brk] sys_brk,
-    [SYS_clone] sys_clone,         
+    [SYS_clone] sys_clone,
     [SYS_gettimeofday] sys_gettimeofday,
-    [SYS_nanosleep] sys_nanosleep, 
+    [SYS_nanosleep] sys_nanosleep,
     [SYS_wait4] sys_wait4,
-    [SYS_waitpid] sys_waitpid,     
+    [SYS_waitpid] sys_waitpid,
     [SYS_sched_yield] sys_sched_yield,
-    [SYS_times] sys_times,         
+    [SYS_times] sys_times,
     [SYS_uname] sys_uname,
-    [SYS_mmap] sys_mmap,           
+    [SYS_mmap] sys_mmap,
     [SYS_munmap] sys_munmap,
     [SYS_statx] sys_statx,
     [SYS_set_tid_address] sys_set_tid_address,
@@ -268,9 +263,9 @@ void syscall(void) {
     if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
         // Use num to lookup the system call function for num, call it,
         // and store its return value in p->trapframe->a0
-        //printf("%d %s: syscall %d\n", p->pid, p->name, num);
+        // printf("%d %s: syscall %d\n", p->pid, p->name, num);
         uint64 ret = syscalls[num]();
-        //printf("ret = %lx\n", ret);
+        // printf("ret = %lx\n", ret);
         p->trapframe->a0 = ret;
     } else {
         printf("%d %s: unknown sys call %d\n", p->pid, p->name, num);

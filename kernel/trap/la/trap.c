@@ -63,10 +63,11 @@ int vmatrylazytouch(uint64 va) {
     memset(pa, 0, PGSIZE);
 
     uint64 va_aligned = PGROUNDDOWN(va);
-    
+
     // For file-backed mappings, read one page on demand
     if (v->f != NULL) {
-        int read_bytes = get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
+        int read_bytes =
+            get_fops()->readat(v->f, (uint64)pa, PGSIZE, v->offset + PGROUNDDOWN(va - v->addr));
         if (read_bytes < 0) {
             kfree(pa);
             return 0;
@@ -116,8 +117,9 @@ void usertrap(void) {
 
 #ifdef LA2K1000
     uint32 estat_val = r_csr_estat();
-    uint32 ecode_val = (estat_val & CSR_ESTAT_ECODE) >> 16;  // mmexport: 0x1 PIL, 0x2 PIS, 0x3 PIF, 0x8 ADEF/ADEM, 0xB SYS
-    uint32 esubcode_val = (estat_val >> 22) & 0x1F;           // 当 ecode==0x8 时，0=ADEF, 1=ADEM
+    uint32 ecode_val = (estat_val & CSR_ESTAT_ECODE) >>
+                       16;  // mmexport: 0x1 PIL, 0x2 PIS, 0x3 PIF, 0x8 ADEF/ADEM, 0xB SYS
+    uint32 esubcode_val = (estat_val >> 22) & 0x1F;  // 当 ecode==0x8 时，0=ADEF, 1=ADEM
 
     if (ecode_val == 0xb) {
 #else
@@ -139,15 +141,15 @@ void usertrap(void) {
 
     }
 #ifdef LA2K1000
-    else if (ecode_val == 0x1 || ecode_val == 0x2 || ecode_val == 0x3 || (ecode_val == 0x8 && esubcode_val == 1)) {
+    else if (ecode_val == 0x1 || ecode_val == 0x2 || ecode_val == 0x3 ||
+             (ecode_val == 0x8 && esubcode_val == 1)) {
         // PIL/PIS/PIF 或 ADEM：按缺页懒分配处理
         uint64 va = r_csr_badv();
         if (!vmatrylazytouch(va)) {
             printf("vma lazy touch failed (ecode=%x esub=%x)\n", ecode_val, esubcode_val);
             goto unexpected_scause;
         }
-    }
-    else if (ecode_val == 0x9) {
+    } else if (ecode_val == 0x9) {
         // ALE：地址非对齐。最小软件模拟常见的 load/store，避免进程被误杀
         uint32 bad_instr = 0;
         uint64 era_u = r_csr_era();
@@ -177,14 +179,34 @@ void usertrap(void) {
         trapregs[1] = &p->trapframe->ra;
         trapregs[2] = &p->trapframe->tp;
         trapregs[3] = &p->trapframe->sp;
-        trapregs[4] = &p->trapframe->a0; trapregs[5] = &p->trapframe->a1; trapregs[6] = &p->trapframe->a2; trapregs[7] = &p->trapframe->a3;
-        trapregs[8] = &p->trapframe->a4; trapregs[9] = &p->trapframe->a5; trapregs[10] = &p->trapframe->a6; trapregs[11] = &p->trapframe->a7;
-        trapregs[12] = &p->trapframe->t0; trapregs[13] = &p->trapframe->t1; trapregs[14] = &p->trapframe->t2; trapregs[15] = &p->trapframe->t3;
-        trapregs[16] = &p->trapframe->t4; trapregs[17] = &p->trapframe->t5; trapregs[18] = &p->trapframe->t6; trapregs[19] = &p->trapframe->t7; trapregs[20] = &p->trapframe->t8;
+        trapregs[4] = &p->trapframe->a0;
+        trapregs[5] = &p->trapframe->a1;
+        trapregs[6] = &p->trapframe->a2;
+        trapregs[7] = &p->trapframe->a3;
+        trapregs[8] = &p->trapframe->a4;
+        trapregs[9] = &p->trapframe->a5;
+        trapregs[10] = &p->trapframe->a6;
+        trapregs[11] = &p->trapframe->a7;
+        trapregs[12] = &p->trapframe->t0;
+        trapregs[13] = &p->trapframe->t1;
+        trapregs[14] = &p->trapframe->t2;
+        trapregs[15] = &p->trapframe->t3;
+        trapregs[16] = &p->trapframe->t4;
+        trapregs[17] = &p->trapframe->t5;
+        trapregs[18] = &p->trapframe->t6;
+        trapregs[19] = &p->trapframe->t7;
+        trapregs[20] = &p->trapframe->t8;
         trapregs[21] = &p->trapframe->r21;
         trapregs[22] = &p->trapframe->fp;
-        trapregs[23] = &p->trapframe->s0; trapregs[24] = &p->trapframe->s1; trapregs[25] = &p->trapframe->s2; trapregs[26] = &p->trapframe->s3;
-        trapregs[27] = &p->trapframe->s4; trapregs[28] = &p->trapframe->s5; trapregs[29] = &p->trapframe->s6; trapregs[30] = &p->trapframe->s7; trapregs[31] = &p->trapframe->s8;
+        trapregs[23] = &p->trapframe->s0;
+        trapregs[24] = &p->trapframe->s1;
+        trapregs[25] = &p->trapframe->s2;
+        trapregs[26] = &p->trapframe->s3;
+        trapregs[27] = &p->trapframe->s4;
+        trapregs[28] = &p->trapframe->s5;
+        trapregs[29] = &p->trapframe->s6;
+        trapregs[30] = &p->trapframe->s7;
+        trapregs[31] = &p->trapframe->s8;
 
         int handled = 0;
         // 0b001001：按 2k1000la 的注释，支持 4/8 字节 load/store（LL/SC 空间除外）
@@ -192,7 +214,8 @@ void usertrap(void) {
             sub_opcode = (bad_instr >> 24) & 0x3;
             int is_store = (sub_opcode & 0b01) ? 1 : 0;
             int byte_cnt = (sub_opcode & 0b10) ? 8 : 4;
-            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) || (is_store && rk_idx < 32 && trapregs[rk_idx])) {
+            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) ||
+                (is_store && rk_idx < 32 && trapregs[rk_idx])) {
                 if (is_store) {
                     uint64 val = *trapregs[rk_idx];
                     if (copyout(p->pagetable, badv, (char *)&val, byte_cnt) == 0) handled = 1;
@@ -212,7 +235,8 @@ void usertrap(void) {
             int byte_cnt = (byte_sel == 0) ? 1 : (byte_sel == 1 ? 2 : (byte_sel == 2 ? 4 : 8));
             int is_store = (sub_opcode & (1 << 2)) ? 1 : 0;
             int is_unsigned = (sub_opcode & (1 << 3)) ? 1 : 0;
-            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) || (is_store && rk_idx < 32 && trapregs[rk_idx])) {
+            if ((!is_store && rd_idx < 32 && trapregs[rd_idx]) ||
+                (is_store && rk_idx < 32 && trapregs[rk_idx])) {
                 if (is_store) {
                     uint64 val = *trapregs[rk_idx];
                     if (copyout(p->pagetable, badv, (char *)&val, byte_cnt) == 0) handled = 1;
@@ -232,16 +256,17 @@ void usertrap(void) {
         }
 
         if (handled) {
-            p->trapframe->era += 4; // 前进到下一条指令
+            p->trapframe->era += 4;  // 前进到下一条指令
         } else {
             // 未覆盖的编码：降级策略，跳过该指令，避免误杀进程（记录一次日志）
             printf("ALE emulate failed: instr=%08x\n", bad_instr);
             p->trapframe->era += 4;
         }
-ale_done:;
+    ale_done:;
     }
 #else
-    else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 || ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
+    else if ((((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x1 ||
+              ((r_csr_estat() & CSR_ESTAT_ECODE) >> 16) == 0x2)) {
         // Page fault: Load/Store page invalid -> lazy alloc
         uint64 va = r_csr_badv();
         if (!vmatrylazytouch(va)) {
@@ -253,14 +278,15 @@ ale_done:;
     else if ((which_dev = devintr()) != 0) {
         // ok
     } else {
-unexpected_scause:
-        #ifdef LA2K1000
+    unexpected_scause:
+#ifdef LA2K1000
         printf("usertrap(): unexpected trapcause %x pid=%d\n", estat_val, p->pid);
-        printf("            ecode=%x esub=%x era=%lx badv=%lx badi=%x\n", ecode_val, esubcode_val, r_csr_era(), r_csr_badv(), r_csr_badi());
-        #else
+        printf("            ecode=%x esub=%x era=%lx badv=%lx badi=%x\n", ecode_val, esubcode_val,
+               r_csr_era(), r_csr_badv(), r_csr_badi());
+#else
         printf("usertrap(): unexpected trapcause %x pid=%d\n", r_csr_estat(), p->pid);
         printf("            era=%ld badi=%x\n", r_csr_era(), r_csr_badi());
-        #endif
+#endif
         p->killed = 1;
     }
 
@@ -312,7 +338,7 @@ void trapframedump(void) {
     printf("trapframe dump: era=%ld\n", p->trapframe->era);
     printf("trapframe dump: kernel_hartid=%ld\n", p->trapframe->kernel_hartid);
     printf("trapframe dump: kernel_pgdl=%ld\n", p->trapframe->kernel_pgdl);
-    return ;
+    return;
 }
 //
 // return to user space
@@ -394,7 +420,8 @@ void kerneltrap() {
 #ifdef LA2K1000
         printf("estat %x\n", r_csr_estat());
         printf("era=%lx eentry=%lx badv=%lx badi=%x crmd=%x prmd=%x pgdl=%lx pgdh=%lx\n",
-               r_csr_era(), r_csr_eentry(), r_csr_badv(), r_csr_badi(), r_csr_crmd(), r_csr_prmd(), r_csr_pgdl(), 0UL /* no r_csr_pgdh helper */);
+               r_csr_era(), r_csr_eentry(), r_csr_badv(), r_csr_badi(), r_csr_crmd(), r_csr_prmd(),
+               r_csr_pgdl(), 0UL /* no r_csr_pgdh helper */);
         backtrace();
 #else
         printf("estat %x\n", r_csr_estat());
@@ -430,29 +457,25 @@ inline uint64 get_clock() {
     return clock_counter;
 }
 
-inline uint64 get_virtio() {
-    return virtio_counter;
-}
+inline uint64 get_virtio() { return virtio_counter; }
 
-inline uint64 get_uart() {
-    return uart_counter;
-}
+inline uint64 get_uart() { return uart_counter; }
 
 void counter(int irq) {
     acquire(&interrupt);
     switch (irq) {
-        case CLOCK_IRQ: // 5
+        case CLOCK_IRQ:  // 5
             clock_counter++;
             break;
-        case PCIE_IRQ: // 32
+        case PCIE_IRQ:  // 32
             virtio_counter++;
             break;
-        case UART0_IRQ: // 2
+        case UART0_IRQ:  // 2
             uart_counter++;
             break;
     }
     release(&interrupt);
-    return ;
+    return;
 }
 
 // check if it's an external interrupt or software interrupt,

@@ -211,9 +211,7 @@ uint64 sys_shutdown(void) {
     return 0;
 }
 
-uint64
-sys_brk(void)
-{
+uint64 sys_brk(void) {
     uint64 addr;
     uint64 n;
 
@@ -223,14 +221,13 @@ sys_brk(void)
         return addr;
     }
 
-    if(growproc(n - addr) < 0) {
+    if (growproc(n - addr) < 0) {
         // printf("failed to growproc\n");
         return -1;
     }
     // printf("ret:%p\n", myproc()->sz);
     return n;
 }
-
 
 int sys_clone(void) {
     int flags;
@@ -242,7 +239,7 @@ int sys_clone(void) {
     argaddr(3, &tls);
     argaddr(4, &ctid);
     // TODO
-    return clone(flags, (void*)stack, (uint64)ptid, tls, (uint64)ctid);
+    return clone(flags, (void *)stack, (uint64)ptid, tls, (uint64)ctid);
 }
 
 uint64 sys_nanosleep(void) {
@@ -250,10 +247,10 @@ uint64 sys_nanosleep(void) {
     argaddr(0, &req_addr);
     argaddr(1, &rem_addr);
     struct timespec req, rem;
-    if (copyin(myproc()->pagetable, (char*)(&req), req_addr, sizeof(req)) < 0) {
+    if (copyin(myproc()->pagetable, (char *)(&req), req_addr, sizeof(req)) < 0) {
         return -1;
     }
-    if (rem_addr != 0 && copyin(myproc()->pagetable, (char*)(&rem), rem_addr, sizeof(rem)) < 0) {
+    if (rem_addr != 0 && copyin(myproc()->pagetable, (char *)(&rem), rem_addr, sizeof(rem)) < 0) {
         // do nothing, as we don't write back to 'rem'
     }
     uint64 n = req.tv_sec * 10 + req.tv_nsec / 100000000;
@@ -268,8 +265,8 @@ uint64 sys_nanosleep(void) {
 
     acquire(&tickslock);
     ticks0 = ticks;
-    while(ticks - ticks0 < n){
-        if(killed(myproc())){
+    while (ticks - ticks0 < n) {
+        if (killed(myproc())) {
             release(&tickslock);
             return -1;
         }
@@ -278,10 +275,9 @@ uint64 sys_nanosleep(void) {
     release(&tickslock);
 
     // TODO: calculate remaining time and write back to rem_addr
-    
+
     return 0;
 }
-
 
 uint64 sys_sched_yield(void) {
     yield();
@@ -373,19 +369,20 @@ static int find_vma_by_addr(struct proc *p, uint64 addr) {
 
 uint64 sys_mmap(void) {
     uint64 addr, sz, offset;
-    int prot, flags, fd; 
+    int prot, flags, fd;
     struct file *f = NULL;
     int sz_zero = 0;
-    
+
     argaddr(0, &addr);
     argaddr(1, &sz);
     argint(2, &prot);
     argint(3, &flags);
     argint(4, &fd);
     argaddr(5, &offset);
-    
+
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_mmap ENTER pid=%d addr=%lx sz=%lx prot=0x%x flags=0x%x fd=%d off=%lx\n", myproc()->pid, addr, sz, prot, flags, fd, offset);
+        // printf("DEBUG: sys_mmap ENTER pid=%d addr=%lx sz=%lx prot=0x%x flags=0x%x fd=%d
+        // off=%lx\n", myproc()->pid, addr, sz, prot, flags, fd, offset);
     }
 
     if (flags & MAP_FIXED) {
@@ -409,9 +406,11 @@ uint64 sys_mmap(void) {
             }
             return -1;
         }
-        if ((!get_fops()->readable(f) && (prot & (PROT_READ))) || (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
+        if ((!get_fops()->readable(f) && (prot & (PROT_READ))) ||
+            (!get_fops()->writable(f) && (prot & PROT_WRITE) && !(flags & MAP_PRIVATE))) {
             if (strcmp(myproc()->name, "git") == 0) {
-                // printf("DEBUG: sys_mmap bad prot vs file perms (readable=%d writable=%d)\n", get_fops()->readable(f), get_fops()->writable(f));
+                // printf("DEBUG: sys_mmap bad prot vs file perms (readable=%d writable=%d)\n",
+                // get_fops()->readable(f), get_fops()->writable(f));
             }
             return -1;
         }
@@ -451,7 +450,9 @@ uint64 sys_mmap(void) {
 
     // printf("mmap: v->addr + PGSIZE = %lx\n", v->addr + PGSIZE);
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_mmap VMA addr=%lx len=%lx prot=0x%x flags=0x%x fd=%d off=%lx type=%s\n", v->addr, v->length, v->prot, v->flags, fd, v->offset, v->f ? "file" : "anon");
+        // printf("DEBUG: sys_mmap VMA addr=%lx len=%lx prot=0x%x flags=0x%x fd=%d off=%lx
+        // type=%s\n", v->addr, v->length, v->prot, v->flags, fd, v->offset, v->f ? "file" :
+        // "anon");
     }
 
     if (sz_zero) {
@@ -466,7 +467,6 @@ uint64 sys_mmap(void) {
         return v->addr;
     }
 }
-
 
 uint64 sys_munmap(void) {
     uint64 addr, sz;
@@ -493,7 +493,8 @@ uint64 sys_munmap(void) {
     if (nunmap < 0) nunmap = 0;
 
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_munmap pid=%d addr=%lx sz=%lx aligned=%lx nunmap=%x vma=[%lx,%lx)\n", p->pid, addr, sz, addr_aligned, nunmap, v->addr, v->addr + v->length);
+        // printf("DEBUG: sys_munmap pid=%d addr=%lx sz=%lx aligned=%lx nunmap=%x vma=[%lx,%lx)\n",
+        // p->pid, addr, sz, addr_aligned, nunmap, v->addr, v->addr + v->length);
     }
 
     vmaunmap(p->pagetable, addr_aligned, nunmap, v);
@@ -512,15 +513,14 @@ uint64 sys_munmap(void) {
     }
 
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_munmap DONE vma_valid=%d new_vma=[%lx,%lx)\n", v->valid, v->addr, v->addr + v->length);
+        // printf("DEBUG: sys_munmap DONE vma_valid=%d new_vma=[%lx,%lx)\n", v->valid, v->addr,
+        // v->addr + v->length);
     }
 
     return 0;
 }
 
-uint64
-sys_set_tid_address(void)
-{
+uint64 sys_set_tid_address(void) {
     struct proc *p = myproc();
     uint64 tidptr;
 
@@ -528,11 +528,11 @@ sys_set_tid_address(void)
 
     // Store the clear_child_tid pointer
     p->clear_child_tid = tidptr;
-    
+
     // For glibc compatibility, write TID to user space if requested
     if (tidptr != 0) {
         int tid = p->pid;
-        if (copyout(p->pagetable, tidptr, (char*)&tid, sizeof(tid)) < 0) {
+        if (copyout(p->pagetable, tidptr, (char *)&tid, sizeof(tid)) < 0) {
             return -1;  // EFAULT
         }
     }
@@ -541,187 +541,167 @@ sys_set_tid_address(void)
 }
 
 // getuid - 返回real user ID
-uint64
-sys_getuid(void)
-{
-  struct proc *p = myproc();
-  return p->uid;
+uint64 sys_getuid(void) {
+    struct proc *p = myproc();
+    return p->uid;
 }
 
 // setuid - 符合POSIX标准的实现
-uint64
-sys_setuid(void)
-{
-  int uid;
-  struct proc *p = myproc();
-  
-  argint(0, &uid);
-    
-  // 负数uid无效
-  if(uid < 0)
-    return -1;
-  
-  acquire(&p->lock);
-  
-  // 1. 如果进程有超级用户权限（euid == 0）
-  if(p->euid == 0) {
-    // root可以设置任意uid，同时更新所有三个ID
-    p->uid = uid;
-    p->euid = uid;
-    p->suid = uid;
+uint64 sys_setuid(void) {
+    int uid;
+    struct proc *p = myproc();
+
+    argint(0, &uid);
+
+    // 负数uid无效
+    if (uid < 0) return -1;
+
+    acquire(&p->lock);
+
+    // 1. 如果进程有超级用户权限（euid == 0）
+    if (p->euid == 0) {
+        // root可以设置任意uid，同时更新所有三个ID
+        p->uid = uid;
+        p->euid = uid;
+        p->suid = uid;
+        release(&p->lock);
+        return 0;
+    }
+
+    // 2. 非特权进程
+    // 只能设置euid为: real uid 或 saved set-user-ID
+    if (uid == p->uid || uid == p->suid) {
+        p->euid = uid;
+        release(&p->lock);
+        return 0;
+    }
+
     release(&p->lock);
-    return 0;
-  }
-  
-  // 2. 非特权进程
-  // 只能设置euid为: real uid 或 saved set-user-ID
-  if(uid == p->uid || uid == p->suid) {
-    p->euid = uid;
-    release(&p->lock);
-    return 0;
-  }
-  
-  release(&p->lock);
-  return -1;  // EPERM
+    return -1;  // EPERM
 }
 
 // getgid - 返回real group ID
-uint64
-sys_getgid(void)
-{
-  struct proc *p = myproc();
-  return p->gid;
+uint64 sys_getgid(void) {
+    struct proc *p = myproc();
+    return p->gid;
 }
 
 // setgid - 符合POSIX标准的实现
-uint64
-sys_setgid(void)
-{
-  int gid;
-  struct proc *p = myproc();
-  
-  argint(0, &gid);
-    
-  if(gid < 0)
-    return -1;
-  
-  acquire(&p->lock);
-  
-  // 1. 超级用户权限
-  if(p->euid == 0) {
-    p->gid = gid;
-    p->egid = gid;
-    p->sgid = gid;
+uint64 sys_setgid(void) {
+    int gid;
+    struct proc *p = myproc();
+
+    argint(0, &gid);
+
+    if (gid < 0) return -1;
+
+    acquire(&p->lock);
+
+    // 1. 超级用户权限
+    if (p->euid == 0) {
+        p->gid = gid;
+        p->egid = gid;
+        p->sgid = gid;
+        release(&p->lock);
+        return 0;
+    }
+
+    // 2. 非特权进程
+    if (gid == p->gid || gid == p->sgid) {
+        p->egid = gid;
+        release(&p->lock);
+        return 0;
+    }
+
     release(&p->lock);
-    return 0;
-  }
-  
-  // 2. 非特权进程
-  if(gid == p->gid || gid == p->sgid) {
-    p->egid = gid;
-    release(&p->lock);
-    return 0;
-  }
-  
-  release(&p->lock);
-  return -1;  // EPERM
+    return -1;  // EPERM
 }
 
 // geteuid - 获取effective user ID
-uint64
-sys_geteuid(void)
-{
-  struct proc *p = myproc();
-  return p->euid;
+uint64 sys_geteuid(void) {
+    struct proc *p = myproc();
+    return p->euid;
 }
 
-// getegid - 获取effective group ID  
-uint64
-sys_getegid(void)
-{
-  struct proc *p = myproc();
-  return p->egid;
+// getegid - 获取effective group ID
+uint64 sys_getegid(void) {
+    struct proc *p = myproc();
+    return p->egid;
 }
 
 // setreuid - 设置real和effective user ID
-uint64
-sys_setreuid(void)
-{
-  int ruid, euid;
-  struct proc *p = myproc();
-  
-  argint(0, &ruid);
-  argint(1, &euid);
-  
-  acquire(&p->lock);
-  
-  // -1 表示不改变对应的ID
-  int new_ruid = (ruid == -1) ? p->uid : ruid;
-  int new_euid = (euid == -1) ? p->euid : euid;
-  
-  // 权限检查
-  if(p->euid == 0) {
-    // root可以设置任意值
-    if(ruid != -1) p->uid = new_ruid;
-    if(euid != -1) {
-      p->euid = new_euid;
-      p->suid = new_euid;  // POSIX: 当euid改变时更新suid
+uint64 sys_setreuid(void) {
+    int ruid, euid;
+    struct proc *p = myproc();
+
+    argint(0, &ruid);
+    argint(1, &euid);
+
+    acquire(&p->lock);
+
+    // -1 表示不改变对应的ID
+    int new_ruid = (ruid == -1) ? p->uid : ruid;
+    int new_euid = (euid == -1) ? p->euid : euid;
+
+    // 权限检查
+    if (p->euid == 0) {
+        // root可以设置任意值
+        if (ruid != -1) p->uid = new_ruid;
+        if (euid != -1) {
+            p->euid = new_euid;
+            p->suid = new_euid;  // POSIX: 当euid改变时更新suid
+        }
+    } else {
+        // 非root只能在当前real/effective/saved之间切换
+        if ((ruid != -1 && ruid != p->uid && ruid != p->euid) ||
+            (euid != -1 && euid != p->uid && euid != p->euid && euid != p->suid)) {
+            release(&p->lock);
+            return -1;
+        }
+        if (ruid != -1) p->uid = new_ruid;
+        if (euid != -1) p->euid = new_euid;
     }
-  } else {
-    // 非root只能在当前real/effective/saved之间切换
-    if((ruid != -1 && ruid != p->uid && ruid != p->euid) ||
-       (euid != -1 && euid != p->uid && euid != p->euid && euid != p->suid)) {
-      release(&p->lock);
-      return -1;
-    }
-    if(ruid != -1) p->uid = new_ruid;
-    if(euid != -1) p->euid = new_euid;
-  }
-  
-  release(&p->lock);
-  return 0;
+
+    release(&p->lock);
+    return 0;
 }
 
 // setregid - 设置real和effective group ID
-uint64
-sys_setregid(void)
-{
-  int rgid, egid;
-  struct proc *p = myproc();
-  
-  argint(0, &rgid);
-  argint(1, &egid);
-  
-  acquire(&p->lock);
-  
-  int new_rgid = (rgid == -1) ? p->gid : rgid;
-  int new_egid = (egid == -1) ? p->egid : egid;
-  
-  if(p->euid == 0) {
-    if(rgid != -1) p->gid = new_rgid;
-    if(egid != -1) {
-      p->egid = new_egid;
-      p->sgid = new_egid;
+uint64 sys_setregid(void) {
+    int rgid, egid;
+    struct proc *p = myproc();
+
+    argint(0, &rgid);
+    argint(1, &egid);
+
+    acquire(&p->lock);
+
+    int new_rgid = (rgid == -1) ? p->gid : rgid;
+    int new_egid = (egid == -1) ? p->egid : egid;
+
+    if (p->euid == 0) {
+        if (rgid != -1) p->gid = new_rgid;
+        if (egid != -1) {
+            p->egid = new_egid;
+            p->sgid = new_egid;
+        }
+    } else {
+        if ((rgid != -1 && rgid != p->gid && rgid != p->egid) ||
+            (egid != -1 && egid != p->gid && egid != p->egid && egid != p->sgid)) {
+            release(&p->lock);
+            return -1;
+        }
+        if (rgid != -1) p->gid = new_rgid;
+        if (egid != -1) p->egid = new_egid;
     }
-  } else {
-    if((rgid != -1 && rgid != p->gid && rgid != p->egid) ||
-       (egid != -1 && egid != p->gid && egid != p->egid && egid != p->sgid)) {
-      release(&p->lock);
-      return -1;
-    }
-    if(rgid != -1) p->gid = new_rgid;
-    if(egid != -1) p->egid = new_egid;
-  }
-  
-  release(&p->lock);
-  return 0;
+
+    release(&p->lock);
+    return 0;
 }
 
-int
-sys_exit_group(void)
-{
+int sys_exit_group(void) {
     int status;
-    
+
     argint(0, &status);
 
     exit(status);
@@ -729,138 +709,135 @@ sys_exit_group(void)
 }
 
 uint64 sys_fcntl(void) {
-    int fd, cmd, arg, ret=0;
+    int fd, cmd, arg, ret = 0;
     int new_fd;
     struct file *f;
     if (argfd(0, &fd, &f) < 0) {
-      return -1;
+        return -1;
     }
     argint(1, &cmd);
     argint(2, &arg);
     switch (cmd) {
-      case F_DUPFD:
-        if ((fd = fdalloc2(f, arg)) < 0) {
-          return -1;
-        }
-        get_fops()->dup(f);
-        ret = fd;
-        break;
-      case F_DUPFD_CLOEXEC:
-  
-        if ((new_fd = fdalloc2(f, arg)) > 0) {
-          get_fops()->dup(f);
-        }
-        ret = new_fd;
-        break;
-      case F_GETFD:
-        ret = 0;
-        break;
-      case F_SETFD:
-        ret = 0;
-        break;
-      case F_GETFL:
-        ret = f->f_flags;
-        break;
-      case F_SETFL:
-        if ((((arg & O_NONBLOCK) == O_NONBLOCK) || ((arg & O_APPEND) == O_APPEND))) {
-          f->f_flags |= arg;
-          vfs_ext_lseek(f, 0, SEEK_END);
-          ret = 0;
-        }
-        ret = 0;
-        break;
-      default:
-        return 0;
+        case F_DUPFD:
+            if ((fd = fdalloc2(f, arg)) < 0) {
+                return -1;
+            }
+            get_fops()->dup(f);
+            ret = fd;
+            break;
+        case F_DUPFD_CLOEXEC:
+
+            if ((new_fd = fdalloc2(f, arg)) > 0) {
+                get_fops()->dup(f);
+            }
+            ret = new_fd;
+            break;
+        case F_GETFD:
+            ret = 0;
+            break;
+        case F_SETFD:
+            ret = 0;
+            break;
+        case F_GETFL:
+            ret = f->f_flags;
+            break;
+        case F_SETFL:
+            if ((((arg & O_NONBLOCK) == O_NONBLOCK) || ((arg & O_APPEND) == O_APPEND))) {
+                f->f_flags |= arg;
+                vfs_ext_lseek(f, 0, SEEK_END);
+                ret = 0;
+            }
+            ret = 0;
+            break;
+        default:
+            return 0;
     }
     return ret;
-  }
+}
 
-  uint64 sys_gettid(void) {
-    return myproc()->pid;
-  }
+uint64 sys_gettid(void) { return myproc()->pid; }
 
-  uint64 sys_sendfile(void) {
+uint64 sys_sendfile(void) {
     int out_fd, in_fd, count, offset;
     uint64 poff;
     struct file *out_f, *in_f;
-  
+
     if (argfd(0, &out_fd, &out_f) < 0 || argfd(1, &in_fd, &in_f) < 0) {
-      return -1;
+        return -1;
     }
     argaddr(2, &poff);
     argint(3, &count);
 
     void *buf = kmalloc(count);
-  
+
     if (poff) {
-      copyin(myproc()->pagetable, (char*)&offset, poff, sizeof(offset));
+        copyin(myproc()->pagetable, (char *)&offset, poff, sizeof(offset));
     } else {
-      offset = in_f->f_pos;
+        offset = in_f->f_pos;
     }
-  
+
     int nread = 0, nwrite = 0;
-  
+
     if (poff) {
-      if ((nread = vfs_ext_readat(in_f, 0, (uint64)buf, count, offset)) < 0) {
-        kfree(buf);
-        return -1;
-      }
+        if ((nread = vfs_ext_readat(in_f, 0, (uint64)buf, count, offset)) < 0) {
+            kfree(buf);
+            return -1;
+        }
     } else {
-      if ((nread = vfs_ext_read(in_f, 0, (uint64)buf, count)) < 0) {
-        kfree(buf);
-        return -1;
-      }
-      count = MIN(count, nread);
-      nread = 0;
+        if ((nread = vfs_ext_read(in_f, 0, (uint64)buf, count)) < 0) {
+            kfree(buf);
+            return -1;
+        }
+        count = MIN(count, nread);
+        nread = 0;
     }
-  
+
     switch (out_f->f_type) {
-      case FD_PIPE:
-        if ((nwrite = pipewrite_kernel(out_f->f_pipe, (uint64)buf, count)) < 0) {
-          kfree(buf);
-          return -1;
-        }
-        break;
-      case FD_REG:
-        if ((nwrite = vfs_ext_write(out_f, 0, (uint64)buf, count)) < 0) {
-          kfree(buf);
-          return -1;
-        }
-        break;
-      case FD_DEVICE:
-        if ((nwrite = devsw[out_f->f_major].write(0, (uint64)buf, count)) < 0) {
-          kfree(buf);
-          return -1;
-        }
-        break;
-      default:
-        kfree(buf);
-        return -1;
+        case FD_PIPE:
+            if ((nwrite = pipewrite_kernel(out_f->f_pipe, (uint64)buf, count)) < 0) {
+                kfree(buf);
+                return -1;
+            }
+            break;
+        case FD_REG:
+            if ((nwrite = vfs_ext_write(out_f, 0, (uint64)buf, count)) < 0) {
+                kfree(buf);
+                return -1;
+            }
+            break;
+        case FD_DEVICE:
+            if ((nwrite = devsw[out_f->f_major].write(0, (uint64)buf, count)) < 0) {
+                kfree(buf);
+                return -1;
+            }
+            break;
+        default:
+            kfree(buf);
+            return -1;
     }
-  
+
     offset += nread;
-  
+
     if (poff) {
-      either_copyout(1, (uint64)poff, &offset, sizeof(offset));
+        either_copyout(1, (uint64)poff, &offset, sizeof(offset));
     } else {
-      in_f->f_pos += nread;
+        in_f->f_pos += nread;
     }
 
     kfree(buf);
     return nwrite;
-  }
+}
 
 // Efficient ppoll implementation leveraging buddy allocator and kernel integration
 static inline int ppoll_check(struct proc *p, struct file *f, short events) {
     int revents = 0;
-    
+
     if (events & POLLIN) {
         switch (f->f_type) {
             case FD_PIPE: {
                 struct pipe *pi = f->f_pipe;
                 acquire(&pi->lock);
-                if (pi->nread != pi->nwrite || !pi->writeopen) 
-                    revents |= POLLIN;
+                if (pi->nread != pi->nwrite || !pi->writeopen) revents |= POLLIN;
                 release(&pi->lock);
                 break;
             }
@@ -873,14 +850,13 @@ static inline int ppoll_check(struct proc *p, struct file *f, short events) {
                 break;
         }
     }
-    
+
     if (events & POLLOUT) {
         switch (f->f_type) {
             case FD_PIPE: {
                 struct pipe *pi = f->f_pipe;
                 acquire(&pi->lock);
-                if (pi->nwrite < pi->nread + PIPESIZE && pi->readopen)
-                    revents |= POLLOUT;
+                if (pi->nwrite < pi->nread + PIPESIZE && pi->readopen) revents |= POLLOUT;
                 release(&pi->lock);
                 break;
             }
@@ -893,159 +869,157 @@ static inline int ppoll_check(struct proc *p, struct file *f, short events) {
                 break;
         }
     }
-    
+
     return revents;
 }
 
 static inline uint64 ppoll_calc(struct proc *p, uint64 timeout_addr) {
     if (timeout_addr == 0) return 0;  // Infinite wait
-    
+
     struct timespec timeout;
-    if (copyin(p->pagetable, (char*)&timeout, timeout_addr, sizeof(timeout)) < 0)
-        return 0;
-    
+    if (copyin(p->pagetable, (char *)&timeout, timeout_addr, sizeof(timeout)) < 0) return 0;
+
     return ticks + timeout.tv_sec * 100 + timeout.tv_nsec / 10000000;
 }
 
 uint64 sys_ppoll(void) {
     uint64 fds_addr, timeout_addr, sigmask_addr;
     uint64 nfds;  // 修复：使用uint64而不是nfds_t
-    
+
     argaddr(0, &fds_addr);
     argaddr(1, &nfds);  // 修复：直接传递uint64指针
     argaddr(2, &timeout_addr);
     argaddr(3, &sigmask_addr);
-    
+
     // Cache process pointer to avoid frequent myproc() calls
     struct proc *p = myproc();
-    
+
     // Fast validation path
     if (nfds > NOFILE) return -1;
     if (nfds == 0) return 0;
-    
+
     // Leverage buddy system: choose optimal allocation strategy
     size_t fds_size = nfds * sizeof(struct pollfd);
     struct pollfd *fds;
-    
+
     if (fds_size <= PGSIZE) {
         fds = kalloc();  // Use page allocator for small sizes
     } else {
         fds = kmalloc(fds_size);  // Use precise allocation for larger sizes
     }
     if (!fds) return -1;
-    
-    if (copyin(p->pagetable, (char*)fds, fds_addr, fds_size) < 0) {
+
+    if (copyin(p->pagetable, (char *)fds, fds_addr, fds_size) < 0) {
         kfree(fds);
         return -1;
     }
-    
+
     uint64 timeout_ticks = ppoll_calc(p, timeout_addr);
     int ready_count = 0;
-    
+
     // Kernel-integrated polling loop
     for (int attempt = 0; attempt < 100 && ready_count == 0; attempt++) {
         for (nfds_t i = 0; i < nfds; i++) {
             struct pollfd *pfd = &fds[i];
             pfd->revents = 0;
-            
+
             if (pfd->fd < 0 || pfd->fd >= NOFILE || !p->ofile[pfd->fd]) {
                 pfd->revents = POLLNVAL;
                 ready_count++;
                 continue;
             }
-            
+
             pfd->revents = ppoll_check(p, p->ofile[pfd->fd], pfd->events);
             if (pfd->revents) ready_count++;
         }
-        
+
         if (ready_count > 0) break;
         if (timeout_ticks > 0 && ticks >= timeout_ticks) break;
         if (killed(p)) {
             kfree(fds);
             return -1;
         }
-        
+
         // Kernel-level sleep coordination
         acquire(&tickslock);
         sleep(&ticks, &tickslock);
         release(&tickslock);
     }
-    
-    int result = (copyout(p->pagetable, fds_addr, (char*)fds, fds_size) < 0) ? -1 : ready_count;
+
+    int result = (copyout(p->pagetable, fds_addr, (char *)fds, fds_size) < 0) ? -1 : ready_count;
     kfree(fds);
     return result;
 }
-
 
 uint64 sys_writev(void) {
     struct file *f;
     uint64 iov_addr;
     int iovcnt;
     int fd;
-    
+
     // 获取参数：fd, iovec数组地址, iovec数组长度
     argint(0, &fd);
     argaddr(1, &iov_addr);
     argint(2, &iovcnt);
-    
+
     // 检查参数有效性
     if (fd < 0 || fd >= NOFILE || (f = myproc()->ofile[fd]) == 0) {
         return -1;
     }
-    
+
     if (iovcnt <= 0 || iovcnt > IOV_MAX) {  // IOV_MAX 通常为 1024
         return -1;
     }
-    
+
     if (!get_fops()->writable(f)) {
         return -1;
     }
-    
+
     // 分配内核缓冲区来存储 iovec 数组
     struct iovec *iov = kalloc();
     if (!iov) {
         return -1;
     }
-    
+
     // 从用户空间复制 iovec 数组
     int iov_size = iovcnt * sizeof(struct iovec);
     if (iov_size > PGSIZE) {
         kfree(iov);
         return -1;
     }
-    
-    if (copyin(myproc()->pagetable, (char*)iov, iov_addr, iov_size) < 0) {
+
+    if (copyin(myproc()->pagetable, (char *)iov, iov_addr, iov_size) < 0) {
         kfree(iov);
         return -1;
     }
-    
+
     // 逐个处理每个 iovec 并写入
     uint64 total_written = 0;
     for (int i = 0; i < iovcnt; i++) {
         if (iov[i].iov_len == 0) {
             continue;  // 跳过长度为0的缓冲区
         }
-        
+
         if (iov[i].iov_base == 0) {
             kfree(iov);
             return -1;  // 无效的缓冲区指针
         }
-        
+
         // 写入当前缓冲区
         int written = get_fops()->write(f, (uint64)iov[i].iov_base, iov[i].iov_len);
         if (written < 0) {
             kfree(iov);
             return total_written > 0 ? total_written : -1;
         }
-        
+
         total_written += written;
-        
+
         // 如果写入的字节数少于请求的，说明遇到了问题，应该停止
         if (written < iov[i].iov_len) {
             break;
         }
     }
-    
+
     kfree(iov);
     return total_written;
 }
@@ -1054,16 +1028,16 @@ uint64 sys_set_robust_list(void) {
     uint64 head;
     uint64 len;
     struct proc *p = myproc();
-    
+
     argaddr(0, &head);
     argaddr(1, &len);
-    
+
     // More flexible length validation - accept common glibc values
     // glibc may pass 24 (typical) or other values depending on version
     if (len > 128) {  // Reject obviously invalid lengths
-        return -1;  // EINVAL
+        return -1;    // EINVAL
     }
-    
+
     // For non-zero head, validate it's in user address space
     if (head != 0) {
         // Simple check: ensure it's in user space range
@@ -1071,16 +1045,14 @@ uint64 sys_set_robust_list(void) {
             return -1;  // EFAULT
         }
     }
-    
+
     // Store the robust list head pointer
     p->robust_list_head = head;
-    
+
     return 0;
 }
 
-uint64 sys_prlimit64(void) {    
-    return 0;
-}
+uint64 sys_prlimit64(void) { return 0; }
 
 uint64 sys_getrandom(void) {
     uint64 ubuf;
@@ -1132,7 +1104,7 @@ uint64 sys_clock_gettime(void) {
     int clockid;
     argint(0, &clockid);
     argaddr(1, &addr);
-    if(clockid == CLOCK_REALTIME){
+    if (clockid == CLOCK_REALTIME) {
         struct timespec ts;
         uint64 timestamp = rdtime();
         // printf("[sys_clock_gettime] timestamp: %p, ticks: %p\n", timestamp, ticks);
@@ -1140,61 +1112,63 @@ uint64 sys_clock_gettime(void) {
         ts.tv_nsec = (timestamp % FREQUENCY) * 1000000000 / FREQUENCY;
         // printf("[sys_clock_gettime] sec: %d, nsec: %d\n", ts.sec, ts.nsec);
 
-        if(copyout(myproc()->pagetable, (uint64)addr, (char*)&ts, sizeof(ts)) < 0)
-            return -1;
+        if (copyout(myproc()->pagetable, (uint64)addr, (char *)&ts, sizeof(ts)) < 0) return -1;
     }
     return 0;
 }
 
-uint64
-sys_fstatat(void)
-{
-  char pathname[MAXPATH];
-  int dirfd, flags;
-  uint64 st;
-  argint(0, &dirfd);
-  if (argstr(1, pathname, MAXPATH) < 0) {
-    return -1;
-  }
-  // if (strcmp(pathname, "./basicx") == 0) {
-  //   printf("-----------------\n");
-  // }
-  argaddr(2, &st);
-  argint(3, &flags);
-  struct filesystem *fs = get_fs_from_path(pathname);
-  if (fs->type == EXT4) {
-    struct kstat kbuf;
-    const char *dirfd_path = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH];
-    get_absolute_path(pathname, dirfd_path, absolute_path);
-    if (strcmp(myproc()->name, "git") == 0) {
-      if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
-        // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid, pathname, absolute_path);
-      }
+uint64 sys_fstatat(void) {
+    char pathname[MAXPATH];
+    int dirfd, flags;
+    uint64 st;
+    argint(0, &dirfd);
+    if (argstr(1, pathname, MAXPATH) < 0) {
+        return -1;
     }
-    int r = vfs_ext_stat(absolute_path, &kbuf);
-    if (r < 0) {
-        // Retry only if there's a trailing '/'
-        size_t alen = strlen(absolute_path);
-        if (alen > 1 && absolute_path[alen - 1] == '/') {
-            absolute_path[alen - 1] = '\0';
-            r = vfs_ext_stat(absolute_path, &kbuf);
+    // if (strcmp(pathname, "./basicx") == 0) {
+    //   printf("-----------------\n");
+    // }
+    argaddr(2, &st);
+    argint(3, &flags);
+    struct filesystem *fs = get_fs_from_path(pathname);
+    if (fs->type == EXT4) {
+        struct kstat kbuf;
+        const char *dirfd_path =
+            (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+        char absolute_path[MAXPATH];
+        get_absolute_path(pathname, dirfd_path, absolute_path);
+        if (strcmp(myproc()->name, "git") == 0) {
+            if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
+                strcmp(absolute_path, myproc()->cwd.path) == 0) {
+                // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid,
+                // pathname, absolute_path);
+            }
         }
+        int r = vfs_ext_stat(absolute_path, &kbuf);
         if (r < 0) {
-          return r;
+            // Retry only if there's a trailing '/'
+            size_t alen = strlen(absolute_path);
+            if (alen > 1 && absolute_path[alen - 1] == '/') {
+                absolute_path[alen - 1] = '\0';
+                r = vfs_ext_stat(absolute_path, &kbuf);
+            }
+            if (r < 0) {
+                return r;
+            }
+        }
+        if (strcmp(myproc()->name, "git") == 0) {
+            if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
+                strcmp(absolute_path, myproc()->cwd.path) == 0) {
+                // Keep format specifiers minimal to avoid unsupported formats in kernel printf
+                // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned
+                // long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
+            }
+        }
+        if (copyout(myproc()->pagetable, st, (char *)(&kbuf), sizeof(kbuf)) < 0) {
+            return -1;
         }
     }
-    if (strcmp(myproc()->name, "git") == 0) {
-      if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 || strcmp(absolute_path, myproc()->cwd.path) == 0) {
-        // Keep format specifiers minimal to avoid unsupported formats in kernel printf
-        // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
-      }
-    }
-    if (copyout(myproc()->pagetable, st, (char*)(&kbuf), sizeof(kbuf)) < 0) {
-      return -1;
-    }
-  }
-  return 0;
+    return 0;
 }
 
 uint64 sys_syslog(void) {
@@ -1205,8 +1179,7 @@ uint64 sys_syslog(void) {
     argaddr(1, &buf);
 
     if (type == 3) {
-        if (either_copyout(1, buf, syslogbuffer, bufferlength) < 0)
-            return -1;
+        if (either_copyout(1, buf, syslogbuffer, bufferlength) < 0) return -1;
         return bufferlength;
     } else if (type == 3)
         return sizeof(syslogbuffer);
@@ -1214,78 +1187,79 @@ uint64 sys_syslog(void) {
     return 0;
 }
 
-uint64
-sys_sysinfo(void)
-{
-  struct sysinfo info;
-  struct proc *p = myproc();
-  uint64 addr;
-  argaddr(0, &addr);
-  info.uptime = ticks;
-  info.procs = countprocs();
-  info.freeram = 0;
-  if(copyout(p->pagetable, addr, (char *)&info, sizeof(info)) < 0)
-    return -1;
-  return 0;
+uint64 sys_sysinfo(void) {
+    struct sysinfo info;
+    struct proc *p = myproc();
+    uint64 addr;
+    argaddr(0, &addr);
+    info.uptime = ticks;
+    info.procs = countprocs();
+    info.freeram = 0;
+    if (copyout(p->pagetable, addr, (char *)&info, sizeof(info)) < 0) return -1;
+    return 0;
 }
 
-uint64
-sys_clock_nanosleep(void)
-{
+uint64 sys_clock_nanosleep(void) {
     int clockid, flags;
     uint64 req_addr, rem_addr;
     struct timespec req, rem;
     int is_busybox_workaround = 0;
-    
+
     // Get arguments: clockid, flags, request timespec, remainder timespec
     argint(0, &clockid);
     argint(1, &flags);
     argaddr(2, &req_addr);
     argaddr(3, &rem_addr);
-    
-    // printf("[clock_nanosleep] PID=%d: called with clockid=%d, flags=0x%x, req_addr=0x%lx, rem_addr=0x%lx\n", 
+
+    // printf("[clock_nanosleep] PID=%d: called with clockid=%d, flags=0x%x, req_addr=0x%lx,
+    // rem_addr=0x%lx\n",
     //       myproc()->pid, clockid, flags, req_addr, rem_addr);
-    
+
     // Copy request timespec from user space
-    if (copyin(myproc()->pagetable, (char*)&req, req_addr, sizeof(req)) < 0) {
-        // printf("[clock_nanosleep] PID=%d: EFAULT - failed to copy request timespec from user space, returning -1\n", myproc()->pid);
+    if (copyin(myproc()->pagetable, (char *)&req, req_addr, sizeof(req)) < 0) {
+        // printf("[clock_nanosleep] PID=%d: EFAULT - failed to copy request timespec from user
+        // space, returning -1\n", myproc()->pid);
         return -1;  // EFAULT
     }
-    
-    // printf("[clock_nanosleep] PID=%d: raw timespec: tv_sec=%ld, tv_nsec=%ld\n", 
+
+    // printf("[clock_nanosleep] PID=%d: raw timespec: tv_sec=%ld, tv_nsec=%ld\n",
     //        myproc()->pid, req.tv_sec, req.tv_nsec);
-    
+
     // Format nanoseconds safely
     if (req.tv_nsec >= 0 && req.tv_nsec < 1000000000) {
-        // printf("[clock_nanosleep] PID=%d: request time=%ld.%ld seconds\n", 
+        // printf("[clock_nanosleep] PID=%d: request time=%ld.%ld seconds\n",
         //        myproc()->pid, req.tv_sec, req.tv_nsec);
     } else {
-        // printf("[clock_nanosleep] PID=%d: request time=%ld.(invalid nsec=%ld) seconds\n", 
+        // printf("[clock_nanosleep] PID=%d: request time=%ld.(invalid nsec=%ld) seconds\n",
         //        myproc()->pid, req.tv_sec, req.tv_nsec);
     }
-    
+
     // Validate timespec
     if (req.tv_sec < 0 || req.tv_nsec < 0 || req.tv_nsec >= 1000000000) {
-        // printf("[clock_nanosleep] PID=%d: EINVAL - invalid timespec (sec=%ld, nsec=%ld), returning -1\n", 
+        // printf("[clock_nanosleep] PID=%d: EINVAL - invalid timespec (sec=%ld, nsec=%ld),
+        // returning -1\n",
         //        myproc()->pid, req.tv_sec, req.tv_nsec);
         return -1;  // EINVAL
     }
-    
+
     // Check for extremely large sleep times that would cause overflow
     // Special case: if this looks like INT_MAX (2147483647), it's likely a busybox sleep 1 bug
     if (req.tv_sec == 2147483647) {  // INT_MAX - likely busybox sleep 1 bug
-        // printf("[clock_nanosleep] PID=%d: detected INT_MAX (%ld), treating as sleep 1 with special handling for compatibility\n", 
+        // printf("[clock_nanosleep] PID=%d: detected INT_MAX (%ld), treating as sleep 1 with
+        // special handling for compatibility\n",
         //        myproc()->pid, req.tv_sec);
-        
+
         // Force exit from busybox by killing the process
         // The issue is that busybox's sleep implementation has a bug where it passes INT_MAX
         // Instead of trying to handle this case, we'll terminate the problematic process
-        // printf("[clock_nanosleep] PID=%d: busybox workaround - terminating problematic process\n", myproc()->pid);
-        
-        exit(0);  // Exit the current process to stop the infinite loop
-        return 0; // This line won't be reached but keeps compiler happy
+        // printf("[clock_nanosleep] PID=%d: busybox workaround - terminating problematic
+        // process\n", myproc()->pid);
+
+        exit(0);                        // Exit the current process to stop the infinite loop
+        return 0;                       // This line won't be reached but keeps compiler happy
     } else if (req.tv_sec > 1000000) {  // More than ~11.5 days is suspicious
-        // printf("[clock_nanosleep] PID=%d: WARNING - extremely large sleep time (%ld sec), capping to 1000 seconds\n", 
+        // printf("[clock_nanosleep] PID=%d: WARNING - extremely large sleep time (%ld sec), capping
+        // to 1000 seconds\n",
         //        myproc()->pid, req.tv_sec);
         req.tv_sec = 1000;  // Cap to 1000 seconds
         req.tv_nsec = 0;
@@ -1293,135 +1267,150 @@ sys_clock_nanosleep(void)
     } else {
         is_busybox_workaround = 0;  // Normal case
     }
-    
+
     // Validate clock type
-    if (clockid != CLOCK_REALTIME && clockid != CLOCK_MONOTONIC && 
+    if (clockid != CLOCK_REALTIME && clockid != CLOCK_MONOTONIC &&
         clockid != CLOCK_PROCESS_CPUTIME_ID && clockid != CLOCK_THREAD_CPUTIME_ID &&
         clockid != CLOCK_MONOTONIC_RAW && clockid != CLOCK_BOOTTIME) {
-        // printf("[clock_nanosleep] PID=%d: EINVAL - unsupported clock type %d, returning -1\n", myproc()->pid, clockid);
+        // printf("[clock_nanosleep] PID=%d: EINVAL - unsupported clock type %d, returning -1\n",
+        // myproc()->pid, clockid);
         return -1;  // EINVAL - unsupported clock
     }
-    
+
     // Calculate target time with overflow protection
     uint64 target_time;
     uint64 current_time = rdtime();
-    
+
     // Use safe multiplication to avoid overflow
     uint64 sleep_duration;
     if (req.tv_sec > UINT64_MAX / FREQUENCY) {
-        // printf("[clock_nanosleep] PID=%d: sleep duration would overflow, capping to max safe value\n", myproc()->pid);
+        // printf("[clock_nanosleep] PID=%d: sleep duration would overflow, capping to max safe
+        // value\n", myproc()->pid);
         sleep_duration = UINT64_MAX / 2;  // Safe large value
     } else {
-        sleep_duration = (uint64)req.tv_sec * FREQUENCY + (uint64)req.tv_nsec * FREQUENCY / 1000000000;
+        sleep_duration =
+            (uint64)req.tv_sec * FREQUENCY + (uint64)req.tv_nsec * FREQUENCY / 1000000000;
     }
-    
-    // printf("[clock_nanosleep] PID=%d: current hardware time=%lu, sleep_duration=%lu hardware ticks\n", 
+
+    // printf("[clock_nanosleep] PID=%d: current hardware time=%lu, sleep_duration=%lu hardware
+    // ticks\n",
     //        myproc()->pid, current_time, sleep_duration);
-    
+
     if (flags & TIMER_ABSTIME) {
         // Absolute time - use the same safe calculation
-        target_time = sleep_duration;  // For absolute time, sleep_duration is actually the target time
-        // printf("[clock_nanosleep] PID=%d: ABSOLUTE time mode, target_time=%lu\n", myproc()->pid, target_time);
-        
+        target_time =
+            sleep_duration;  // For absolute time, sleep_duration is actually the target time
+        // printf("[clock_nanosleep] PID=%d: ABSOLUTE time mode, target_time=%lu\n", myproc()->pid,
+        // target_time);
+
         // For absolute time, if target is in the past, return immediately
         if (target_time <= current_time) {
-            // printf("[clock_nanosleep] PID=%d: target time is in the past, returning SUCCESS (0)\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: target time is in the past, returning SUCCESS
+            // (0)\n", myproc()->pid);
             return 0;
         }
     } else {
         // Relative time - add to current time with overflow check
         if (sleep_duration > UINT64_MAX - current_time) {
-            // printf("[clock_nanosleep] PID=%d: target time would overflow, capping\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: target time would overflow, capping\n",
+            // myproc()->pid);
             target_time = UINT64_MAX;
         } else {
             target_time = current_time + sleep_duration;
         }
-        // printf("[clock_nanosleep] PID=%d: RELATIVE time mode, target_time=%lu (current+%lu)\n", 
+        // printf("[clock_nanosleep] PID=%d: RELATIVE time mode, target_time=%lu (current+%lu)\n",
         //        myproc()->pid, target_time, sleep_duration);
     }
-    
+
     // High-precision sleep loop
     uint64 start_time = current_time;
     int loop_count = 0;
-    
-    // printf("[clock_nanosleep] PID=%d: starting sleep loop, target=%lu\n", myproc()->pid, target_time);
-    
+
+    // printf("[clock_nanosleep] PID=%d: starting sleep loop, target=%lu\n", myproc()->pid,
+    // target_time);
+
     while (rdtime() < target_time) {
         loop_count++;
         uint64 current_loop_time = rdtime();
-        
+
         // Check if process was killed
         if (killed(myproc())) {
-            // printf("[clock_nanosleep] PID=%d: process killed during sleep (loop %d)\n", myproc()->pid, loop_count);
-            // Calculate remaining time if requested
+            // printf("[clock_nanosleep] PID=%d: process killed during sleep (loop %d)\n",
+            // myproc()->pid, loop_count); Calculate remaining time if requested
             if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                 if (is_busybox_workaround) {
                     // For busybox workaround case, always return no time remaining
                     // This prevents busybox from continuously retrying
                     rem.tv_sec = 0;
                     rem.tv_nsec = 0;
-                    // printf("[clock_nanosleep] PID=%d: busybox workaround - returning zero remaining time\n", myproc()->pid);
+                    // printf("[clock_nanosleep] PID=%d: busybox workaround - returning zero
+                    // remaining time\n", myproc()->pid);
                 } else {
                     uint64 elapsed = current_loop_time - start_time;
-                    uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
-                    
+                    uint64 requested_duration =
+                        req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
+
                     if (elapsed < requested_duration) {
                         uint64 remaining = requested_duration - elapsed;
                         rem.tv_sec = remaining / FREQUENCY;
                         rem.tv_nsec = (remaining % FREQUENCY) * 1000000000 / FREQUENCY;
-                        
-                        // printf("[clock_nanosleep] PID=%d: returning remaining time %ld.%09ld\n", 
+
+                        // printf("[clock_nanosleep] PID=%d: returning remaining time %ld.%09ld\n",
                         //        myproc()->pid, rem.tv_sec, rem.tv_nsec);
                     } else {
                         rem.tv_sec = 0;
                         rem.tv_nsec = 0;
                     }
                 }
-                copyout(myproc()->pagetable, rem_addr, (char*)&rem, sizeof(rem));
+                copyout(myproc()->pagetable, rem_addr, (char *)&rem, sizeof(rem));
             }
             return -1;  // EINTR
         }
-        
+
         // Use tick-based sleep for efficiency when sleep time is long
         uint64 remaining_time = target_time - current_loop_time;
-        if (remaining_time > FREQUENCY / 100) { // More than 10ms remaining
-            // printf("[clock_nanosleep] PID=%d: loop %d - using tick-based sleep, remaining=%lu ticks (>10ms)\n", 
+        if (remaining_time > FREQUENCY / 100) {  // More than 10ms remaining
+            // printf("[clock_nanosleep] PID=%d: loop %d - using tick-based sleep, remaining=%lu
+            // ticks (>10ms)\n",
             //        myproc()->pid, loop_count, remaining_time);
-            
+
             // Use process sleep mechanism for longer delays
             acquire(&tickslock);
             // Convert to ticks safely - assuming 100 ticks/sec
             uint64 ticks_to_wait_64 = remaining_time / (FREQUENCY / 100);
-            
+
             // Cap ticks to avoid overflow and unreasonable waits
             uint ticks_to_wait;
             if (ticks_to_wait_64 > 1000) {  // Cap to 10 seconds worth of ticks
                 ticks_to_wait = 1000;
-                // printf("[clock_nanosleep] PID=%d: capping tick wait to %u ticks (was %lu)\n", 
+                // printf("[clock_nanosleep] PID=%d: capping tick wait to %u ticks (was %lu)\n",
                 //        myproc()->pid, ticks_to_wait, ticks_to_wait_64);
             } else {
                 ticks_to_wait = (uint)ticks_to_wait_64;
             }
-            
+
             if (ticks_to_wait > 0) {
                 uint start_ticks = ticks;
-                // printf("[clock_nanosleep] PID=%d: sleeping for %u ticks (current ticks=%u)\n", 
+                // printf("[clock_nanosleep] PID=%d: sleeping for %u ticks (current ticks=%u)\n",
                 //        myproc()->pid, ticks_to_wait, start_ticks);
-                
+
                 while (ticks - start_ticks < ticks_to_wait && rdtime() < target_time) {
                     if (killed(myproc())) {
-                        // printf("[clock_nanosleep] PID=%d: killed during tick sleep\n", myproc()->pid);
+                        // printf("[clock_nanosleep] PID=%d: killed during tick sleep\n",
+                        // myproc()->pid);
                         release(&tickslock);
                         // For busybox workaround, we need to handle the remainder properly
                         if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                             if (is_busybox_workaround) {
                                 rem.tv_sec = 0;
                                 rem.tv_nsec = 0;
-                                // printf("[clock_nanosleep] PID=%d: busybox workaround - tick sleep interrupted, returning zero remaining\n", myproc()->pid);
+                                // printf("[clock_nanosleep] PID=%d: busybox workaround - tick sleep
+                                // interrupted, returning zero remaining\n", myproc()->pid);
                             } else {
                                 uint64 elapsed = rdtime() - start_time;
-                                uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
-                                
+                                uint64 requested_duration =
+                                    req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
+
                                 if (elapsed < requested_duration) {
                                     uint64 remaining = requested_duration - elapsed;
                                     rem.tv_sec = remaining / FREQUENCY;
@@ -1431,39 +1420,42 @@ sys_clock_nanosleep(void)
                                     rem.tv_nsec = 0;
                                 }
                             }
-                            copyout(myproc()->pagetable, rem_addr, (char*)&rem, sizeof(rem));
+                            copyout(myproc()->pagetable, rem_addr, (char *)&rem, sizeof(rem));
                         }
                         return -1;  // EINTR
                     }
                     sleep(&ticks, &tickslock);
                 }
-                
-                // printf("[clock_nanosleep] PID=%d: woke up from tick sleep, elapsed ticks=%u\n", 
+
+                // printf("[clock_nanosleep] PID=%d: woke up from tick sleep, elapsed ticks=%u\n",
                 //        myproc()->pid, ticks - start_ticks);
             }
             release(&tickslock);
         } else {
-            // printf("[clock_nanosleep] PID=%d: loop %d - using busy wait, remaining=%lu ticks (<=10ms)\n", 
+            // printf("[clock_nanosleep] PID=%d: loop %d - using busy wait, remaining=%lu ticks
+            // (<=10ms)\n",
             //        myproc()->pid, loop_count, remaining_time);
-            
+
             // For short delays, use busy waiting for higher precision
             // This provides nanosecond-level precision for the final phase
             int busy_loop_count = 0;
             while (rdtime() < target_time) {
                 busy_loop_count++;
                 if (killed(myproc())) {
-                    // printf("[clock_nanosleep] PID=%d: killed during busy wait (loop %d)\n", 
+                    // printf("[clock_nanosleep] PID=%d: killed during busy wait (loop %d)\n",
                     //        myproc()->pid, busy_loop_count);
                     // For busybox workaround, we need to handle the remainder properly
                     if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
                         if (is_busybox_workaround) {
                             rem.tv_sec = 0;
                             rem.tv_nsec = 0;
-                            // printf("[clock_nanosleep] PID=%d: busybox workaround - busy wait interrupted, returning zero remaining\n", myproc()->pid);
+                            // printf("[clock_nanosleep] PID=%d: busybox workaround - busy wait
+                            // interrupted, returning zero remaining\n", myproc()->pid);
                         } else {
                             uint64 elapsed = rdtime() - start_time;
-                            uint64 requested_duration = req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
-                            
+                            uint64 requested_duration =
+                                req.tv_sec * FREQUENCY + req.tv_nsec * FREQUENCY / 1000000000;
+
                             if (elapsed < requested_duration) {
                                 uint64 remaining = requested_duration - elapsed;
                                 rem.tv_sec = remaining / FREQUENCY;
@@ -1473,7 +1465,7 @@ sys_clock_nanosleep(void)
                                 rem.tv_nsec = 0;
                             }
                         }
-                        copyout(myproc()->pagetable, rem_addr, (char*)&rem, sizeof(rem));
+                        copyout(myproc()->pagetable, rem_addr, (char *)&rem, sizeof(rem));
                     }
                     return -1;  // EINTR
                 }
@@ -1482,30 +1474,32 @@ sys_clock_nanosleep(void)
                     yield();
                 }
             }
-            // printf("[clock_nanosleep] PID=%d: finished busy wait after %d iterations\n", 
+            // printf("[clock_nanosleep] PID=%d: finished busy wait after %d iterations\n",
             //        myproc()->pid, busy_loop_count);
             break;
         }
     }
-    
+
     // uint64 final_time = rdtime();
     // uint64 actual_sleep = final_time - start_time;
-    // printf("[clock_nanosleep] PID=%d: sleep completed successfully after %d loops\n", myproc()->pid, loop_count);
-    // printf("[clock_nanosleep] PID=%d: actual sleep time = %lu hardware ticks (%.3f ms)\n", 
+    // printf("[clock_nanosleep] PID=%d: sleep completed successfully after %d loops\n",
+    // myproc()->pid, loop_count); printf("[clock_nanosleep] PID=%d: actual sleep time = %lu
+    // hardware ticks (%.3f ms)\n",
     //        myproc()->pid, actual_sleep, (double)actual_sleep * 1000.0 / FREQUENCY);
-    
+
     // For successful completion, clear remainder if provided
     if (rem_addr != 0 && !(flags & TIMER_ABSTIME)) {
         rem.tv_sec = 0;
         rem.tv_nsec = 0;
         if (is_busybox_workaround) {
-            // printf("[clock_nanosleep] PID=%d: busybox workaround - clearing remainder to indicate complete success\n", myproc()->pid);
+            // printf("[clock_nanosleep] PID=%d: busybox workaround - clearing remainder to indicate
+            // complete success\n", myproc()->pid);
         }
-        copyout(myproc()->pagetable, rem_addr, (char*)&rem, sizeof(rem));
+        copyout(myproc()->pagetable, rem_addr, (char *)&rem, sizeof(rem));
     }
-    
+
     // printf("[clock_nanosleep] PID=%d: returning SUCCESS (0)\n", myproc()->pid);
-    
+
     return 0;  // Success
 }
 
@@ -1513,11 +1507,11 @@ uint64 sys_madvise(void) {
     uint64 addr;
     uint64 length;  // 修复：使用uint64而不是size_t
     int advice;
-    
+
     argaddr(0, &addr);
     argaddr(1, &length);  // 修复：直接传递uint64指针
     argint(2, &advice);
-    
+
     // For busybox compatibility, we'll always return success
     // In a full implementation, this would provide memory usage hints to the kernel
     return 0;
@@ -1528,27 +1522,27 @@ uint64 sys_mremap(void) {
     uint64 old_size;  // 修复：使用uint64而不是size_t
     uint64 new_size;  // 修复：使用uint64而不是size_t
     int flags;
-    
+
     argaddr(0, &old_addr);
     argaddr(1, &old_size);  // 修复：直接传递uint64指针
     argaddr(2, &new_size);  // 修复：直接传递uint64指针
     argint(3, &flags);
 
     printf("here\n");
-    
+
     struct proc *p = myproc();
-    
+
     // Find the VMA for the old address
     int vma_idx = find_vma_by_addr(p, old_addr);
     if (vma_idx < 0) {
         return (uint64)MAP_FAILED;
     }
-    
+
     // For simple implementation, just return the old address if new_size <= old_size
     if (new_size <= old_size) {
         return old_addr;
     }
-    
+
     // For expansion, we would need to check if we can extend the existing mapping
     // For now, return MAP_FAILED for complex cases
     return (uint64)MAP_FAILED;
@@ -1558,38 +1552,38 @@ uint64 sys_mprotect(void) {
     uint64 addr;
     uint64 len;  // 修复：使用uint64而不是size_t
     int prot;
-    
+
     argaddr(0, &addr);
     argaddr(1, &len);  // 修复：直接传递uint64指针
     argint(2, &prot);
-    
+
     struct proc *p = myproc();
-    
+
     if (len == 0) return 0;
     if (prot & ~(PROT_READ | PROT_WRITE | PROT_EXEC)) return -1;
     if (addr & (PGSIZE - 1)) return -1;
     len = PGROUNDUP(len);
 
     if (addr + len < addr) return -1;
-    
+
     for (uint64 va = addr; va < addr + len; va += PGSIZE) {
         pte_t *pte = walk(p->pagetable, va, 0);
         if (pte == 0 || (*pte & PTE_V) == 0) return -1;
     }
-    
+
     for (uint64 va = addr; va < addr + len; va += PGSIZE) {
         pte_t *pte = walk(p->pagetable, va, 0);
         if (pte == 0) continue;
-        
+
         *pte &= ~(PTE_R | PTE_W | PTE_X);
-        
+
         if (prot & PROT_READ) *pte |= PTE_R;
         if (prot & PROT_WRITE) *pte |= PTE_W;
         if (prot & PROT_EXEC) *pte |= PTE_X;
-        
+
         *pte |= PTE_U;
     }
-    
+
     int vma_idx = find_vma_by_addr(p, addr);
     if (vma_idx >= 0) {
         struct vma *v = &p->vmas[vma_idx];
@@ -1597,38 +1591,38 @@ uint64 sys_mprotect(void) {
             v->prot = prot;
         }
     }
-    
+
     // Flush TLB to ensure changes take effect
 #ifdef RISCV
     sfence_vma();
 #endif
-// #ifdef LOONGARCH
-//     asm volatile("invtlb 0x0,$zero,$zero");
-// #endif
-    
+    // #ifdef LOONGARCH
+    //     asm volatile("invtlb 0x0,$zero,$zero");
+    // #endif
+
     return 0;
 }
 
 uint64 sys_futex(void) {
     uint64 uaddr;
     int op, val;
-    
+
     // Get arguments: futex(uaddr, op, val, timeout, uaddr2, val3)
     argaddr(0, &uaddr);
     argint(1, &op);
     argint(2, &val);
     // We ignore timeout, uaddr2, val3 for basic implementation
-    
+
     // Extract actual operation (remove private flag)
     op = op & 0xF;
-    
+
     switch (op) {
         case FUTEX_WAIT:
             return futex_wait(uaddr, (uint32)val);
         case FUTEX_WAKE:
             return futex_wake(uaddr, val);
         default:
-            return -1; // ENOSYS equivalent
+            return -1;  // ENOSYS equivalent
     }
 }
 
@@ -1647,10 +1641,11 @@ uint64 sys_copy_file_range(void) {
     argaddr(4, &len);
     argint(5, &flags);
 
-    // printf("sys_copy_file_range: fd_in = %d, fd_out = %d, off_in = %ld, off_out = %ld, len = %ld, flags = %d\n", fd_in, fd_out, off_in, off_out, len, flags);
+    // printf("sys_copy_file_range: fd_in = %d, fd_out = %d, off_in = %ld, off_out = %ld, len = %ld,
+    // flags = %d\n", fd_in, fd_out, off_in, off_out, len, flags);
 
     if (len == 0) return 0;
-    if (flags != 0) return -1; // flags always zero
+    if (flags != 0) return -1;  // flags always zero
 
     if (argfd(0, &fd_in, &in_file) < 0) return -1;
     if (argfd(2, &fd_out, &out_file) < 0) return -1;
@@ -1701,7 +1696,7 @@ uint64 sys_copy_file_range(void) {
             kfree(buf);
             return total_copied > 0 ? total_copied : -1;
         }
-        if (bytes_read == 0) break; // file eof
+        if (bytes_read == 0) break;  // file eof
         int bytes_written = vfs_ext_writeat(out_file, 0, (uint64)buf, bytes_read, current_off_out);
         if (bytes_written < 0) {
             kfree(buf);
@@ -1749,7 +1744,6 @@ uint64 sys_copy_file_range(void) {
     }
 
     return total_copied;
-
 }
 
 uint64 sys_ftruncate(void) {
@@ -1774,10 +1768,10 @@ void backtrace(void) {
     printf("backtrace:\n");
     while (PGROUNDUP(fp) - PGROUNDDOWN(fp) == PGSIZE) {
         ra = *(uint64 *)(fp - 8);
-        printf("%p\n", (void*)ra);
+        printf("%p\n", (void *)ra);
         fp = *(uint64 *)(fp - 16);
     }
-    return ;
+    return;
 }
 #endif
 

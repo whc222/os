@@ -187,8 +187,8 @@ void pci_scan_buses() {
     unsigned int bus;
     unsigned char device, function;
     /*扫描每一条总线上的设备*/
-    for (bus = 0; bus < PCI_MAX_BUS; bus++) {               // 遍历总线
-        for (device = 0; device < PCI_MAX_DEV; device++) {  // 遍历总线上的每一个设备
+    for (bus = 0; bus < PCI_MAX_BUS; bus++) {                         // 遍历总线
+        for (device = 0; device < PCI_MAX_DEV; device++) {            // 遍历总线上的每一个设备
             for (function = 0; function < PCI_MAX_FUN; function++) {  // 遍历每个功能号
                 // pr_info("bus: %d, device: %d, function: %d\n",bus ,device ,function);
                 pci_scan_device(bus, device, function);

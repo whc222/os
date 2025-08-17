@@ -60,7 +60,8 @@ pagetable_t kvmmake(void) {
     kvmmap(kpgtbl, TRAMPOLINE, (uint64)trampoline, PGSIZE, PTE_R | PTE_X);
 
 #elif defined(LOONGARCH)
-    kvmmap(kpgtbl, ((uint64)etext) & (~(DMWIN_MASK)), (uint64)etext, PHYSTOP - (uint64)etext, PTE_R | PTE_W);
+    kvmmap(kpgtbl, ((uint64)etext) & (~(DMWIN_MASK)), (uint64)etext, PHYSTOP - (uint64)etext,
+           PTE_R | PTE_W);
 #endif
 
     // allocate and map a kernel stack for each process.
@@ -70,9 +71,7 @@ pagetable_t kvmmake(void) {
 }
 
 // Initialize the one kernel_pagetable
-void kvminit(void) { 
-    kernel_pagetable = kvmmake(); 
-}
+void kvminit(void) { kernel_pagetable = kvmmake(); }
 
 // Switch h/w page table register to the kernel's page table,
 // and enable paging.
@@ -104,7 +103,8 @@ void kvminithart() {
     // flush the tlb(tlbinit)
     tlbinit();
 
-    w_csr_pwcl((PTEWIDTH << 30) | (DIR2WIDTH << 25) | (DIR2BASE << 20) | (DIR1WIDTH << 15) | (DIR1BASE << 10) | (PTWIDTH << 5) | (PTBASE << 0));
+    w_csr_pwcl((PTEWIDTH << 30) | (DIR2WIDTH << 25) | (DIR2BASE << 20) | (DIR1WIDTH << 15) |
+               (DIR1BASE << 10) | (PTWIDTH << 5) | (PTBASE << 0));
     w_csr_pwch((DIR4WIDTH << 18) | (DIR3WIDTH << 6) | (DIR3BASE << 0) | (PWCH_HPTW_EN << 24));
 
 #endif
@@ -349,22 +349,24 @@ void uvmfirst(pagetable_t pagetable, uchar *src, uint sz) {
 
     mem = kalloc();
     memset(mem, 0, PGSIZE);
-    #ifdef LA2K1000
-    mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
-    #else
+#ifdef LA2K1000
+    mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem,
+             PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
+#else
     mappages(pagetable, PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
-    #endif
+#endif
     if (sz > PGSIZE) {
         memmove(mem, (uchar *)((uint64)src + PGSIZE), MIN(sz - PGSIZE, PGSIZE));
     }
 
     mem = kalloc();
     memset(mem, 0, PGSIZE);
-    #ifdef LA2K1000
-    mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
-    #else
+#ifdef LA2K1000
+    mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem,
+             PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P | PTE_U);
+#else
     mappages(pagetable, 2 * PGSIZE, PGSIZE, (uint64)mem, PTE_W | PTE_MAT | PTE_PLV | PTE_D | PTE_P);
-    #endif
+#endif
     if (sz > 2 * PGSIZE) {
         memmove(mem, (uchar *)((uint64)src + 2 * PGSIZE), MIN(sz - 2 * PGSIZE, PGSIZE));
     }
@@ -409,13 +411,13 @@ uint64 uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm) {
         }
         memset(mem, 0, PGSIZE);
 
-        #ifdef LA2K1000
+#ifdef LA2K1000
         if (mappages(pagetable, a, PGSIZE, (uint64)mem,
                      PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D | PTE_U) != 0) {
-        #else
+#else
         if (mappages(pagetable, a, PGSIZE, (uint64)mem,
                      PTE_P | PTE_W | PTE_PLV | PTE_MAT | PTE_D) != 0) {
-        #endif
+#endif
             kfree(mem);
             uvmdealloc(pagetable, a, oldsz);
             return 0;
@@ -580,17 +582,20 @@ int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len) {
             // Try lazy allocation for user pages
             if (!vmatrylazytouch(va0)) {
                 if (strcmp(myproc()->name, "git") == 0) {
-                    // printf("DEBUG: copyout vmatrylazytouch failed pid=%d va0=%lx dstva=%lx len_remain=%lu\n", myproc()->pid, va0, dstva, len);
+                    // printf("DEBUG: copyout vmatrylazytouch failed pid=%d va0=%lx dstva=%lx
+                    // len_remain=%lu\n", myproc()->pid, va0, dstva, len);
                 }
-                printf("copyout failed: va0 = %lx, dstva = %lx, remaining len = %ld, copied = %ld\n", 
-                       va0, dstva, len, original_len - len);
+                printf(
+                    "copyout failed: va0 = %lx, dstva = %lx, remaining len = %ld, copied = %ld\n",
+                    va0, dstva, len, original_len - len);
                 return -1;
             }
             // Retry after lazy allocation
             pa0 = walkaddr(pagetable, va0);
             if (pa0 == 0) {
                 if (strcmp(myproc()->name, "git") == 0) {
-                    // printf("DEBUG: copyout still unmapped after lazy touch pid=%d va0=%lx\n", myproc()->pid, va0);
+                    // printf("DEBUG: copyout still unmapped after lazy touch pid=%d va0=%lx\n",
+                    // myproc()->pid, va0);
                 }
                 printf("copyout failed after lazy touch: va0 = %lx\n", va0);
                 return -1;
@@ -696,7 +701,8 @@ uint64 kwalkaddr(uint64 va) {
 // #elif defined(LOONGARCH)
 //         uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
 // #endif
-//       if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write back to disk
+//       if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write
+//       back to disk
 //         uint64 aoff = a - v->addr; // offset relative to the start of memory range
 //         if(aoff < 0) { // if the first page is not a full 4k page
 //           printf("here1\n");
@@ -715,35 +721,33 @@ uint64 kwalkaddr(uint64 va) {
 //   }
 // }
 
+void vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v) {
+    uint64 a;
+    pte_t *pte;
 
-void
-vmaunmap(pagetable_t pagetable, uint64 va, uint64 nbytes, struct vma *v)
-{
-  uint64 a;
-  pte_t *pte;
-
-  for(a = va; a < va + nbytes; a += PGSIZE){
-    if((pte = walk(pagetable, a, 0)) == 0) continue;
-    if(PTE_FLAGS(*pte) == PTE_V) panic("sys_munmap: not a leaf");
-    if(*pte & PTE_V){
+    for (a = va; a < va + nbytes; a += PGSIZE) {
+        if ((pte = walk(pagetable, a, 0)) == 0) continue;
+        if (PTE_FLAGS(*pte) == PTE_V) panic("sys_munmap: not a leaf");
+        if (*pte & PTE_V) {
 #ifdef RISCV
-        uint64 pa = PTE2PA(*pte);
+            uint64 pa = PTE2PA(*pte);
 #elif defined(LOONGARCH)
-        uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
+            uint64 pa = PTE2PA(*pte) | DMWIN_MASK;
 #endif
-      
-      if((*pte & PTE_D) && (v->flags & MAP_SHARED) && v->f != NULL) { // dirty, need to write back to disk
-        uint64 aoff = a - v->addr; // offset relative to the start of memory range
-        if(aoff < 0) { // if the first page is not a full 4k page
-          get_fops()->writeat(v->f, pa + (-aoff), PGSIZE + aoff, v->offset);
-        } else if(aoff + PGSIZE > v->length){  // if the last page is not a full 4k page
-          get_fops()->writeat(v->f, pa, v->length - aoff, v->offset + aoff);
-        } else { // full 4k pages
-          get_fops()->writeat(v->f, pa, PGSIZE, v->offset + aoff);
+
+            if ((*pte & PTE_D) && (v->flags & MAP_SHARED) &&
+                v->f != NULL) {             // dirty, need to write back to disk
+                uint64 aoff = a - v->addr;  // offset relative to the start of memory range
+                if (aoff < 0) {             // if the first page is not a full 4k page
+                    get_fops()->writeat(v->f, pa + (-aoff), PGSIZE + aoff, v->offset);
+                } else if (aoff + PGSIZE > v->length) {  // if the last page is not a full 4k page
+                    get_fops()->writeat(v->f, pa, v->length - aoff, v->offset + aoff);
+                } else {  // full 4k pages
+                    get_fops()->writeat(v->f, pa, PGSIZE, v->offset + aoff);
+                }
+            }
+            kfree((void *)pa);
+            *pte = 0;
         }
-      }
-      kfree((void*)pa);
-      *pte = 0;
     }
-  }
 }

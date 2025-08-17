@@ -25,7 +25,7 @@ struct filesystem_op {
 typedef struct filesystem_op filesystem_op_t;
 
 struct filesystem {
-    int dev;  /* 设备号 */
+    int dev; /* 设备号 */
     fs_t type;
     struct filesystem_op *fs_op;
     char *path;

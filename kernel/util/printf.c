@@ -10,33 +10,33 @@
 #include <proc/proc.h>
 
 // ANSI Color codes
-#define ANSI_COLOR_RESET   "\033[0m"
-#define ANSI_COLOR_BLACK   "\033[30m"
-#define ANSI_COLOR_RED     "\033[31m"
-#define ANSI_COLOR_GREEN   "\033[32m"
-#define ANSI_COLOR_YELLOW  "\033[33m"
-#define ANSI_COLOR_BLUE    "\033[34m"
+#define ANSI_COLOR_RESET "\033[0m"
+#define ANSI_COLOR_BLACK "\033[30m"
+#define ANSI_COLOR_RED "\033[31m"
+#define ANSI_COLOR_GREEN "\033[32m"
+#define ANSI_COLOR_YELLOW "\033[33m"
+#define ANSI_COLOR_BLUE "\033[34m"
 #define ANSI_COLOR_MAGENTA "\033[35m"
-#define ANSI_COLOR_CYAN    "\033[36m"
-#define ANSI_COLOR_WHITE   "\033[37m"
+#define ANSI_COLOR_CYAN "\033[36m"
+#define ANSI_COLOR_WHITE "\033[37m"
 #define ANSI_COLOR_LIGHT_PURPLE "\033[95m"
 
 // ANSI Text effects
-#define ANSI_BOLD          "\033[1m"
-#define ANSI_DIM           "\033[2m"
-#define ANSI_UNDERLINE     "\033[4m"
-#define ANSI_BLINK         "\033[5m"
-#define ANSI_REVERSE       "\033[7m"
+#define ANSI_BOLD "\033[1m"
+#define ANSI_DIM "\033[2m"
+#define ANSI_UNDERLINE "\033[4m"
+#define ANSI_BLINK "\033[5m"
+#define ANSI_REVERSE "\033[7m"
 #define ANSI_STRIKETHROUGH "\033[9m"
 
 // Combined effects
-#define ANSI_BOLD_RED      "\033[1;31m"
-#define ANSI_BOLD_GREEN    "\033[1;32m"
-#define ANSI_BOLD_YELLOW   "\033[1;33m"
-#define ANSI_BOLD_BLUE     "\033[1;34m"
-#define ANSI_BOLD_MAGENTA  "\033[1;35m"
-#define ANSI_BOLD_CYAN     "\033[1;36m"
-#define ANSI_BOLD_WHITE    "\033[1;37m"
+#define ANSI_BOLD_RED "\033[1;31m"
+#define ANSI_BOLD_GREEN "\033[1;32m"
+#define ANSI_BOLD_YELLOW "\033[1;33m"
+#define ANSI_BOLD_BLUE "\033[1;34m"
+#define ANSI_BOLD_MAGENTA "\033[1;35m"
+#define ANSI_BOLD_CYAN "\033[1;36m"
+#define ANSI_BOLD_WHITE "\033[1;37m"
 #define ANSI_BOLD_LIGHT_PURPLE "\033[1;95m"
 
 volatile int panicked = 0;
@@ -197,26 +197,24 @@ void set_text_color(const char *color) {
 }
 
 // Reset text color to default
-void reset_text_color(void) {
-    set_text_color(ANSI_COLOR_RESET);
-}
+void reset_text_color(void) { set_text_color(ANSI_COLOR_RESET); }
 
 // Print with color
 int printf_color(const char *color, char *fmt, ...) {
     va_list ap;
     int locking;
-    
+
     locking = pr.locking;
     if (locking) acquire(&pr.lock);
-    
+
     // Set color
     set_text_color(color);
-    
+
     // Print formatted text
     va_start(ap, fmt);
     int i, cx, c0, c1, c2;
     char *s;
-    
+
     for (i = 0; (cx = fmt[i] & 0xff) != 0; i++) {
         if (cx != '%') {
             consputc(cx);
@@ -267,12 +265,12 @@ int printf_color(const char *color, char *fmt, ...) {
         }
     }
     va_end(ap);
-    
+
     // Reset color
     reset_text_color();
-    
+
     if (locking) release(&pr.lock);
-    
+
     return 0;
 }
 
@@ -280,18 +278,18 @@ int printf_color(const char *color, char *fmt, ...) {
 int printf_bold(char *fmt, ...) {
     va_list ap;
     int locking;
-    
+
     locking = pr.locking;
     if (locking) acquire(&pr.lock);
-    
+
     // Set bold effect
     set_text_color(ANSI_BOLD);
-    
+
     // Print formatted text
     va_start(ap, fmt);
     int i, cx, c0, c1, c2;
     char *s;
-    
+
     for (i = 0; (cx = fmt[i] & 0xff) != 0; i++) {
         if (cx != '%') {
             consputc(cx);
@@ -342,12 +340,12 @@ int printf_bold(char *fmt, ...) {
         }
     }
     va_end(ap);
-    
+
     // Reset effects
     reset_text_color();
-    
+
     if (locking) release(&pr.lock);
-    
+
     return 0;
 }
 
@@ -355,20 +353,20 @@ int printf_bold(char *fmt, ...) {
 int printf_highlight(const char *color, char *fmt, ...) {
     va_list ap;
     int locking;
-    
+
     locking = pr.locking;
     if (locking) acquire(&pr.lock);
-    
+
     // Set bold effect first
     set_text_color(ANSI_BOLD);
     // Then set color
     set_text_color(color);
-    
+
     // Print formatted text
     va_start(ap, fmt);
     int i, cx, c0, c1, c2;
     char *s;
-    
+
     for (i = 0; (cx = fmt[i] & 0xff) != 0; i++) {
         if (cx != '%') {
             consputc(cx);
@@ -419,11 +417,11 @@ int printf_highlight(const char *color, char *fmt, ...) {
         }
     }
     va_end(ap);
-    
+
     // Reset effects
     reset_text_color();
-    
+
     if (locking) release(&pr.lock);
-    
+
     return 0;
 }

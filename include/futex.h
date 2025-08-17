@@ -5,8 +5,8 @@
 #include "lib/list.h"
 
 // Futex operation flags
-#define FUTEX_WAIT   0
-#define FUTEX_WAKE   1
+#define FUTEX_WAIT 0
+#define FUTEX_WAKE 1
 
 // Maximum number of futex hash buckets
 #define FUTEX_HASHSIZE 32
@@ -14,10 +14,10 @@
 // Futex waiter structure
 struct futex_waiter {
     struct list_head list;  // List node for hash bucket
-    uint64 uaddr;          // User space address
-    struct proc *p;        // Waiting process
-    uint32 val;           // Expected value
-    int woken;            // Whether process has been woken
+    uint64 uaddr;           // User space address
+    struct proc *p;         // Waiting process
+    uint32 val;             // Expected value
+    int woken;              // Whether process has been woken
 };
 
 // Futex hash bucket

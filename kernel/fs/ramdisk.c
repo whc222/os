@@ -6,7 +6,7 @@
 //
 
 #include "types.h"
-#include "platform.h" 
+#include "platform.h"
 #include "defs.h"
 #include "param.h"
 #include "memlayout.h"
@@ -19,18 +19,19 @@ extern unsigned char _binary_ramdisk_img_start[];
 extern unsigned char _binary_ramdisk_img_end[];
 
 #define RAMDISK_BYTES ((uint64)(_binary_ramdisk_img_end - _binary_ramdisk_img_start))
-#define RAMDISK_SIZE  (RAMDISK_BYTES / BSIZE)
+#define RAMDISK_SIZE (RAMDISK_BYTES / BSIZE)
 
 void ramdisk_init(void) {
     // RAMDisk 不需要初始化硬件
-    printf("ramdisk: using embedded filesystem image (%lu bytes, %lu blocks)\n", 
+    printf("ramdisk: using embedded filesystem image (%lu bytes, %lu blocks)\n",
            (unsigned long)RAMDISK_BYTES, (unsigned long)RAMDISK_SIZE);
 }
 
 void ramdisk_rw(struct buf *b, int write) {
     if (!holdingsleep(&b->lock)) panic("ramdisk_rw: buf not locked");
     if (b->blockno >= RAMDISK_SIZE) {
-        printf("ramdisk_rw: block number %lu too big (max %lu)\n", (unsigned long)b->blockno, (unsigned long)RAMDISK_SIZE);
+        printf("ramdisk_rw: block number %lu too big (max %lu)\n", (unsigned long)b->blockno,
+               (unsigned long)RAMDISK_SIZE);
         panic("ramdisk_rw");
     }
     static int rd_dbg = 0, wr_dbg = 0;

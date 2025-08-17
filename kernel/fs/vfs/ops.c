@@ -25,7 +25,8 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     while (*p != '\0') {
         if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '/') {
             strcpy(p, p + 2);
-        } else if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '.' && *(p + 2) != '\0' && *(p + 2) == '/') {
+        } else if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '.' && *(p + 2) != '\0' &&
+                   *(p + 2) == '/') {
             char *q = p - 2;
             while (q >= absolute_path && *q != '/') {
                 q--;
@@ -58,7 +59,7 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
             *p = '\0';
         }
     }
-    
+
     path_len = strlen(absolute_path);
     if (path_len >= 4) {
         p = absolute_path + path_len - 3;

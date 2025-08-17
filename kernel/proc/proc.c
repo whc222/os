@@ -192,7 +192,7 @@ static void freeproc(struct proc *p) {
     p->trapframe = 0;
 
     // Clean up VMA mappings
-    for(int i = 0; i < NVMA; i++) {
+    for (int i = 0; i < NVMA; i++) {
         struct vma *v = &p->vmas[i];
         if (v->valid) {
             vmaunmap(p->pagetable, v->addr, v->length, v);
@@ -205,8 +205,7 @@ static void freeproc(struct proc *p) {
 
     sig_cleanup(p);
 
-    if (p->pagetable)
-        proc_freepagetable(p->pagetable, p->sz);
+    if (p->pagetable) proc_freepagetable(p->pagetable, p->sz);
     p->pagetable = 0;
     p->sz = 0;
     p->pid = 0;
@@ -220,81 +219,71 @@ static void freeproc(struct proc *p) {
 
 // Create a user page table for a given process, with no user memory,
 // but with trampoline and trapframe pages.
-pagetable_t
-proc_pagetable(struct proc *p)
-{
-  pagetable_t pagetable;
+pagetable_t proc_pagetable(struct proc *p) {
+    pagetable_t pagetable;
 
-  // An empty page table.
-  pagetable = uvmcreate();
-  if(pagetable == 0)
-    return 0;
+    // An empty page table.
+    pagetable = uvmcreate();
+    if (pagetable == 0) return 0;
 #ifdef RISCV
-  // map the trampoline code (for system call return)
-  // at the highest user virtual address.
-  // only the supervisor uses it, on the way
-  // to/from user space, so not PTE_U.
-  if(mappages(pagetable, TRAMPOLINE, PGSIZE,
-              (uint64)trampoline, PTE_R | PTE_X) < 0){
-    uvmfree(pagetable, 0);
-    return 0;
-  }
+    // map the trampoline code (for system call return)
+    // at the highest user virtual address.
+    // only the supervisor uses it, on the way
+    // to/from user space, so not PTE_U.
+    if (mappages(pagetable, TRAMPOLINE, PGSIZE, (uint64)trampoline, PTE_R | PTE_X) < 0) {
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 
-  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
-            (uint64)sig_trampoline, PTE_R | PTE_X | PTE_U) < 0) {
-    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-            }
+    if (mappages(pagetable, SIG_TRAMPOLINE, PGSIZE, (uint64)sig_trampoline, PTE_R | PTE_X | PTE_U) <
+        0) {
+        uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 
-  // map the trapframe page just below the trampoline page, for
-  // trampoline.S.
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
-              (uint64)(p->trapframe), PTE_R | PTE_W) < 0){
-    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
-    uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-  }
+    // map the trapframe page just below the trampoline page, for
+    // trampoline.S.
+    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe), PTE_R | PTE_W) < 0) {
+        uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+        uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 #elif defined(LOONGARCH)
 #ifdef LA2K1000
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
-              (uint64)(p->trapframe), PTE_P | PTE_W | PTE_MAT | PTE_D | PTE_U) < 0){
+    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe),
+                 PTE_P | PTE_W | PTE_MAT | PTE_D | PTE_U) < 0) {
 #else
-  if(mappages(pagetable, TRAPFRAME, PGSIZE,
-              (uint64)(p->trapframe), PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0){
+    if (mappages(pagetable, TRAPFRAME, PGSIZE, (uint64)(p->trapframe),
+                 PTE_NX | PTE_P | PTE_W | PTE_MAT | PTE_D) < 0) {
 #endif
-    uvmfree(pagetable, 0);
-    return 0;
-              }
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 
-
-  if(mappages(pagetable, SIG_TRAMPOLINE, PGSIZE,
-          (uint64)sig_trampoline, PTE_P | PTE_MAT | PTE_D | PTE_U) < 0) {
-    printf("Fail to map sig_trampoline\n");
-    uvmunmap(pagetable, TRAPFRAME, 1, 0);
-    uvmfree(pagetable, 0);
-    return 0;
-          }
-
+    if (mappages(pagetable, SIG_TRAMPOLINE, PGSIZE, (uint64)sig_trampoline,
+                 PTE_P | PTE_MAT | PTE_D | PTE_U) < 0) {
+        printf("Fail to map sig_trampoline\n");
+        uvmunmap(pagetable, TRAPFRAME, 1, 0);
+        uvmfree(pagetable, 0);
+        return 0;
+    }
 
 #endif
-  return pagetable;
+    return pagetable;
 }
 
 // Free a process's page table, and free the
 // physical memory it refers to.
-void
-proc_freepagetable(pagetable_t pagetable, uint64 sz)
-{
+void proc_freepagetable(pagetable_t pagetable, uint64 sz) {
 #ifdef RISCV
-  uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
 #endif
-  uvmunmap(pagetable, TRAPFRAME, 1, 0);
-  uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmunmap(pagetable, SIG_TRAMPOLINE, 1, 0);
 
-
-  uvmfree(pagetable, sz);
+    uvmfree(pagetable, sz);
 }
 
 // a user program that calls exec("/init")
@@ -418,7 +407,7 @@ int fork(void) {
 
     // Cause fork to return 0 in the child.
     np->trapframe->a0 = 0;
-    
+
     np->clear_child_tid = 0;
     np->robust_list_head = 0;
     np->uid = p->uid;
@@ -434,12 +423,12 @@ int fork(void) {
 
     // Copy VMA regions
     for (i = 0; i < NVMA; i++) {
-        if(p->vmas[i].valid) {
+        if (p->vmas[i].valid) {
             np->vmas[i] = p->vmas[i];
             if (p->vmas[i].f != NULL) {
                 get_fops()->dup(p->vmas[i].f);
             }
-          }
+        }
     }
 
     np->cwd.fs = p->cwd.fs;
@@ -491,11 +480,9 @@ int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint
         np->trapframe->sp = (uint64)stack;
     }
 
-    if(flags & CLONE_SETTLS)
-        p->trapframe->tp = tls;
+    if (flags & CLONE_SETTLS) p->trapframe->tp = tls;
 
-    if(flags & CLONE_PARENT_SETTID)
-        copyout(p->pagetable, ptid, (char*)&p->pid, sizeof(int));
+    if (flags & CLONE_PARENT_SETTID) copyout(p->pagetable, ptid, (char *)&p->pid, sizeof(int));
 
     // Handle file descriptors based on flags
     if (!(flags & CLONE_FILES)) {
@@ -516,19 +503,19 @@ int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint
         }
     }
 
-    for(i = 0; i < NVMA; ++i) {
-        if(p->vmas[i].valid) {
-          if(!(flags & CLONE_VM)) {
-            memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
-            if (p->vmas[i].f != NULL) {
-                get_fops()->dup(p->vmas[i].f);
-            }
+    for (i = 0; i < NVMA; ++i) {
+        if (p->vmas[i].valid) {
+            if (!(flags & CLONE_VM)) {
+                memmove(&np->vmas[i], &p->vmas[i], sizeof(p->vmas[i]));
+                if (p->vmas[i].f != NULL) {
+                    get_fops()->dup(p->vmas[i].f);
+                }
             } else {
-            np->vmas[i] = p->vmas[i];
-            if (p->vmas[i].f != NULL) {
-                get_fops()->dup(p->vmas[i].f);
+                np->vmas[i] = p->vmas[i];
+                if (p->vmas[i].f != NULL) {
+                    get_fops()->dup(p->vmas[i].f);
+                }
             }
-          }
         }
     }
 
@@ -607,7 +594,7 @@ void exit(int status) {
         }
     }
 
-    for(int i = 0; i < NVMA; i++) {
+    for (int i = 0; i < NVMA; i++) {
         struct vma *v = &p->vmas[i];
         if (v->valid) {
             vmaunmap(p->pagetable, v->addr, v->length, v);
@@ -632,7 +619,7 @@ void exit(int status) {
 
     if (p->clear_child_tid) {
         int clear = 0;
-        copyout(p->pagetable, p->clear_child_tid, (char*)&clear, sizeof(clear));
+        copyout(p->pagetable, p->clear_child_tid, (char *)&clear, sizeof(clear));
         p->clear_child_tid = 0;
     }
 
@@ -802,7 +789,7 @@ int wait4(int pid, uint64 wstatus_addr, int options) {
     for (;;) {
         havekids = 0;
         found_pid = 0;
-        
+
         for (pp = proc; pp < &proc[NPROC]; pp++) {
             if (pp->parent == p) {
                 acquire(&pp->lock);
@@ -835,18 +822,18 @@ int wait4(int pid, uint64 wstatus_addr, int options) {
                 release(&pp->lock);
             }
         }
-               
+
         if (!havekids) {
             release(&wait_lock);
             return -ECHILD;
         }
-        
+
         // If WNOHANG is set and no children are ready, return 0
         if (options & WNOHANG) {
             release(&wait_lock);
             return 0;
         }
-        
+
         if (killed(p)) {
             release(&wait_lock);
             return -1;
@@ -895,7 +882,6 @@ void scheduler(void) {
     }
 }
 
-
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores
 // intena because intena is a property of this
@@ -938,7 +924,7 @@ void forkret(void) {
     // Still holding p->lock from scheduler.
     release(&myproc()->lock);
 
-    #ifndef LA2K1000
+#ifndef LA2K1000
     if (first) {
         // File system initialization must be run in the context of a
         // regular process (e.g., because it calls sleep), and thus cannot
@@ -946,13 +932,13 @@ void forkret(void) {
         first = 0;
         filesystem_init();
     }
-    #else
+#else
     // LA2K1000: 同样在首次进入进程上下文时完成文件系统挂载与 cwd 初始化
     if (first) {
         first = 0;
         filesystem_init();
     }
-    #endif
+#endif
 
 #ifdef LA2K1000
     // Quiet 2K1000: avoid stray UART chars before usertrapret
@@ -1088,19 +1074,17 @@ void procdump(void) {
     }
 }
 
-uint64
-countprocs(void)
-{
-  struct proc *p;
-  uint64 count = 0;
-  
-  for(p = proc; p < &proc[NPROC]; p++){
-    acquire(&p->lock);
-    if(p->state != UNUSED) {
-      count++;
+uint64 countprocs(void) {
+    struct proc *p;
+    uint64 count = 0;
+
+    for (p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if (p->state != UNUSED) {
+            count++;
+        }
+        release(&p->lock);
     }
-    release(&p->lock);
-  }
-  
-  return count;
+
+    return count;
 }

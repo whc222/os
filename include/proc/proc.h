@@ -3,8 +3,8 @@
 #include "fs/vfs/file.h"
 #include "time.h"
 
-#define S_ISUID  04000  // set-user-ID bit
-#define S_ISGID  02000  // set-group-ID bit
+#define S_ISUID 04000  // set-user-ID bit
+#define S_ISGID 02000  // set-group-ID bit
 
 // Saved registers for kernel context switches.
 #ifdef RISCV
@@ -147,10 +147,10 @@ struct trapframe {
 };
 #endif
 
-struct sysinfo{
-    uint64 uptime;  // System uptime
-    uint64 freeram; // Free memory
-    uint64 procs;   // Number of processes
+struct sysinfo {
+    uint64 uptime;   // System uptime
+    uint64 freeram;  // Free memory
+    uint64 procs;    // Number of processes
 };
 
 #include "signal.h"
@@ -192,18 +192,18 @@ struct proc {
     struct file_vnode cwd;        // Current directory
     char name[16];                // Process name (debugging)
     struct vma vmas[NVMA];        // Virtual Memory Areas for mmap
-    uint64 clear_child_tid;         // Clear child tid
-    uint64 robust_list_head;        // Robust futex list head
-    int uid;                 // Real user ID
-    int euid;                // Effective user ID
-    int suid;                // Saved set-user-ID
-    int gid;                 // Real group ID
-    int egid;                // Effective group ID
-    int sgid;                // Saved set-group-ID
+    uint64 clear_child_tid;       // Clear child tid
+    uint64 robust_list_head;      // Robust futex list head
+    int uid;                      // Real user ID
+    int euid;                     // Effective user ID
+    int suid;                     // Saved set-user-ID
+    int gid;                      // Real group ID
+    int egid;                     // Effective group ID
+    int sgid;                     // Saved set-group-ID
 
     // Signal related
-    sigset_t sig_blocked;              // Signal mask
-    uint64 sig_pending;                // Pending signal bitmap
+    sigset_t sig_blocked;               // Signal mask
+    uint64 sig_pending;                 // Pending signal bitmap
     struct sig_handlers *sig_handlers;  // Signal handler table
     struct sig_context *sig_context;    // Signal handling context stack
 };

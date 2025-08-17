@@ -193,7 +193,7 @@ static int putchar_to_buf(char *buf, int bufsize, int *pos, char c) {
 static int puts_to_buf(char *buf, int bufsize, int *pos, const char *s) {
     int written = 0;
     if (!s) s = "(null)";
-    
+
     while (*s && *pos < bufsize - 1) {
         buf[(*pos)++] = *s++;
         written++;
@@ -203,14 +203,14 @@ static int puts_to_buf(char *buf, int bufsize, int *pos, const char *s) {
 
 int snprintf(char *str, size_t size, const char *fmt, ...) {
     va_list ap;
-    int pos = 0;  // 当前写入位置
+    int pos = 0;     // 当前写入位置
     int needed = 0;  // 总共需要的字符数
     int i;
-    
+
     if (!str || size == 0) return 0;
-    
+
     va_start(ap, fmt);
-    
+
     for (i = 0; fmt[i] != 0; i++) {
         if (fmt[i] != '%') {
             if (putchar_to_buf(str, size, &pos, fmt[i])) {
@@ -220,14 +220,14 @@ int snprintf(char *str, size_t size, const char *fmt, ...) {
             }
             continue;
         }
-        
-        i++; // 跳过 '%'
+
+        i++;  // 跳过 '%'
         int c0 = fmt[i] & 0xff;
         int c1 = 0, c2 = 0;
-        
+
         if (c0) c1 = fmt[i + 1] & 0xff;
         if (c1) c2 = fmt[i + 2] & 0xff;
-        
+
         // 处理格式说明符（复用 printf.c 的逻辑）
         if (c0 == 'd') {
             int written = printint_to_buf(str, size, &pos, va_arg(ap, int), 10, 1);
@@ -263,7 +263,7 @@ int snprintf(char *str, size_t size, const char *fmt, ...) {
             needed += written;
             i += 2;
         } else if (c0 == 's') {
-            char *s = va_arg(ap, char*);
+            char *s = va_arg(ap, char *);
             int written = puts_to_buf(str, size, &pos, s);
             needed += written;
         } else if (c0 == 'c') {
@@ -287,10 +287,10 @@ int snprintf(char *str, size_t size, const char *fmt, ...) {
             if (putchar_to_buf(str, size, &pos, c0)) needed++;
         }
     }
-    
+
     // 确保字符串以 null 结尾
     str[pos] = '\0';
-    
+
     va_end(ap);
     return needed;
 }

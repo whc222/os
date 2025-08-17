@@ -43,13 +43,12 @@
 #define PLIC_PRIORITY (PLIC + 0x0)
 #define PLIC_PENDING (PLIC + 0x1000)
 // VF2 S-mode context windows (align with reference project layout)
-#define PLIC_MENABLE(hart)   (PLIC + 0x2000   + ((hart) - 1) * 0x100)
-#define PLIC_SENABLE(hart)   (PLIC + 0x2100   + ((hart) - 1) * 0x100)
+#define PLIC_MENABLE(hart) (PLIC + 0x2000 + ((hart) - 1) * 0x100)
+#define PLIC_SENABLE(hart) (PLIC + 0x2100 + ((hart) - 1) * 0x100)
 #define PLIC_MPRIORITY(hart) (PLIC + 0x200000 + ((hart) - 1) * 0x2000)
 #define PLIC_SPRIORITY(hart) (PLIC + 0x202000 + ((hart) - 1) * 0x2000)
-#define PLIC_MCLAIM(hart)    (PLIC + 0x200004 + ((hart) - 1) * 0x2000)
-#define PLIC_SCLAIM(hart)    (PLIC + 0x202004 + ((hart) - 1) * 0x2000)
-
+#define PLIC_MCLAIM(hart) (PLIC + 0x200004 + ((hart) - 1) * 0x2000)
+#define PLIC_SCLAIM(hart) (PLIC + 0x202004 + ((hart) - 1) * 0x2000)
 
 // VF2 kernel base address (loaded by u-boot at 0x80400000)
 #define KERNBASE 0x80400000
@@ -61,7 +60,7 @@
 #define USTACK_GURAD_PAGE (USTACK - PGSIZE)
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 #define KSTACK(p) (TRAMPOLINE - ((p) + 1) * 4 * PGSIZE)
-#define SIG_TRAMPOLINE   (TRAMPOLINE - PGSIZE)
+#define SIG_TRAMPOLINE (TRAMPOLINE - PGSIZE)
 #define TRAPFRAME (SIG_TRAMPOLINE - PGSIZE)
 #define MMAPEND TRAPFRAME
 
@@ -110,7 +109,7 @@
 // each surrounded by invalid guard pages.
 #define KSTACK(p) (TRAMPOLINE - ((p) + 1) * 4 * PGSIZE)
 
-#define SIG_TRAMPOLINE   (TRAMPOLINE - PGSIZE)
+#define SIG_TRAMPOLINE (TRAMPOLINE - PGSIZE)
 
 // User memory layout.
 // Address zero first:
@@ -129,9 +128,9 @@
 // Physical memory layout (LoongArch)
 
 // LoongArch direct-map windows
-#define DMWIN_MASK       0x9000000000000000
-#define DMWIN1_MASK      0x8000000000000000
-#define VIRT_DMWIN_MASK  0xf000000000000000
+#define DMWIN_MASK 0x9000000000000000
+#define DMWIN1_MASK 0x8000000000000000
+#define VIRT_DMWIN_MASK 0xf000000000000000
 
 #define VIRT2PHY(addr) ((addr) & ~VIRT_DMWIN_MASK)
 
@@ -141,27 +140,27 @@
 
 // UART 与中断编号（IOINTC 提供 UART0=2，定时器仍用 5）
 // 早期阶段优先走 DMWIN1(0x8...) 非缓存直映，避免 0x9... 触发 TLB 异常
-#define UART0      (LA2K1000_UART0_BASE | DMWIN1_MASK)
-#define UART0_IRQ  LA2K1000_UART0_IRQ
-#define CLOCK_IRQ  5
+#define UART0 (LA2K1000_UART0_BASE | DMWIN1_MASK)
+#define UART0_IRQ LA2K1000_UART0_IRQ
+#define CLOCK_IRQ 5
 
 // 物理内存直映区（教学 OS 约定）
 #define PHYSBASE (0x90000000UL | DMWIN_MASK)
-#define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
+#define PHYSTOP (PHYSBASE + 512 * 1024 * 1024)
 
 // 39位地址空间最大值 (2^39 - 1)
 #define MAXVA_39BIT (1ULL << 39)
 
 // 用户/内核栈与陷阱帧布局（2K1000：启用39位高位使用）
-#define TRAPFRAME (MAXVA_39BIT - PGSIZE)                    // 39位地址空间顶部下方一页
-#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)               // 信号跳板页
+#define TRAPFRAME (MAXVA_39BIT - PGSIZE)     // 39位地址空间顶部下方一页
+#define SIG_TRAMPOLINE (TRAPFRAME - PGSIZE)  // 信号跳板页
 
 #define USTACK_PAGE 32
-#define USTACK_TOP (SIG_TRAMPOLINE)                         // 栈顶紧贴信号跳板页下方
-#define USTACK (USTACK_TOP - USTACK_PAGE * PGSIZE)          // 用户栈空间
-#define USTACK_GURAD_PAGE (USTACK - PGSIZE)                 // 栈保护页
+#define USTACK_TOP (SIG_TRAMPOLINE)                 // 栈顶紧贴信号跳板页下方
+#define USTACK (USTACK_TOP - USTACK_PAGE * PGSIZE)  // 用户栈空间
+#define USTACK_GURAD_PAGE (USTACK - PGSIZE)         // 栈保护页
 
-#define MMAPEND (USTACK)                                    // mmap 空间位于栈之下
+#define MMAPEND (USTACK)  // mmap 空间位于栈之下
 
 // 每进程内核栈（使用高位地址空间）
 #define KSTACK(p) (TRAPFRAME - ((p) + 1) * 2 * PGSIZE)
@@ -182,16 +181,16 @@
 /* ============== LS7A registers =============== */
 #define LS7A_PCH_REG_BASE (0x10000000UL | DMWIN_MASK)
 
-#define LS7A_INT_MASK_REG   LS7A_PCH_REG_BASE + 0x020
-#define LS7A_INT_EDGE_REG   LS7A_PCH_REG_BASE + 0x060
-#define LS7A_INT_CLEAR_REG  LS7A_PCH_REG_BASE + 0x080
+#define LS7A_INT_MASK_REG LS7A_PCH_REG_BASE + 0x020
+#define LS7A_INT_EDGE_REG LS7A_PCH_REG_BASE + 0x060
+#define LS7A_INT_CLEAR_REG LS7A_PCH_REG_BASE + 0x080
 #define LS7A_INT_HTMSI_VEC_REG LS7A_PCH_REG_BASE + 0x200
 #define LS7A_INT_STATUS_REG LS7A_PCH_REG_BASE + 0x3a0
-#define LS7A_INT_POL_REG    LS7A_PCH_REG_BASE + 0x3e0
+#define LS7A_INT_POL_REG LS7A_PCH_REG_BASE + 0x3e0
 
 // the kernel expects there to be RAM for use by user pages from PHYSBASE to PHYSTOP
 #define PHYSBASE (0x90000000UL | DMWIN_MASK)
-#define PHYSTOP  (PHYSBASE + 512 * 1024 * 1024)
+#define PHYSTOP (PHYSBASE + 512 * 1024 * 1024)
 
 #define USTACK_PAGE 32
 #define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
@@ -203,12 +202,12 @@
 
 // User memory layout（见注释）
 #define TRAPFRAME (MAXVA - PGSIZE)
-#define SIG_TRAMPOLINE   (TRAPFRAME - PGSIZE)
+#define SIG_TRAMPOLINE (TRAPFRAME - PGSIZE)
 
 #define MMAPEND SIG_TRAMPOLINE
 
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
 
-#endif // LA2K1000
+#endif  // LA2K1000
 
 #endif

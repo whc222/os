@@ -42,21 +42,21 @@
 #define MCR 4                    // modem control register
 #define MCR_DTR (1 << 0)
 #define MCR_RTS (1 << 1)
-#define MCR_OUT2 (1 << 3)        // required on some 16550 to enable IRQ output
-#define LSR 5                    // line status register
-#define LSR_RX_READY (1 << 0)    // input is waiting to be read from RHR
-#define LSR_TX_IDLE (1 << 5)     // THR can accept another character to send
+#define MCR_OUT2 (1 << 3)      // required on some 16550 to enable IRQ output
+#define LSR 5                  // line status register
+#define LSR_RX_READY (1 << 0)  // input is waiting to be read from RHR
+#define LSR_TX_IDLE (1 << 5)   // THR can accept another character to send
 #ifdef VF2
 // VF2: extra 16550 registers/values used for robust IRQ draining
-#define MSR 6                    // modem status register
+#define MSR 6  // modem status register
 // IIR (a.k.a. ISR) decoding
-#define IIR_INT_PENDING   0x01   // bit0=1 means no pending
-#define IIR_ID_MASK       0x0E
-#define IIR_ID_MODEM      0x00   // 000: modem status
-#define IIR_ID_THRE       0x02   // 010: THR empty
-#define IIR_ID_RDA        0x04   // 100: received data available
-#define IIR_ID_LS         0x06   // 110: line status
-#define IIR_ID_RX_TIMEOUT 0x0C   // 1100: character timeout
+#define IIR_INT_PENDING 0x01  // bit0=1 means no pending
+#define IIR_ID_MASK 0x0E
+#define IIR_ID_MODEM 0x00       // 000: modem status
+#define IIR_ID_THRE 0x02        // 010: THR empty
+#define IIR_ID_RDA 0x04         // 100: received data available
+#define IIR_ID_LS 0x06          // 110: line status
+#define IIR_ID_RX_TIMEOUT 0x0C  // 1100: character timeout
 #endif
 
 #define ReadReg(reg) (*(Reg(reg)))
@@ -207,7 +207,7 @@ void uartintr(void) {
     // VF2: drain IIR sources to avoid THRE/LS/MDM storms
     while (1) {
         uint8 iir = ReadReg(ISR);
-        if (iir & IIR_INT_PENDING) break; // no pending
+        if (iir & IIR_INT_PENDING) break;  // no pending
         uint8 iid = iir & IIR_ID_MASK;
         switch (iid) {
             case IIR_ID_RDA:
@@ -251,4 +251,3 @@ void uartintr(void) {
     release(&uart_tx_lock);
 #endif
 }
-

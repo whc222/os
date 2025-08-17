@@ -30,7 +30,10 @@ static inline int k_str_contains(const char *s, const char *pat) {
     for (const char *p = s; *p; p++) {
         const char *a = p;
         const char *b = pat;
-        while (*a && *b && *a == *b) { a++; b++; }
+        while (*a && *b && *a == *b) {
+            a++;
+            b++;
+        }
         if (*b == '\0') return 1;
     }
     return 0;
@@ -66,19 +69,17 @@ int fdalloc(struct file *f) {
     return -1;
 }
 
-int
-fdalloc2(struct file *f, int start)
-{
-  int fd;
-  struct proc *p = myproc();
+int fdalloc2(struct file *f, int start) {
+    int fd;
+    struct proc *p = myproc();
 
-  for(fd = start; fd < NOFILE; fd++){
-    if(p->ofile[fd] == 0){
-      p->ofile[fd] = f;
-      return fd;
+    for (fd = start; fd < NOFILE; fd++) {
+        if (p->ofile[fd] == 0) {
+            p->ofile[fd] = f;
+            return fd;
+        }
     }
-  }
-  return -1;
+    return -1;
 }
 
 uint64 sys_dup(void) {
@@ -112,7 +113,7 @@ uint64 sys_pread64(void) {
     argint(2, &n);
     argaddr(3, &offset);
     if (argfd(0, 0, &f) < 0) return -1;
-    
+
     // pread64 requires user address handling
     if (f->f_type == FD_REG) {
         return vfs_ext_readat(f, 1, p, n, offset);
@@ -157,7 +158,7 @@ uint64 sys_statx(void) {
     int fd = -1;
     int flags = 0;
     int mask = 0;
-    int dirfd = -100; // AT_FDCWD by default
+    int dirfd = -100;  // AT_FDCWD by default
     char pathname[MAXPATH];
     int has_path = 0;
 
@@ -185,7 +186,8 @@ uint64 sys_statx(void) {
         get_absolute_path(pathname, base, absolute_path);
 
         if (strcmp(myproc()->name, "git") == 0) {
-            // printf("DEBUG: sys_statx PATH pid=%d dirfd=%d path='%s' abs='%s' flags=0x%x mask=0x%x\n", myproc()->pid, dirfd, pathname, absolute_path, flags, mask);
+            // printf("DEBUG: sys_statx PATH pid=%d dirfd=%d path='%s' abs='%s' flags=0x%x
+            // mask=0x%x\n", myproc()->pid, dirfd, pathname, absolute_path, flags, mask);
         }
 
         struct filesystem *fs = get_fs_from_path(absolute_path);
@@ -213,13 +215,14 @@ uint64 sys_statx(void) {
         stx.stx_blksize = kst.st_blksize;
         stx.stx_blocks = kst.st_blocks;
         // Report that we filled common fields
-        stx.stx_mask = 0x7ff; // broad mask; adequate for tools like git
+        stx.stx_mask = 0x7ff;  // broad mask; adequate for tools like git
 
         if (copyout(myproc()->pagetable, ust, (char *)&stx, sizeof(stx)) < 0) {
             return -1;
         }
         if (strcmp(myproc()->name, "git") == 0) {
-            // printf("DEBUG: sys_statx PATH ok abs='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n", absolute_path, stx.stx_mode, stx.stx_size, stx.stx_blksize, stx.stx_blocks);
+            // printf("DEBUG: sys_statx PATH ok abs='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n",
+            // absolute_path, stx.stx_mode, stx.stx_size, stx.stx_blksize, stx.stx_blocks);
         }
         return 0;
     }
@@ -227,7 +230,8 @@ uint64 sys_statx(void) {
     // Fallback: file-descriptor based statx (original behavior)
     if (argfd(0, &fd, &f) < 0) return -1;
     if (strcmp(myproc()->name, "git") == 0) {
-        // printf("DEBUG: sys_statx FD pid=%d fd=%d path='%s' flags=0x%x mask=0x%x\n", myproc()->pid, fd, f ? f->f_path : "<null>", flags, mask);
+        // printf("DEBUG: sys_statx FD pid=%d fd=%d path='%s' flags=0x%x mask=0x%x\n",
+        // myproc()->pid, fd, f ? f->f_path : "<null>", flags, mask);
     }
     int rc = get_fops()->statx(f, ust);
     if (strcmp(myproc()->name, "git") == 0) {
@@ -273,7 +277,8 @@ uint64 sys_linkat(void) {
         get_absolute_path(newpath, new_path, newpath_abs);
         int lr = vfs_ext_link(oldpath_abs, newpath_abs);
         if (strcmp(myproc()->name, "git") == 0) {
-          // printf("DEBUG: sys_linkat '%s' -> '%s' flags=%d ret=%d\n", oldpath_abs, newpath_abs, flags, lr);
+            // printf("DEBUG: sys_linkat '%s' -> '%s' flags=%d ret=%d\n", oldpath_abs, newpath_abs,
+            // flags, lr);
         }
         if (lr < 0) {
             return -1;
@@ -359,107 +364,108 @@ uint64 sys_mknod(void) {
     return -1;
 }
 
-uint64 sys_openat(void)
-{
-  char path[MAXPATH];
-  int fd, omode, flags, dirfd;
-  struct file *f;
-  uint64 upath_addr = 0;
+uint64 sys_openat(void) {
+    char path[MAXPATH];
+    int fd, omode, flags, dirfd;
+    struct file *f;
+    uint64 upath_addr = 0;
 
-  argint(0, &dirfd);
-  argaddr(1, &upath_addr); // raw user pointer for debug
-  argint(2, &flags);
-  argint(3, &omode);
+    argint(0, &dirfd);
+    argaddr(1, &upath_addr);  // raw user pointer for debug
+    argint(2, &flags);
+    argint(3, &omode);
 
-  if(argstr(1, path, MAXPATH) < 0) {
+    if (argstr(1, path, MAXPATH) < 0) {
+        return -1;
+    }
+
+    if (!strcmp(path, "console") || !strcmp(path, "/dev/console")) {
+        if ((f = filealloc()) == NULL || (fd = fdalloc(f)) < 0) {
+            return -1;
+        }
+        f->f_type = FD_DEVICE;
+        f->f_pos = 0;
+        f->f_major = 1;
+        f->f_flags = flags;
+        strcpy(f->f_path, "/console");
+        return fd;
+    }
+
+    if (!strcmp(path, "/proc/interrupts")) {
+        if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0) {
+            return -1;
+        }
+        f->f_type = FD_INTERRUPT;
+        f->f_pos = 0;
+        f->f_flags = flags;
+        strcpy(f->f_path, path);
+        return fd;
+    }
+
+    if (!strcmp(path, "/etc/localtime") || !strcmp(path, "/etc/adjtime") ||
+        !strcmp(path, "/proc/mounts") || !strcmp(path, "/proc/meminfo") ||
+        !strcmp(path, "/dev/rtc") || !strcmp(path, "/dev/rtc0") || !strcmp(path, "/dev/misc/rtc") ||
+        !strcmp(path, "/dev/null")) {
+        // sdcard doesn't have these files, we have to create them, or return dummy files instead
+        if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0) {
+            return -1;
+        }
+        // printf("%d\n", fd);
+        f->f_type = 9;
+        f->f_pos = 0;
+        f->f_flags = flags;
+        strcpy(f->f_path, path);
+        return fd;
+    }
+
+    if (!strcmp(path, "/dev/zero")) {
+        if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0) {
+            return -1;
+        }
+
+        f->f_type = 8;
+        f->f_pos = 0;
+        f->f_flags = flags;
+        strcpy(f->f_path, path);
+        return fd;
+    }
+
+    struct filesystem *fs = get_fs_from_path(path);
+    if (fs->type == EXT4) {
+        const char *dirpath =
+            (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
+        char absolute_path[MAXPATH] = {0};
+        get_absolute_path(path, dirpath, absolute_path);
+
+        if ((f = filealloc()) == 0) {
+            return -1;
+        }
+        int fd = -1;
+        if ((fd = fdalloc(f)) < 0) {
+            printf("fdalloc failed\n");
+            get_fops()->close(f);
+            return -1;
+        }
+        f->f_flags = flags;
+        f->f_mode = omode;
+        f->f_count = 1;
+        strcpy(f->f_path, absolute_path);
+
+        int rc = vfs_ext_openat(f);
+        if (rc < 0) {
+            get_fops()->close(f);
+            myproc()->ofile[fd] = 0;
+            if (!strcmp(path, "./mnt")) {
+                return 2;
+            }
+            if (!strcmp(path, "test_openat.txt")) {
+                return 4;
+            }
+            return rc;  // Return negative error code directly
+        }
+        return fd;
+    }
     return -1;
-  }
-
-  if (!strcmp(path, "console") || !strcmp(path, "/dev/console")) {
-    if ((f = filealloc()) == NULL || (fd = fdalloc(f)) < 0){
-      return -1;
-    }
-    f->f_type = FD_DEVICE;
-    f->f_pos = 0;
-    f->f_major = 1;
-    f->f_flags = flags;
-    strcpy(f->f_path, "/console");
-    return fd;
-  }
-
-  if (!strcmp(path, "/proc/interrupts")) {
-    if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0) {
-        return -1;
-    }
-    f->f_type = FD_INTERRUPT;
-    f->f_pos = 0;
-    f->f_flags = flags;
-    strcpy(f->f_path, path);
-    return fd;
-  } 
-
-  if(!strcmp(path, "/etc/localtime") || !strcmp(path, "/etc/adjtime") || !strcmp(path, "/proc/mounts") || !strcmp(path, "/proc/meminfo")
-     || !strcmp(path, "/dev/rtc") || !strcmp(path, "/dev/rtc0") || !strcmp(path, "/dev/misc/rtc") || !strcmp(path, "/dev/null")) {
-      // sdcard doesn't have these files, we have to create them, or return dummy files instead
-      if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0){
-        return -1;
-      }
-      // printf("%d\n", fd);
-      f->f_type = 9;
-      f->f_pos = 0;
-      f->f_flags = flags;
-      strcpy(f->f_path, path);
-      return fd;
-    }
-
-  if(!strcmp(path, "/dev/zero")){
-    if ((f = filealloc()) == NULL || (fd = fdalloc2(f, 0)) < 0){
-      return -1;
-    }
-
-    f->f_type = 8;
-    f->f_pos = 0;
-    f->f_flags = flags;
-    strcpy(f->f_path, path);
-    return fd;
-  }
-
-
-  struct filesystem *fs = get_fs_from_path(path);
-  if (fs->type == EXT4) {
-    const char *dirpath = (dirfd == AT_FDCWD) ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH] = {0};
-    get_absolute_path(path, dirpath, absolute_path);
-
-    if ((f = filealloc()) == 0) {
-      return -1;
-    }
-    int fd = -1;
-    if ((fd = fdalloc(f)) < 0) {
-      printf("fdalloc failed\n");
-      get_fops()->close(f);
-      return -1;
-    }
-    f->f_flags = flags;
-    f->f_mode = omode;
-    f->f_count = 1;
-    strcpy(f->f_path, absolute_path);
-
-    int rc = vfs_ext_openat(f);
-    if (rc < 0) {
-      get_fops()->close(f);
-      myproc()->ofile[fd] = 0;
-      if(!strcmp(path, "./mnt")) {
-          return 2;
-      }
-      if (!strcmp(path, "test_openat.txt")) {
-        return 4;
-      }
-      return rc;  // Return negative error code directly
-    }
-    return fd;
-  }
-  return -1;
 }
 
 uint64 sys_mkdirat(void) {
@@ -595,14 +601,14 @@ uint64 sys_execve(void) {
         for (; env_count < NELEM(envp) && envp[env_count]; env_count++) {
             char *e = envp[env_count];
             if (!e) break;
-            if (e[0]=='G' && e[1]=='I' && e[2]=='T' && e[3]=='_') {
+            if (e[0] == 'G' && e[1] == 'I' && e[2] == 'T' && e[3] == '_') {
                 if (!strncmp(e, "GIT_DIR=", 8)) have_git_dir = 1;
                 if (!strncmp(e, "GIT_WORK_TREE=", 14)) have_git_work_tree = 1;
                 if (!strncmp(e, "GIT_PAGER=", 10)) have_git_pager = 1;
             }
         }
 
-        int remaining = (int)NELEM(envp) - env_count - 1; // 预留一个NULL
+        int remaining = (int)NELEM(envp) - env_count - 1;  // 预留一个NULL
         if (remaining <= 0) break;
 
         char *cwd_buf = kalloc();
@@ -742,16 +748,17 @@ uint64 sys_getcwd(void) {
 
     char path[MAXPATH];
     strncpy(path, myproc()->cwd.path, MAXPATH);
-    int slen = strlen(path);           // exclude terminating NUL
+    int slen = strlen(path);  // exclude terminating NUL
     if (size <= 0 || slen + 1 > size) {
-        return -1; // ERANGE
+        return -1;  // ERANGE
     }
     if (copyout(myproc()->pagetable, buf, path, slen + 1) < 0) {
         return -1;
     }
     // DEBUG for git/busybox
     if (strcmp(myproc()->name, "git") == 0 || strcmp(myproc()->name, "busybox") == 0) {
-        // printf("DEBUG: sys_getcwd pid=%d name=%s cwd='%s' len=%d\n", myproc()->pid, myproc()->name, path, slen);
+        // printf("DEBUG: sys_getcwd pid=%d name=%s cwd='%s' len=%d\n", myproc()->pid,
+        // myproc()->name, path, slen);
     }
     // Linux ABI: return number of bytes in the pathname (excluding the terminating NUL)
     return slen;
@@ -833,135 +840,145 @@ uint64 sys_readlinkat(void) {
     argaddr(2, &ubuf);
     argint(3, &bufsize);
     if (argstr(1, path, MAXPATH) < 0) {
-      return -1;
+        return -1;
     }
-  // Special-case /proc/self/exe as non-existent in our kernel to avoid retries
-  if ((dirfd == AT_FDCWD && (path[0] == '/' && path[1]=='p' && path[2]=='r' && path[3]=='o' && path[4]=='c' && path[5]=='/' && path[6]=='s' && path[7]=='e' && path[8]=='l' && path[9]=='f' && path[10]=='/' && path[11]=='e' && path[12]=='x' && path[13]=='e' && path[14]=='\0')) ||
-      (path[0]=='.' && path[1]=='.')) {
-      // Let normal flow proceed; this guard avoids false positives
-  }
+    // Special-case /proc/self/exe as non-existent in our kernel to avoid retries
+    if ((dirfd == AT_FDCWD &&
+         (path[0] == '/' && path[1] == 'p' && path[2] == 'r' && path[3] == 'o' && path[4] == 'c' &&
+          path[5] == '/' && path[6] == 's' && path[7] == 'e' && path[8] == 'l' && path[9] == 'f' &&
+          path[10] == '/' && path[11] == 'e' && path[12] == 'x' && path[13] == 'e' &&
+          path[14] == '\0')) ||
+        (path[0] == '.' && path[1] == '.')) {
+        // Let normal flow proceed; this guard avoids false positives
+    }
     const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-    char absolute_path[MAXPATH]={0};
+    char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    // printf("DEBUG: sys_readlinkat path='%s' (abs='%s'), bufsize=%d\n", path, absolute_path, bufsize);
+    // printf("DEBUG: sys_readlinkat path='%s' (abs='%s'), bufsize=%d\n", path, absolute_path,
+    // bufsize);
     int n = vfs_ext_readlink(absolute_path, ubuf, bufsize);
-  if (n < 0) {
-      // printf("DEBUG: sys_readlinkat failed for '%s' rc=%d\n", absolute_path, n);
-      // Propagate negative errno directly (Linux ABI)
-      return n;
-  }
+    if (n < 0) {
+        // printf("DEBUG: sys_readlinkat failed for '%s' rc=%d\n", absolute_path, n);
+        // Propagate negative errno directly (Linux ABI)
+        return n;
+    }
     // printf("DEBUG: sys_readlinkat success for '%s', n=%d\n", absolute_path, n);
     // Return number of bytes copied into ubuf
     return n;
-  }
+}
 
-  uint64 sys_ioctl(void) {
+uint64 sys_ioctl(void) {
     int fd;
     struct file *f;
     int request;
     uint64 arg;
     if (argfd(0, &fd, &f) < 0) {
-      return -1;
+        return -1;
     }
     argint(1, &request);
     argaddr(2, &arg);
     switch (request) {
-      case TIOCGWINSZ:
-        {
-          struct winsize ws;
-          ws.ws_col = 80;
-          ws.ws_row = 24;
-          if (copyout(myproc()->pagetable, arg, (char*)&ws, sizeof(ws)) < 0)
-            return -1;
-        }
-        break;
-      default:
-        return 0;
+        case TIOCGWINSZ: {
+            struct winsize ws;
+            ws.ws_col = 80;
+            ws.ws_row = 24;
+            if (copyout(myproc()->pagetable, arg, (char *)&ws, sizeof(ws)) < 0) return -1;
+        } break;
+        default:
+            return 0;
     }
     return 0;
-  }
+}
 
-  uint64 sys_faccessat(void) {
+uint64 sys_faccessat(void) {
     int dirfd, mode, flags;
     char path[MAXPATH];
     argint(0, &dirfd);
     argint(2, &mode);
     argint(3, &flags);
     if (argstr(1, path, MAXPATH) < 0) {
-      return -1;
+        return -1;
     }
-    const char *dirpath = dirfd == AT_FDCWD ? myproc() -> cwd.path : myproc() -> ofile[dirfd]->f_path;
+    const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
     // Minimal Linux-like behavior: if file does not exist, return -ENOENT; else check mode bits.
     if (strcmp(myproc()->name, "git") == 0) {
-      int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
-                           (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
-                            (absolute_path[5]=='\0' || absolute_path[5]=='/'));
-      if (is_git_related) {
-        // printf("DEBUG: sys_faccessat ENTER path='%s' abs='%s' mode=0x%x flags=0x%x\n", path, absolute_path, mode, flags);
-      }
+        int is_git_related =
+            (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+            (absolute_path[0] == '/' && absolute_path[1] == 'm' && absolute_path[2] == 'u' &&
+             absolute_path[3] == 's' && absolute_path[4] == 'l' &&
+             (absolute_path[5] == '\0' || absolute_path[5] == '/'));
+        if (is_git_related) {
+            // printf("DEBUG: sys_faccessat ENTER path='%s' abs='%s' mode=0x%x flags=0x%x\n", path,
+            // absolute_path, mode, flags);
+        }
     }
     struct kstat st;
     int r = vfs_ext_stat(absolute_path, &st);
     if (r < 0) {
-      if (strcmp(myproc()->name, "git") == 0) {
-        int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
-                             (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
-                              (absolute_path[5]=='\0' || absolute_path[5]=='/'));
-        if (is_git_related) {
-          // printf("DEBUG: sys_faccessat STAT FAIL abs='%s' rc=%d\n", absolute_path, r);
+        if (strcmp(myproc()->name, "git") == 0) {
+            int is_git_related =
+                (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+                (absolute_path[0] == '/' && absolute_path[1] == 'm' && absolute_path[2] == 'u' &&
+                 absolute_path[3] == 's' && absolute_path[4] == 'l' &&
+                 (absolute_path[5] == '\0' || absolute_path[5] == '/'));
+            if (is_git_related) {
+                // printf("DEBUG: sys_faccessat STAT FAIL abs='%s' rc=%d\n", absolute_path, r);
+            }
         }
-      }
-      return r; // e.g. -ENOENT
+        return r;  // e.g. -ENOENT
     }
     // If only F_OK requested, success
     if ((mode & 0x7) == 0) return 0;
     int perm = (int)(st.st_mode & 0777);
     int ok = 1;
-    if (mode & 0x4) { // R_OK
-      // treat any read bit as sufficient (root uid=0)
-      if ((perm & 0444) == 0) ok = 0;
+    if (mode & 0x4) {  // R_OK
+        // treat any read bit as sufficient (root uid=0)
+        if ((perm & 0444) == 0) ok = 0;
     }
-    if (mode & 0x2) { // W_OK
-      if ((perm & 0222) == 0) ok = 0;
+    if (mode & 0x2) {  // W_OK
+        if ((perm & 0222) == 0) ok = 0;
     }
-    if (mode & 0x1) { // X_OK
-      if ((perm & 0111) == 0) ok = 0;
+    if (mode & 0x1) {  // X_OK
+        if ((perm & 0111) == 0) ok = 0;
     }
     if (strcmp(myproc()->name, "git") == 0) {
-      int is_git_related = (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
-                           (absolute_path[0]=='/' && absolute_path[1]=='m' && absolute_path[2]=='u' && absolute_path[3]=='s' && absolute_path[4]=='l' &&
-                            (absolute_path[5]=='\0' || absolute_path[5]=='/'));
-      if (is_git_related) {
-        // printf("DEBUG: sys_faccessat CHECK abs='%s' perm=0%o need=0x%x ok=%d\n", absolute_path, (int)(st.st_mode & 0777), (mode & 0x7), ok);
-      }
+        int is_git_related =
+            (path[0] == '.') || k_str_contains(absolute_path, "/.git") ||
+            (absolute_path[0] == '/' && absolute_path[1] == 'm' && absolute_path[2] == 'u' &&
+             absolute_path[3] == 's' && absolute_path[4] == 'l' &&
+             (absolute_path[5] == '\0' || absolute_path[5] == '/'));
+        if (is_git_related) {
+            // printf("DEBUG: sys_faccessat CHECK abs='%s' perm=0%o need=0x%x ok=%d\n",
+            // absolute_path, (int)(st.st_mode & 0777), (mode & 0x7), ok);
+        }
     }
-    if (!ok) return -13; // -EACCES
+    if (!ok) return -13;  // -EACCES
     return 0;
-  }
+}
 
 uint64 sys_utimensat(void) {
     int dirfd, flags;
     char path[MAXPATH];
     uint64 times_addr;
-    
+
     argint(0, &dirfd);
     argaddr(2, &times_addr);
     argint(3, &flags);
-    
+
     if (argstr(1, path, MAXPATH) < 0) {
         return -1;
     }
-    
+
     // Check dirfd validity
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
         return -1;
     }
-    
+
     struct timespec times[2];
     if (times_addr != 0) {
-        if (copyin(myproc()->pagetable, (char*)times, times_addr, sizeof(times)) < 0) {
+        if (copyin(myproc()->pagetable, (char *)times, times_addr, sizeof(times)) < 0) {
             return -1;
         }
     } else {
@@ -970,11 +987,11 @@ uint64 sys_utimensat(void) {
         times[0] = TIME2TIMESPEC(current_time);
         times[1] = TIME2TIMESPEC(current_time);
     }
-    
+
     const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    
+
     // For busybox compatibility, we'll return success
     // In a full implementation, we would update file timestamps
     return 0;
@@ -984,21 +1001,22 @@ uint64 sys_readv(void) {
     struct file *f;
     uint64 iov_addr;
     int iovcnt;
-    
+
     if (argfd(0, 0, &f) < 0) return -1;
     argaddr(1, &iov_addr);
     argint(2, &iovcnt);
-    
+
     if (iovcnt <= 0 || iovcnt > 1024) return -1;
-    
+
     // Use the iovec structure from file.h
-    struct iovec iov[iovcnt > 64 ? 64 : iovcnt]; // Limit stack usage
+    struct iovec iov[iovcnt > 64 ? 64 : iovcnt];  // Limit stack usage
     int actual_iovcnt = iovcnt > 64 ? 64 : iovcnt;
-    
-    if (copyin(myproc()->pagetable, (char*)iov, iov_addr, sizeof(struct iovec) * actual_iovcnt) < 0) {
+
+    if (copyin(myproc()->pagetable, (char *)iov, iov_addr, sizeof(struct iovec) * actual_iovcnt) <
+        0) {
         return -1;
     }
-    
+
     uint64 total = 0;
     for (int i = 0; i < actual_iovcnt; i++) {
         if (iov[i].iov_len > 0) {
@@ -1015,11 +1033,11 @@ uint64 sys_lseek(void) {
     struct file *f;
     int offset;
     int whence;
-    
+
     if (argfd(0, 0, &f) < 0) return -1;
     argint(1, &offset);
     argint(2, &whence);
-    
+
     int result = vfs_ext_lseek(f, offset, whence);
     // printf("sys_lseek: fd=%p, offset=%d, whence=%d, result=%d\n", f, offset, whence, result);
     return result;
@@ -1028,26 +1046,30 @@ uint64 sys_lseek(void) {
 uint64 sys_renameat2(void) {
     int olddirfd, newdirfd, flags;
     char oldpath[MAXPATH], newpath[MAXPATH];
-    
+
     argint(0, &olddirfd);
     argint(2, &newdirfd);
     argint(4, &flags);
-    
+
     if (argstr(1, oldpath, MAXPATH) < 0 || argstr(3, newpath, MAXPATH) < 0) {
         return -1;
     }
-    
+
     // Check dirfd validity
-    if (olddirfd != AT_FDCWD && (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
+    if (olddirfd != AT_FDCWD &&
+        (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
         return -1;
     }
-    if (newdirfd != AT_FDCWD && (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
+    if (newdirfd != AT_FDCWD &&
+        (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
         return -1;
     }
-    
-    const char *old_dirpath = olddirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[olddirfd]->f_path;
-    const char *new_dirpath = newdirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[newdirfd]->f_path;
-    
+
+    const char *old_dirpath =
+        olddirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[olddirfd]->f_path;
+    const char *new_dirpath =
+        newdirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[newdirfd]->f_path;
+
     char oldpath_abs[MAXPATH] = {0};
     char newpath_abs[MAXPATH] = {0};
     get_absolute_path(oldpath, old_dirpath, oldpath_abs);
@@ -1060,21 +1082,21 @@ uint64 sys_renameat2(void) {
     if (!strcmp(oldpath_abs, "/proc/interrupts")) {
         return -1;
     }
-    
+
     struct filesystem *fs = get_fs_from_path(oldpath_abs);
     if (fs == NULL) {
         printf("renameat2: get_fs_from_path failed for %s\n", oldpath_abs);
         return -1;
     }
-    
+
     if (fs->type == EXT4) {
         // If target file exists and flags don't prevent overwriting, delete it first
         if (flags == 0) {
             // For flags=0, we should allow overwriting (standard rename behavior)
             // First try to delete the target file if it exists
-            vfs_ext_rm(newpath_abs); // Ignore errors, file might not exist
+            vfs_ext_rm(newpath_abs);  // Ignore errors, file might not exist
         }
-        
+
         int ret = vfs_ext_frename(oldpath_abs, newpath_abs);
         if (strcmp(myproc()->name, "git") == 0) {
             // printf("DEBUG: sys_renameat2 result=%d\n", ret);
@@ -1102,8 +1124,7 @@ uint64 sys_symlinkat(void) {
     }
 
     // Resolve linkpath against dirfd (or cwd when AT_FDCWD)
-    const char *base = (dirfd == AT_FDCWD) ? myproc()->cwd.path
-                                           : myproc()->ofile[dirfd]->f_path;
+    const char *base = (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char abs_link[MAXPATH] = {0};
     get_absolute_path(linkpath, base, abs_link);
 
@@ -1137,7 +1158,8 @@ uint64 sys_splice(void) {
 
     if (argfd(0, &fd_in, &f_in) < 0 || argfd(2, &fd_out, &f_out) < 0) return -1;
 
-    if (!((f_in->f_type == FD_PIPE && f_out->f_type == FD_REG) || (f_in->f_type == FD_REG && f_out->f_type == FD_PIPE))) {
+    if (!((f_in->f_type == FD_PIPE && f_out->f_type == FD_REG) ||
+          (f_in->f_type == FD_REG && f_out->f_type == FD_PIPE))) {
         return -1;
     }
 
@@ -1174,7 +1196,7 @@ uint64 sys_splice(void) {
 
         if (off_in > st.st_size) {
             kfree(buf);
-            return 0; // 
+            return 0;  //
         }
 
         if (off_in + remaining > st.st_size) {
@@ -1196,12 +1218,11 @@ uint64 sys_splice(void) {
             if (bytes_written < bytes_read) break;
         }
 
-        if (copyout(p->pagetable, off_in_addr, (char*)&off_in, sizeof(off_t)) < 0) {
+        if (copyout(p->pagetable, off_in_addr, (char *)&off_in, sizeof(off_t)) < 0) {
             kfree(buf);
             return -1;
         }
     } else {
-
         while (remaining > 0) {
             int chunk = remaining > PGSIZE ? PGSIZE : remaining;
 
@@ -1257,34 +1278,34 @@ uint64 sys_fchmodat(void) {
     int dirfd, flags;
     char path[MAXPATH];
     int mode;
-    
+
     argint(0, &dirfd);
     argint(2, &mode);
     argint(3, &flags);
-    
+
     if (argstr(1, path, MAXPATH) < 0) {
         return -1;
     }
-    
+
     // Check dirfd validity
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
         return -1;
     }
-    
+
     // Get the directory path
     const char *dirpath = dirfd == AT_FDCWD ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    
+
     // printf("fchmodat: path=%s, absolute_path=%s, mode=%d\n", path, absolute_path, mode);
-    
+
     // Get filesystem for the path
     struct filesystem *fs = get_fs_from_path(absolute_path);
     if (fs == NULL) {
         printf("fchmodat: get_fs_from_path failed for %s\n", absolute_path);
         return -1;
     }
-    
+
     // Only support EXT4 filesystem
     if (fs->type == EXT4) {
         // Use ext4_mode_set to change file permissions
@@ -1299,7 +1320,7 @@ uint64 sys_fchmodat(void) {
         printf("fchmodat: non-EXT4 filesystem, returning success\n");
         return 0;
     }
-    
+
     return 0;
 }
 
