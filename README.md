@@ -7,6 +7,8 @@
 
 SpringOS是基于xv6-riscv的操作系统，支持RISC-V架构，LoongArch架构，可以在VisionFive2及龙芯2K1000LA开发板上运行。
 
+当前为主分支，是决赛截止时提交的内容
+
 ## 项目特性
 
 - **RISC-V架构**: 支持RISC-V 64位多处理器
