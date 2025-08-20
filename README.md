@@ -23,6 +23,7 @@ SpringOS是基于xv6-riscv的操作系统，支持RISC-V架构，LoongArch架构
 ## 项目分支
 - main ： 项目主分支，包含qemu和VisionFive2及2K1000星云板上板
 - net  ： 网络分支，包含网络模块实现
+- on-site : 现场赛分支
 
 ## 构建和运行
 
