@@ -324,6 +324,7 @@ void ext4_init_mountpoints(void) {
 }
 
 int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
+    printf("[Debug] ext4_mount called! dev: %s, mount_point: %s\n", dev_name, mount_point);
     int r;
     uint32_t bsize;
     struct ext4_bcache *bc;
@@ -387,6 +388,7 @@ int ext4_mount(const char *dev_name, const char *mount_point, bool read_only) {
         return r;
     }
 
+    printf("[Debug] bsize: %d, bc->itemsize: %d\n", bsize, bc->itemsize);
     if (bsize != bc->itemsize) {
         return ENOTSUP;
     }

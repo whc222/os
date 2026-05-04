@@ -76,7 +76,7 @@ struct inode {
     uint64 i_blocks;  /* 文件有多少块 */
     uint64 i_blksize; /* 块大小 bytes */
     struct spinlock lock;
-    struct inode_operations *i_op; /* inode操作函数 */
+    struct inode_operations *i_op; /* inode操作函数，挂载的具体实现 */
 
     struct superblock *i_sb;
 

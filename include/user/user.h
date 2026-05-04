@@ -1,6 +1,7 @@
 struct stat;
 struct kstat;
 
+
 // Time structures
 struct timeval {
     int64 tv_sec;  /* seconds */

@@ -227,7 +227,9 @@ int execve(char *path, char **argv, char **envp) {
     release(&p->lock);
 
     proc_freepagetable(oldpagetable, oldsz);
-    return 0;  // this ends up in a0, the first argument to main(argc, argv)
+
+    return argc;  // 让系统调用机制顺手把 argc 写进 a0
+    //return 0;  // this ends up in a0, the first argument to main(argc, argv)
 
 bad:
     // printf("VF2DBG: execve failed for %s\n", path);

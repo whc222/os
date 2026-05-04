@@ -147,6 +147,14 @@ int main(void) {
 
     // Read and run input commands.
     while (getcmd(buf, sizeof(buf)) >= 0) {
+        //  >>> 拦截逻辑 <<<
+        if(buf[0] == 'e' && buf[1] == 'x' && buf[2] == 'i' && buf[3] == 't' &&
+          (buf[4] == '\n' || buf[4] == '\0' || buf[4] == ' ')) {
+            printf("Shutting down SpringOS. Goodbye!\n");
+            shutdown(); // 直接调用我们刚刚暴露出来的系统调用
+            exit(0);    // 以防 shutdown 失败，退出 shell 进程
+          }
+
         if (buf[0] == 'c' && buf[1] == 'd' && buf[2] == ' ') {
             // Chdir must be called by the parent, not the child.
             buf[strlen(buf) - 1] = 0;  // chop \n
