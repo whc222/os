@@ -12,7 +12,6 @@ K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 # LoongArch specific sources  
 K_SRC_LA := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
 K_ASM_LA := $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/la/*.S)
-
 # VF2 specific sources
 K_SRC_VF2 := $(wildcard $K/*/vf2/*.c) $(wildcard $K/*/*/vf2/*.c)
 K_ASM_VF2 := $(wildcard $K/*/vf2/*.S) $(wildcard $K/*/*/vf2/*.S)

@@ -7,10 +7,8 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
 #include "memlayout.h"
-#include <fs/ext4/ext4_oflags.h>
 
 #include "proc/proc.h"
-#include "fs/vfs_ext4_ext.h"
 
 #ifdef LOONGARCH
 #include "dev/pci/pci.h"
@@ -21,18 +19,6 @@ struct {
     struct spinlock lock;
     struct file file[NFILE];
 } ftable;
-
-struct {
-    struct spinlock lock;
-    struct ext4_dir dir[NFILE];
-    int valid[NFILE];
-} ext4_dir_table;
-
-struct {
-    struct spinlock lock;
-    struct ext4_file file[NFILE];
-    int valid[NFILE];
-} ext4_file_table;
 
 /* Allocate a file structure. */
 struct file *filealloc(void) {
@@ -78,19 +64,13 @@ void fileclose(struct file *f) {
     release(&ftable.lock);
 
     if (ff.f_type == FD_PIPE) {
-        pipeclose(ff.f_pipe, get_fops()->writable(&ff));
+        pipeclose(ff.f_pipe, file_writable(&ff));
     } else if (ff.f_type == FD_REG || ff.f_type == FD_DEVICE) {
-        /*
-         *file中需要得到filesystem的类型
-         *但是这里暂时只支持EXT4
-         */
-        if (vfs_ext_is_dir(ff.f_path) == 0) {
-            vfs_ext_dirclose(&ff);
-        } else {
-            vfs_ext_fclose(&ff);
-        }
-        if (ff.removed) {
-            vfs_ext_rm(ff.f_path);
+        filesystem_t *fs = ff.vnode.fs;
+        if (fs && fs->fs_op && fs->fs_op->close)
+            fs->fs_op->close(fs, &ff);
+        if (ff.removed && fs && fs->fs_op && fs->fs_op->unlink) {
+            fs->fs_op->unlink(fs, ff.vnode.path);
             ff.removed = 0;
         }
     }
@@ -101,29 +81,26 @@ void fileclose(struct file *f) {
 int filestat(struct file *f, uint64 addr) {
     struct proc *p = myproc();
     struct kstat st;
-    // Special system files without ext4 backing
-    if (f->f_extfile == NULL) {
+
+    if (f->vnode.data == NULL) {
         memset(&st, 0, sizeof(st));
-        st.st_dev = 0;
-        st.st_ino = 1;
-        st.st_mode = 0x81A4;  // S_IFREG | 0644
-        st.st_nlink = 1;
-        st.st_uid = 0;
-        st.st_gid = 0;
-        st.st_rdev = 0;
-        st.st_size = 0;
+        st.st_dev     = 0;
+        st.st_ino     = 1;
+        st.st_mode    = 0x81A4;
+        st.st_nlink   = 1;
+        st.st_size    = 0;
         st.st_blksize = 4096;
-        st.st_blocks = 1;
-        st.st_atime_sec = 0;
-        st.st_ctime_sec = 0;
-        st.st_mtime_sec = 0;
+        st.st_blocks  = 1;
         if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
         return 0;
     }
-    // Use path-based stat so it works for both files and directories
-    if (vfs_ext_stat(f->f_path, &st) < 0) {
+
+    filesystem_t *fs = f->vnode.fs;
+    if (!fs || !fs->fs_op || !fs->fs_op->fstat)
         return -1;
-    }
+    if (fs->fs_op->fstat(fs, f, &st) < 0)
+        return -1;
+
     if (copyout(p->pagetable, addr, (char *)(&st), sizeof(st)) < 0) return -1;
     return 0;
 }
@@ -132,36 +109,39 @@ int filestatx(struct file *f, uint64 addr) {
     struct proc *p = myproc();
     struct statx sx;
     struct kstat ks;
-    // Special system files without ext4 backing
-    if (f->f_extfile == NULL) {
+
+    if (f->vnode.data == NULL) {
         memset(&sx, 0, sizeof(sx));
         sx.stx_blksize = 4096;
-        sx.stx_nlink = 1;
-        sx.stx_mode = 0x81A4;  // S_IFREG | 0644
-        sx.stx_ino = 1;
-        sx.stx_size = 0;
-        sx.stx_blocks = 1;
+        sx.stx_nlink   = 1;
+        sx.stx_mode    = 0x81A4;
+        sx.stx_ino     = 1;
+        sx.stx_size    = 0;
+        sx.stx_blocks  = 1;
         if (copyout(p->pagetable, addr, (char *)(&sx), sizeof(sx)) < 0) return -1;
         return 0;
     }
-    // Use path-based stat so directories are handled
-    if (vfs_ext_stat(f->f_path, &ks) < 0) {
+
+    filesystem_t *fs = f->vnode.fs;
+    if (!fs || !fs->fs_op || !fs->fs_op->fstat)
         return -1;
-    }
+    if (fs->fs_op->fstat(fs, f, &ks) < 0)
+        return -1;
+
     memset(&sx, 0, sizeof(sx));
     sx.stx_blksize = ks.st_blksize;
-    sx.stx_nlink = ks.st_nlink;
-    sx.stx_uid = ks.st_uid;
-    sx.stx_gid = ks.st_gid;
-    sx.stx_mode = (uint16)ks.st_mode;
-    sx.stx_ino = ks.st_ino;
-    sx.stx_size = ks.st_size;
-    sx.stx_blocks = ks.st_blocks;
-    sx.stx_atime.tv_sec = ks.st_atime_sec;
+    sx.stx_nlink   = ks.st_nlink;
+    sx.stx_uid     = ks.st_uid;
+    sx.stx_gid     = ks.st_gid;
+    sx.stx_mode    = (uint16)ks.st_mode;
+    sx.stx_ino     = ks.st_ino;
+    sx.stx_size    = ks.st_size;
+    sx.stx_blocks  = ks.st_blocks;
+    sx.stx_atime.tv_sec  = ks.st_atime_sec;
     sx.stx_atime.tv_nsec = (uint32)ks.st_atime_nsec;
-    sx.stx_ctime.tv_sec = ks.st_ctime_sec;
+    sx.stx_ctime.tv_sec  = ks.st_ctime_sec;
     sx.stx_ctime.tv_nsec = (uint32)ks.st_ctime_nsec;
-    sx.stx_mtime.tv_sec = ks.st_mtime_sec;
+    sx.stx_mtime.tv_sec  = ks.st_mtime_sec;
     sx.stx_mtime.tv_nsec = (uint32)ks.st_mtime_nsec;
     if (copyout(p->pagetable, addr, (char *)(&sx), sizeof(sx)) < 0) return -1;
     return 0;
@@ -213,8 +193,6 @@ int read_interrupt(struct file *f, uint64 addr, int n) {
     return tocopy;
 }
 
-/* Read from file f. */
-/* addr is a user virtual address. */
 int fileread(struct file *f, uint64 addr, int n) {
     int r = 0;
 
@@ -225,38 +203,44 @@ int fileread(struct file *f, uint64 addr, int n) {
     }
 #endif
 
-    // printf("fileread addr = %lx, n = %d\n", addr, n);
+    if (!file_readable(f)) return -1;
 
-    if (get_fops()->readable(f) == 0) return -1;
-
-    if (f->f_type == FD_INTERRUPT) {
+    if (f->f_type == FD_INTERRUPT)
         return read_interrupt(f, addr, n);
-    }
 
     if (f->f_type == FD_PIPE) {
         r = piperead(f->f_pipe, addr, n);
     } else if (f->f_type == FD_DEVICE) {
-        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read) return -1;
+        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read)
+            return -1;
         r = devsw[f->f_major].read(1, addr, n);
     } else if (f->f_type == FD_REG) {
-        // printf("here1\n");
-        r = vfs_ext_read(f, 1, addr, n);
+        filesystem_t *fs = f->vnode.fs;
+        if (fs && fs->fs_op && fs->fs_op->read)
+            r = fs->fs_op->read(fs, f, 1, addr, n);
+        else
+            r = -1;
     } else if (f->f_type == 9) {
-        char a = 0;
-        copyout(myproc()->pagetable, addr, (char *)&a, sizeof(char));
-        return 0;
+        return 0;  // /dev/null: always EOF
     } else if (f->f_type == 8) {
-        return 0;
+        // /dev/zero: fill user buffer with zeros
+        if (n <= 0) return 0;
+        char *zbuf = kmalloc(n);
+        if (!zbuf) return -1;
+        memset(zbuf, 0, n);
+        if (copyout(myproc()->pagetable, addr, zbuf, n) < 0) {
+            kfree(zbuf);
+            return -1;
+        }
+        kfree(zbuf);
+        return n;
     } else {
         panic("fileread");
     }
-    // printf("fileread done r = %d\n", r);
 
     return r;
 }
 
-/* Write to file f. */
-/* addr is a user virtual address. */
 int filewrite(struct file *f, uint64 addr, int n) {
     int ret = 0;
 
@@ -266,27 +250,24 @@ int filewrite(struct file *f, uint64 addr, int n) {
         return -1;
     }
 #endif
-    if (get_fops()->writable(f) == 0) return -1;
+    if (!file_writable(f)) return -1;
 
     if (f->f_type == FD_INTERRUPT) return -1;
 
     if (f->f_type == FD_PIPE) {
         ret = pipewrite(f->f_pipe, addr, n);
     } else if (f->f_type == FD_DEVICE) {
-        // printf("filewrite: device write, major=%d, NDEV=%d\n", f->f_major, NDEV);
-        if (f->f_major < 0 || f->f_major >= NDEV) {
-            // printf("filewrite: invalid major number %d\n", f->f_major);
+        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].write)
             return -1;
-        }
-        if (!devsw[f->f_major].write) {
-            // printf("filewrite: no write function for device %d\n", f->f_major);
-            return -1;
-        }
-        // printf("filewrite: calling device write function\n");
         ret = devsw[f->f_major].write(1, addr, n);
-        // printf("filewrite: device write returned %d\n", ret);
     } else if (f->f_type == FD_REG) {
-        ret = vfs_ext_write(f, 1, addr, n);
+        filesystem_t *fs = f->vnode.fs;
+        if (fs && fs->fs_op && fs->fs_op->write)
+            ret = fs->fs_op->write(fs, f, 1, addr, n);
+        else
+            ret = -1;
+    } else if (f->f_type == 8 || f->f_type == 9) {
+        ret = n;  // /dev/zero, /dev/null: discard writes
     } else {
         panic("filewrite");
     }
@@ -295,113 +276,51 @@ int filewrite(struct file *f, uint64 addr, int n) {
 }
 
 int filewriteat(struct file *f, uint64 addr, int n, uint64 offset) {
-    int r = 0;
-
-    if (get_fops()->writable(f) == 0) return -1;
+    if (!file_writable(f)) return -1;
 
     if (f->f_type == FD_REG) {
-        r = vfs_ext_writeat(f, 0, addr, n, offset);
-    } else {
-        return -1;
+        filesystem_t *fs = f->vnode.fs;
+        if (fs && fs->fs_op && fs->fs_op->writeat)
+            return fs->fs_op->writeat(fs, f, 0, addr, n, offset);
     }
-
-    return r;
+    return -1;
 }
 
 int filereadat(struct file *f, uint64 addr, int n, uint64 offset) {
-    int r = 0;
+    if (!file_readable(f)) return -1;
 
-    if (get_fops()->readable(f) == 0) return -1;
     if (f->f_type == FD_REG) {
-        r = vfs_ext_readat(f, 0, addr, n, offset);
+        filesystem_t *fs = f->vnode.fs;
+        if (fs && fs->fs_op && fs->fs_op->readat)
+            return fs->fs_op->readat(fs, f, 0, addr, n, offset);
     }
-    return r;
+    return -1;
 }
 
-char filereadable(struct file *f) {
-    char readable = !(f->f_flags & O_WRONLY);
-    return readable;
+int file_readable(struct file *f) {
+    return !(f->f_flags & O_WRONLY);
 }
 
-char filewriteable(struct file *f) {
-    char writeable = (f->f_flags & O_WRONLY) || (f->f_flags & O_RDWR);
-    return writeable;
+int file_writable(struct file *f) {
+    return (f->f_flags & O_WRONLY) || (f->f_flags & O_RDWR);
 }
 
 struct file_operations file_ops = {
-    .dup = &filedup,
-    .close = &fileclose,
-    .read = &fileread,
-    .readat = &filereadat,
-    .write = &filewrite,
-    .writeat = &filewriteat,
-    .fstat = &filestat,
-    .statx = &filestatx,
-    .writable = &filewriteable,
-    .readable = &filereadable,
+    .dup      = filedup,
+    .close    = fileclose,
+    .read     = fileread,
+    .readat   = filereadat,
+    .write    = filewrite,
+    .writeat  = filewriteat,
+    .fstat    = filestat,
+    .statx    = filestatx,
+    .writable = file_writable,
+    .readable = file_readable,
 };
 
 struct file_operations *get_fops() { return &file_ops; }
 
 void fileinit(void) {
     initlock(&ftable.lock, "ftable");
-    initlock(&ext4_dir_table.lock, "ext4_dir_table");
-    initlock(&ext4_file_table.lock, "ext4_file_table");
     memset(ftable.file, 0, sizeof(ftable.file));
-}
-
-struct ext4_dir *alloc_ext4_dir(void) {
-    int i;
-    acquire(&ext4_dir_table.lock);
-    for (i = 0; i < NFILE; i++) {
-        if (ext4_dir_table.valid[i] == 0) {
-            ext4_dir_table.valid[i] = 1;
-            break;
-        }
-    }
-    release(&ext4_dir_table.lock);
-    if (i == NFILE) {
-        return NULL;
-    }
-    return &ext4_dir_table.dir[i];
-}
-
-struct ext4_file *alloc_ext4_file(void) {
-    int i;
-    acquire(&ext4_file_table.lock);
-    for (i = 0; i < NFILE; i++) {
-        if (ext4_file_table.valid[i] == 0) {
-            ext4_file_table.valid[i] = 1;
-            break;
-        }
-    }
-    release(&ext4_file_table.lock);
-    if (i == NFILE) {
-        return NULL;
-    }
-    return &ext4_file_table.file[i];
-}
-
-void free_ext4_dir(struct ext4_dir *dir) {
-    int i;
-    acquire(&ext4_dir_table.lock);
-    for (i = 0; i < NFILE; i++) {
-        if (dir == &ext4_dir_table.dir[i]) {
-            ext4_dir_table.valid[i] = 0;
-            release(&ext4_dir_table.lock);
-            return;
-        }
-    }
-}
-
-void free_ext4_file(struct ext4_file *file) {
-    int i;
-    acquire(&ext4_file_table.lock);
-    for (i = 0; i < NFILE; i++) {
-        if (file == &ext4_file_table.file[i]) {
-            ext4_file_table.valid[i] = 0;
-            release(&ext4_file_table.lock);
-            return;
-        }
-    }
 }

@@ -5,14 +5,6 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/inode.h"
 
-struct linux_dirent64 {
-    uint64 d_ino;
-    int64 d_off;
-    unsigned short d_reclen;
-    unsigned char d_type;
-    char d_name[0];
-};
-
 int vfs_ext4_init(void);
 
 // fs operations
@@ -44,6 +36,7 @@ int vfs_ext_lseek(struct file *f, int offset, int whence);
 int vfs_ext_readlink(const char *path, uint64 ubuf, size_t bufsize);
 int vfs_ext_frename(const char *oldpath, const char *newpath);
 int vfs_ext_ftruncate(struct file *f, uint64 length);
+int vfs_ext_chown(const char *path, int owner, int group);
 
 // inode operations
 struct inode *vfs_ext_namei(const char *name);

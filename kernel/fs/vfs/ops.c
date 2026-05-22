@@ -7,7 +7,6 @@
 #include "types.h"
 #include "platform.h"
 #include "defs.h"
-#include "fs/vfs_ext4_ext.h"
 
 void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
     // debug
@@ -181,9 +180,9 @@ static struct inode *namex(char *path, int nameiparent, char *name) {
 }
 
 struct inode *namei(char *path) {
-    char name[EXT4_PATH_LONG_MAX];
+    char name[MAXPATH];
     get_absolute_path(path, myproc()->cwd.path, name);
-    return vfs_ext_namei(name);
+    return vfs_namei(name);
 }
 
 struct inode *nameiparent(char *path, char *name) { return namex(path, 1, name); }

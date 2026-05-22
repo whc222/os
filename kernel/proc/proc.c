@@ -320,7 +320,7 @@ void userinit(void) {
     p->trapframe->sp = 3 * PGSIZE;  // user stack pointer
 
     safestrcpy(p->name, "initcode", sizeof(p->name));
-    p->cwd.fs = get_fs_by_type(EXT4);
+    p->cwd.fs = vfs_lookup_fs("/");
     strcpy(p->cwd.path, "/");
 
     p->state = RUNNABLE;
@@ -348,7 +348,7 @@ void userinit(void) {
 #endif
 
     safestrcpy(p->name, "initcode", sizeof(p->name));
-    p->cwd.fs = get_fs_by_type(EXT4);
+    p->cwd.fs = vfs_lookup_fs("/");
     strcpy(p->cwd.path, "/");
 
     p->state = RUNNABLE;

@@ -4,7 +4,6 @@
 #include "defs.h"
 #include "lock/lock.h"
 #include "fs/vfs/inode.h"
-#include "fs/vfs_ext4_ext.h"
 
 struct {
     struct spinlock lock;
@@ -17,8 +16,7 @@ void inodeinit() {
     initlock(&itable.lock, "itable");
     for (i = 0; i < NINODE; i++) {
         initlock(&itable.inode[i].lock, "inode");
-        itable.inode[i].i_op = get_ext4_inode_op();
-        // 显式清零有效位，避免依赖BSS清零在不同平台上的差异
+        itable.inode[i].i_op = NULL;  // set by filesystem backend on allocation
         itable.inode[i].i_valid = 0;
     }
     printf("inodeinit: NINODE=%d, all i_valid=0\n", NINODE);

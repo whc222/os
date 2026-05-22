@@ -9,7 +9,7 @@
 #include "time.h"
 #include "mem.h"
 #include "fs/vfs/file.h"
-#include "fs/vfs_ext4_ext.h"
+#include "fs/vfs/vfs.h"
 #include "fs/fcntl.h"
 #include "pipe.h"
 #include "poll.h"
@@ -744,7 +744,7 @@ uint64 sys_fcntl(void) {
         case F_SETFL:
             if ((((arg & O_NONBLOCK) == O_NONBLOCK) || ((arg & O_APPEND) == O_APPEND))) {
                 f->f_flags |= arg;
-                vfs_ext_lseek(f, 0, SEEK_END);
+                vfs_fd_lseek(f, 0, SEEK_END);
                 ret = 0;
             }
             ret = 0;
@@ -779,12 +779,12 @@ uint64 sys_sendfile(void) {
     int nread = 0, nwrite = 0;
 
     if (poff) {
-        if ((nread = vfs_ext_readat(in_f, 0, (uint64)buf, count, offset)) < 0) {
+        if ((nread = vfs_kreadat(in_f, (uint64)buf, count, offset)) < 0) {
             kfree(buf);
             return -1;
         }
     } else {
-        if ((nread = vfs_ext_read(in_f, 0, (uint64)buf, count)) < 0) {
+        if ((nread = vfs_kread(in_f, (uint64)buf, count)) < 0) {
             kfree(buf);
             return -1;
         }
@@ -800,7 +800,7 @@ uint64 sys_sendfile(void) {
             }
             break;
         case FD_REG:
-            if ((nwrite = vfs_ext_write(out_f, 0, (uint64)buf, count)) < 0) {
+            if ((nwrite = vfs_kwrite(out_f, (uint64)buf, count)) < 0) {
                 kfree(buf);
                 return -1;
             }
@@ -1130,43 +1130,44 @@ uint64 sys_fstatat(void) {
     // }
     argaddr(2, &st);
     argint(3, &flags);
-    struct filesystem *fs = get_fs_from_path(pathname);
-    if (fs->type == EXT4) {
-        struct kstat kbuf;
-        const char *dirfd_path =
-            (dirfd == AT_FDCWD) ? myproc()->cwd.path : myproc()->ofile[dirfd]->f_path;
-        char absolute_path[MAXPATH];
-        get_absolute_path(pathname, dirfd_path, absolute_path);
-        if (strcmp(myproc()->name, "git") == 0) {
-            if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
-                strcmp(absolute_path, myproc()->cwd.path) == 0) {
-                // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid,
-                // pathname, absolute_path);
-            }
+    struct kstat kbuf;
+    char dirbuf[MAXPATH] = {0};
+    const char *dirfd_path = myproc()->cwd.path;
+    if (dirfd != AT_FDCWD) {
+        vfs_vnode_path(myproc()->ofile[dirfd], dirbuf);
+        dirfd_path = dirbuf;
+    }
+    char absolute_path[MAXPATH];
+    get_absolute_path(pathname, dirfd_path, absolute_path);
+    if (strcmp(myproc()->name, "git") == 0) {
+        if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
+            strcmp(absolute_path, myproc()->cwd.path) == 0) {
+            // printf("DEBUG: sys_fstatat pid=%d name=git path='%s' abs='%s'\n", myproc()->pid,
+            // pathname, absolute_path);
         }
-        int r = vfs_ext_stat(absolute_path, &kbuf);
+    }
+    int r = vfs_stat(absolute_path, &kbuf);
+    if (r < 0) {
+        // Retry only if there's a trailing '/'
+        size_t alen = strlen(absolute_path);
+        if (alen > 1 && absolute_path[alen - 1] == '/') {
+            absolute_path[alen - 1] = '\0';
+            r = vfs_stat(absolute_path, &kbuf);
+        }
         if (r < 0) {
-            // Retry only if there's a trailing '/'
-            size_t alen = strlen(absolute_path);
-            if (alen > 1 && absolute_path[alen - 1] == '/') {
-                absolute_path[alen - 1] = '\0';
-                r = vfs_ext_stat(absolute_path, &kbuf);
-            }
-            if (r < 0) {
-                return r;
-            }
+            return r;
         }
-        if (strcmp(myproc()->name, "git") == 0) {
-            if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
-                strcmp(absolute_path, myproc()->cwd.path) == 0) {
-                // Keep format specifiers minimal to avoid unsupported formats in kernel printf
-                // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned
-                // long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
-            }
+    }
+    if (strcmp(myproc()->name, "git") == 0) {
+        if (strcmp(pathname, ".") == 0 || strncmp(pathname, ".git", 4) == 0 ||
+            strcmp(absolute_path, myproc()->cwd.path) == 0) {
+            // Keep format specifiers minimal to avoid unsupported formats in kernel printf
+            // printf("DEBUG: sys_fstatat stat dev=%lu ino=%lu mode=0x%x for '%s'\n", (unsigned
+            // long)kbuf.st_dev, (unsigned long)kbuf.st_ino, (int)kbuf.st_mode, absolute_path);
         }
-        if (copyout(myproc()->pagetable, st, (char *)(&kbuf), sizeof(kbuf)) < 0) {
-            return -1;
-        }
+    }
+    if (copyout(myproc()->pagetable, st, (char *)(&kbuf), sizeof(kbuf)) < 0) {
+        return -1;
     }
     return 0;
 }
@@ -1691,13 +1692,13 @@ uint64 sys_copy_file_range(void) {
     while (remaining > 0) {
         int chunk = (remaining > COPY_SIZE) ? COPY_SIZE : (int)remaining;
 
-        int bytes_read = vfs_ext_readat(in_file, 0, (uint64)buf, chunk, current_off_in);
+        int bytes_read = vfs_kreadat(in_file, (uint64)buf, chunk, current_off_in);
         if (bytes_read < 0) {
             kfree(buf);
             return total_copied > 0 ? total_copied : -1;
         }
         if (bytes_read == 0) break;  // file eof
-        int bytes_written = vfs_ext_writeat(out_file, 0, (uint64)buf, bytes_read, current_off_out);
+        int bytes_written = vfs_kwriteat(out_file, (uint64)buf, bytes_read, current_off_out);
         if (bytes_written < 0) {
             kfree(buf);
             return total_copied > 0 ? total_copied : -1;
@@ -1720,19 +1721,13 @@ uint64 sys_copy_file_range(void) {
     if (update_in) {
         in_file->f_pos = current_off_in;
         // 同步更新底层 ext4_file 的位置
-        struct ext4_file *ext4_in = (struct ext4_file *)in_file->f_extfile;
-        if (ext4_in) {
-            ext4_fseek(ext4_in, current_off_in, SEEK_SET);
-        }
+        vfs_fd_lseek(in_file, current_off_in, SEEK_SET);
         // printf("sys_copy_file_range: in_file->f_pos = %ld\n", in_file->f_pos);
     }
     if (update_out) {
         out_file->f_pos = current_off_out;
         // 同步更新底层 ext4_file 的位置
-        struct ext4_file *ext4_out = (struct ext4_file *)out_file->f_extfile;
-        if (ext4_out) {
-            ext4_fseek(ext4_out, current_off_out, SEEK_SET);
-        }
+        vfs_fd_lseek(out_file, current_off_out, SEEK_SET);
         // printf("sys_copy_file_range: out_file->f_pos = %ld\n", out_file->f_pos);
     }
 
@@ -1758,7 +1753,7 @@ uint64 sys_ftruncate(void) {
     if (!get_fops()->writable(f)) return -1;
     if (f->f_type != FD_REG) return -1;
 
-    return vfs_ext_ftruncate(f, length);
+    return vfs_fd_truncate(f, length);
 }
 
 #ifdef RISCV
