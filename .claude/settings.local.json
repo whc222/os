@@ -12,7 +12,8 @@
       "Bash(loongarch64-linux-gnu-objdump -f /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
       "Bash(loongarch64-linux-gnu-readelf -h /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
       "Bash(loongarch64-linux-gnu-readelf -l /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
-      "Bash(/usr/bin/loongarch64-linux-gnu-objdump -d /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)"
+      "Bash(/usr/bin/loongarch64-linux-gnu-objdump -d /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
+      "Bash(cd *)"
     ]
   }
 }

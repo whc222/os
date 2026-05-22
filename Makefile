@@ -390,7 +390,7 @@ UPROGS_LA=\
 #
 # === MODIFIED SECTION: Building the ext4 Filesystem Image ===
 #
-# This section creates an ext4-formatted disk image `fs.img`
+# This section creates an ext4-formatted disk image `fs-rv-sh.img`
 # and copies the user programs into it.
 # This requires privileges and standard Linux tools (dd, mkfs.ext4, mount).
 #
@@ -408,20 +408,20 @@ MNT_DIR := fs_mnt
 IMG_SIZE_MB := 256
 
 fs-rv.img: $(UPROGS_RV) README
-	@echo "--- Creating filesystem image (fs.img) ---"
+	@echo "--- Creating filesystem image (fs-rv-sh.img) ---"
 	# Clean up any previous mounts or directories to be safe
 	@-umount $(MNT_DIR) 2>/dev/null || true
 	@rm -rf $(MNT_DIR)
 	# 1. Create a zero-filled image file
 	@echo "Creating a $(IMG_SIZE_MB)MB disk image..."
-	@dd if=/dev/zero of=fs.img bs=1M count=$(IMG_SIZE_MB)
+	@dd if=/dev/zero of=fs-rv-sh.img bs=1M count=$(IMG_SIZE_MB)
 	# 2. Format the image with an ext4 filesystem using compatible options
 	@echo "Formatting with ext4 (disabling metadata_csum for lwext4 compatibility)..."
-	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs.img
+	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs-rv-sh.img
 	# 3. Create a mount point and mount the image
 	@echo "Mounting the image..."
 	@mkdir -p $(MNT_DIR)
-	@mount fs.img $(MNT_DIR)
+	@mount fs-rv-sh.img $(MNT_DIR)
 	# 4. Copy README and all user programs into the image's root
 	@echo "Copying user programs..."
 	@cp README $(MNT_DIR)/
@@ -437,20 +437,20 @@ fs-rv.img: $(UPROGS_RV) README
 
 
 fs-la.img: $(UPROGS_LA) README
-	@echo "--- Creating filesystem image (fs.img) ---"
+	@echo "--- Creating filesystem image (fs-la-sh.img) ---"
 	# Clean up any previous mounts or directories to be safe
 	@-umount $(MNT_DIR) 2>/dev/null || true
 	@rm -rf $(MNT_DIR)
 	# 1. Create a zero-filled image file
 	@echo "Creating a $(IMG_SIZE_MB)MB disk image..."
-	@dd if=/dev/zero of=fs.img bs=1M count=$(IMG_SIZE_MB)
+	@dd if=/dev/zero of=fs-la-sh.img bs=1M count=$(IMG_SIZE_MB)
 	# 2. Format the image with an ext4 filesystem using compatible options
 	@echo "Formatting with ext4 (disabling metadata_csum for lwext4 compatibility)..."
-	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs.img
+	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs-la-sh.img
 	# 3. Create a mount point and mount the image
 	@echo "Mounting the image..."
 	@mkdir -p $(MNT_DIR)
-	@mount fs.img $(MNT_DIR)
+	@mount fs-la-sh.img $(MNT_DIR)
 	# 4. Copy README and all user programs into the image's root
 	@echo "Copying user programs..."
 	@cp README $(MNT_DIR)/
@@ -606,7 +606,7 @@ clean:
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
 	 kernel-vf2.bin kernel-la2k1000.bin \
-	 fs.img mkfs/mkfs .gdbinit \
+	 fs-rv-sh.img fs-la-sh.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	 include/ramdisk_img.h \
 	 ramdisk.img ramdisk.o ramdisk-embed.o \
@@ -640,15 +640,15 @@ QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
 
-# RISC-V QEMU options for sh variant (using fs.img)
+# RISC-V QEMU options for sh variant (using fs-rv-sh.img)
 QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -nographic
-QEMUOPTS_SH_RV += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS_SH_RV += -drive file=fs-rv-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_SH_RV += -rtc base=utc
 
-# LoongArch QEMU options for sh variant (using fs.img)
+# LoongArch QEMU options for sh variant (using fs-la-sh.img)
 QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -nographic -smp 1
-QEMUOPTS_SH_LA += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_SH_LA += -rtc base=utc
