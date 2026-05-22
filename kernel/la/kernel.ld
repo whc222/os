@@ -1,9 +1,14 @@
 OUTPUT_ARCH( "loongarch" )
-ENTRY( _entry )
+ENTRY( _reset_entry )
 
 SECTIONS
 {
-  . = 0x9000000080000000;
+  . = 0x80000000;
+  .reset : {
+    *(.reset)
+  }
+
+  . = 0x9000000080001000;
 
   kernel_start = .;
 

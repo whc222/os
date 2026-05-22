@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(loongarch64-linux-gnu-gcc-14 --version)",
+      "Bash(dpkg -L gcc-14-loongarch64-linux-gnu)",
+      "Bash(dpkg -l)",
+      "Bash(echo \"exit=$?\")",
+      "Bash(apt list *)",
+      "Bash(qemu-system-loongarch64 -M help)",
+      "Bash(dpkg -L qemu-system-misc)",
+      "Bash(dpkg -L qemu-system-data)",
+      "Bash(loongarch64-linux-gnu-objdump -f /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
+      "Bash(loongarch64-linux-gnu-readelf -h /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
+      "Bash(loongarch64-linux-gnu-readelf -l /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
+      "Bash(/usr/bin/loongarch64-linux-gnu-objdump -d /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)"
+    ]
+  }
+}

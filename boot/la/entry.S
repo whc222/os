@@ -1,14 +1,29 @@
 #include "asm.h"
 
+# Physical-address reset stub for QEMU 8.x/10.x LoongArch.
+# QEMU's load_elf() converts segment vaddrs to paddrs for loading,
+# but leaves the ELF entry point as a virtual address.  MMU is off
+# at reset so PC must be physical.  This runs at 0x80000000,
+# sets up DMW, then jumps to the real _entry at its vaddr.
+.section .reset, "ax"
+.global _reset_entry
+_reset_entry:
+        li.d        $t0, 0x8000000000000001
+        csrwr       $t0, LOONGARCH_CSR_DMWIN0
+        li.d        $t0, (0x9000000000000001 | 1 << 4)
+        csrwr       $t0, LOONGARCH_CSR_DMWIN1
+        csrwr       $t0, LOONGARCH_CSR_TLBRENTRY
+        la.abs      $t0, _entry
+        jirl        $zero, $t0, 0
+
 .section .text
 .global _entry
 _entry:
 
-
         li.d        $t0, 0x8000000000000001
         csrwr       $t0, LOONGARCH_CSR_DMWIN0
         li.d        $t0, (0x9000000000000001 | 1 << 4)
-        csrwr       $t0, LOONGARCH_CSR_DMWIN1 
+        csrwr       $t0, LOONGARCH_CSR_DMWIN1
         // li.d        $t0, 0x0000000000000000
         // csrwr       $t0, LOONGARCH_CSR_DMWIN2
         // csrwr       $t0, LOONGARCH_CSR_DMWIN3
@@ -18,7 +33,7 @@ _entry:
 	csrwr	    $t0, LOONGARCH_CSR_CRMD
         li.w        $t0, 0x00
         csrwr       $t0, LOONGARCH_CSR_PRMD
-        li.w        $t0, 0x00
+        li.w        $t0, 0x03
         csrwr       $t0, LOONGARCH_CSR_EUEN
 
 	# set up a stack for C.
