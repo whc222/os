@@ -8,6 +8,7 @@
 #include <lib/sbi.h>
 #include <mem.h>
 #include "hal/intr.h"
+#include "hal/uart.h"
 
 struct spinlock interrupt;
 struct spinlock tickslock;
@@ -291,7 +292,7 @@ int devintr() {
                 printf("[IRQ] UART0_IRQ received\n");
                 dbg_uart_irq_once = 1;
             }
-            uartintr();
+            hal_uart_get()->intr_handler();
         } else if (irq == VIRTIO0_IRQ) {
             counter(irq);
             virtio_disk_intr();

@@ -10,6 +10,7 @@
 #include "apic.h"
 #include "extioi.h"
 #include "hal/intr.h"
+#include "hal/uart.h"
 #include "dev/virtio.h"
 #include "mem.h"
 
@@ -495,7 +496,7 @@ int devintr() {
         uint64 irq = hal_intr_get()->claim();
         if (irq & (1UL << UART0_IRQ)) {
             counter(UART0_IRQ);
-            uartintr();
+            hal_uart_get()->intr_handler();
 
             // tell the apic the device is
             // now allowed to interrupt again.
