@@ -11,6 +11,7 @@
 #include "fs/vfs/file.h"
 #include "fs/vfs/vfs.h"
 #include "fs/fcntl.h"
+#include "fs/stat.h"
 #include "pipe.h"
 #include "poll.h"
 #include "fs/vfs/ops.h"
