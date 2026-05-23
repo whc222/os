@@ -2,6 +2,8 @@
 #include "hal/uart.h"
 #include "hal/intr.h"
 
+extern void hal_uart_init_rv(void);
+
 void hal_arch_init(void) {
-    // ops registration will be filled in phase 2 & 3
+    hal_uart_init_rv();
 }
