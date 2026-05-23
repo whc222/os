@@ -17,16 +17,12 @@
 #include <fs/vfs/fs.h>
 #include <fs/vfs/file.h>
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
+#include "hal/uart.h"
 #include "defs.h"
 #include <proc/proc.h>
-#include <lib/sbi.h>
 
-#ifdef RISCV
-#define PUTCHAR(c) SBI_PUTCHAR(c)
-#elif defined(LOONGARCH)
-#define PUTCHAR(c) uartputc_sync(c)
-#endif
+#define PUTCHAR(c) hal_uart_get()->putc(c)
 
 #define BACKSPACE 0x100
 #define C(x) ((x) - '@')  // Control-x
@@ -178,7 +174,7 @@ void consoleintr(int c) {
 void consoleinit(void) {
     initlock(&cons.lock, "cons");
 
-    uartinit();
+    hal_uart_get()->init();
 
     // connect read and write system calls
     // to consoleread and consolewrite.
