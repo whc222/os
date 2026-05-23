@@ -562,4 +562,9 @@ static inline void intr_off() { w_csr_crmd(r_csr_crmd() & ~CSR_CRMD_IE); }
 
 typedef uint64 pte_t;
 typedef uint64 *pagetable_t;
+
+// HAL compatibility — new HAL wrappers are provided by include/hal/arch.h
+#ifndef __ASSEMBLER__
+#include "hal/arch.h"
+#endif
 #endif
