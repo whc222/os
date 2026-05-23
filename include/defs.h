@@ -144,7 +144,7 @@ char *safestrcpy(char *dest, const char *src, int n);
 int snprintf(char *str, size_t size, const char *fmt, ...);
 
 // syscall.c
-void argint(int, int *);
+int argint(int, int *);
 int argstr(int, char *, int);
 void argaddr(int, uint64 *);
 int fetchstr(uint64, char *, int);
