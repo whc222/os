@@ -22,6 +22,10 @@
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
 
+// forward declarations
+int vfs_ext_utimens(const char *path, const struct timespec *ts);
+int vfs_ext_mknod(const char *path, uint32 mode, uint32 dev);
+
 // 内核环境不可用标准库，提供一个最小的子串匹配工具
 static inline int k_str_contains(const char *s, const char *pat) {
     if (!s || !pat) return 0;
