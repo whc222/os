@@ -7,6 +7,7 @@
 #include "defs.h"
 #include <lib/sbi.h>
 #include <mem.h>
+#include "hal/intr.h"
 
 struct spinlock interrupt;
 struct spinlock tickslock;
@@ -280,7 +281,7 @@ int devintr() {
         // this is a supervisor external interrupt, via PLIC.
 
         // irq indicates which device interrupted.
-        int irq = plic_claim();
+        int irq = hal_intr_get()->claim();
 
         if (irq == UART0_IRQ) {
             counter(irq);
@@ -301,7 +302,7 @@ int devintr() {
         // the PLIC allows each device to raise at most one
         // interrupt at a time; tell the PLIC the device is
         // now allowed to interrupt again.
-        if (irq) plic_complete(irq);
+        if (irq) hal_intr_get()->complete(irq);
 
 #ifdef VF2
         // Extra debug: on no-irq case, peek pending bits to help locate source

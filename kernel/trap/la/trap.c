@@ -9,6 +9,7 @@
 #include "defs.h"
 #include "apic.h"
 #include "extioi.h"
+#include "hal/intr.h"
 #include "dev/virtio.h"
 #include "mem.h"
 
@@ -491,7 +492,7 @@ int devintr() {
         // this is a hardware interrupt, via IOCR.
 
         // irq indicates which device interrupted.
-        uint64 irq = extioi_claim();
+        uint64 irq = hal_intr_get()->claim();
         if (irq & (1UL << UART0_IRQ)) {
             counter(UART0_IRQ);
             uartintr();
@@ -499,7 +500,7 @@ int devintr() {
             // tell the apic the device is
             // now allowed to interrupt again.
 
-            extioi_complete(1UL << UART0_IRQ);
+            hal_intr_get()->complete(1UL << UART0_IRQ);
         } else if (irq & (1UL << PCIE_IRQ)) {
             counter(PCIE_IRQ);
             virtio_disk_intr();
@@ -507,7 +508,7 @@ int devintr() {
             printf("unexpected interrupt irq=%ld\n", irq);
 
             apic_complete(irq);
-            extioi_complete(irq);
+            hal_intr_get()->complete(irq);
         }
 
         return 1;
