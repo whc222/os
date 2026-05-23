@@ -3,6 +3,7 @@
 #include "param.h"
 #include "defs.h"
 #include "lock/lock.h"
+#include "fs/fcntl.h"
 #include "fs/stat.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
