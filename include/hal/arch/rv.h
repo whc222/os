@@ -239,13 +239,3 @@ typedef uint64 *pagetable_t;
 
 #define MAXVA (1L << (9 + 9 + 9 + 12 - 1))
 
-// ============================================================
-//  HAL 包装器 (新接口)
-// ============================================================
-static inline void hal_intr_on(void) { intr_on(); }
-static inline void hal_intr_off(void) { intr_off(); }
-static inline int hal_intr_get(void) { return intr_get(); }
-static inline uint64 hal_r_time(void) { return r_time(); }
-static inline uint64 hal_r_tp(void) { return r_tp(); }
-static inline void hal_w_tp(uint64 x) { w_tp(x); }
-static inline void hal_tlb_flush(void) { sfence_vma(); }

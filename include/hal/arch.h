@@ -7,3 +7,6 @@
 #else
 #error "Unknown architecture: define RISCV or LOONGARCH"
 #endif
+
+// Platform initialization — registers all HAL ops for this platform
+void hal_arch_init(void);

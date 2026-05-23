@@ -243,15 +243,3 @@ static inline void intr_off(void) { w_csr_crmd(r_csr_crmd() & ~CSR_CRMD_IE); }
 typedef uint64 pte_t;
 typedef uint64 *pagetable_t;
 
-// ============================================================
-//  HAL 包装器 (新接口)
-// ============================================================
-static inline void hal_intr_on(void) { intr_on(); }
-static inline void hal_intr_off(void) { intr_off(); }
-static inline int hal_intr_get(void) { return intr_get(); }
-static inline uint64 hal_r_time(void) { return r_time(); }
-static inline uint64 hal_r_tp(void) { return r_tp(); }
-static inline void hal_w_tp(uint64 x) { /* LA tp is set via assembly */ (void)x; }
-static inline void hal_tlb_flush(void) {
-    asm volatile("invtlb 0, $zero, $zero");
-}
