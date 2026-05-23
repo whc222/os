@@ -2,7 +2,7 @@
 #include "types.h"
 #include "memlayout.h"
 #include "elf.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
 #include <mem.h>

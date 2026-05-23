@@ -2,7 +2,7 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "hal/intr.h"
 

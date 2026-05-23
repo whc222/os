@@ -1,7 +1,7 @@
 #include "fs/vfs_ext4_blockdev_ext.h"
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "lib/list.h"
 #include "lock/lock.h"

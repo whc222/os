@@ -5,7 +5,7 @@
 #include <fs/vfs/fs.h>
 #include <fs/vfs/file.h>
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include <proc/proc.h>
 

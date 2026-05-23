@@ -1,4 +1,4 @@
-#include "platform.h"
+#include "hal/arch.h"
 #include "dev/pci/virtio_ring.h"
 
 #include <memlayout.h>

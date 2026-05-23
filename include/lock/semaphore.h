@@ -2,7 +2,7 @@
 #include "types.h"
 #include "lock/lock.h"
 #include "param.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "proc/proc.h"
 
 typedef struct semaphore {

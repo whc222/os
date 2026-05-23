@@ -1,6 +1,6 @@
 #pragma once
 #ifdef LOONGARCH
-#include "platform.h"
+#include "hal/arch.h"
 #include "memlayout.h"
 #include "types.h"
 

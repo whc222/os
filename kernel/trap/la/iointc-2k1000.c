@@ -1,7 +1,7 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "extioi.h"
 #include "board/2k1000.h"
 

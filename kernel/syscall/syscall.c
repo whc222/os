@@ -1,7 +1,7 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "lock/lock.h"
 #include "proc/proc.h"
 #include "syscall/syscall.h"

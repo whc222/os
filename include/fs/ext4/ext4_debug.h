@@ -45,7 +45,7 @@ extern "C" {
 #include <ext4_errno.h>
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include <defs.h>
 
 #if !CONFIG_HAVE_OWN_ASSERT

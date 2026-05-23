@@ -5,7 +5,7 @@
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 
 void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {

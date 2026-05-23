@@ -1,7 +1,7 @@
 #include "buddy.h"
 #include "types.h"
 #include "param.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "memlayout.h"
 #include "defs.h"
 #include <lock/lock.h>

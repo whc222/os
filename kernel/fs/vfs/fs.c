@@ -1,7 +1,7 @@
 #include "fs/vfs/fs.h"
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "param.h"
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
