@@ -61,3 +61,18 @@ void           fileclose(struct file *f);
 
 int  file_readable(struct file *f);
 int  file_writable(struct file *f);
+
+// file operations (defined in kernel/fs/vfs/file.c)
+struct file_operations {
+    struct file *(*dup)(struct file *);
+    void (*close)(struct file *);
+    int  (*read)(struct file *, uint64, int);
+    int  (*readat)(struct file *, uint64, int, int);
+    int  (*write)(struct file *, uint64, int);
+    int  (*writeat)(struct file *, uint64, int, int);
+    int  (*fstat)(struct file *, void *);
+    int  (*statx)(struct file *, void *);
+    int  (*writable)(struct file *);
+    int  (*readable)(struct file *);
+};
+struct file_operations *get_fops(void);
