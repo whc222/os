@@ -258,3 +258,15 @@ void virtio_disk_intr() {
     release(&disk.vdisk_lock);
     // printf("[virtio_disk_intr] done!\n");
 }
+
+#include "hal/blkdev.h"
+
+static struct hal_blkdev_ops rv_blkdev_ops = {
+    .init         = virtio_disk_init,
+    .rw           = virtio_disk_rw,
+    .intr_handler = virtio_disk_intr,
+};
+
+void hal_blkdev_init_rv(void) {
+    hal_blkdev_register(&rv_blkdev_ops);
+}
