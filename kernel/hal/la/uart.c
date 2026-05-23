@@ -60,18 +60,6 @@ static void hal_uart_init(void) {
     initlock(&uart_tx_lock, "uart");
 }
 
-static void hal_uart_putc(int c) {
-    acquire(&uart_tx_lock);
-    if (panicked) { for (;;); }
-    while (uart_tx_w == uart_tx_r + UART_TX_BUF_SIZE) {
-        sleep(&uart_tx_r, &uart_tx_lock);
-    }
-    uart_tx_buf[uart_tx_w % UART_TX_BUF_SIZE] = c;
-    uart_tx_w += 1;
-    uartstart();
-    release(&uart_tx_lock);
-}
-
 static void hal_uart_putc_sync(int c) {
     push_off();
     if (panicked) { for (;;); }
