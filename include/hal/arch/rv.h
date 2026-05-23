@@ -5,9 +5,8 @@
 //  从 platform.h 拆分出来，自包含
 // ============================================================
 
-#include "types.h"
-
 #ifndef __ASSEMBLER__
+#include "types.h"
 
 // which hart (core) is this?
 static inline uint64 r_mhartid() {
