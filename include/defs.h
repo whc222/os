@@ -1,6 +1,8 @@
 #ifndef _DEFS_H
 #define _DEFS_H
 
+#include "hal/arch.h"
+
 struct buf;
 struct context;
 struct file;
