@@ -67,11 +67,11 @@ struct file_operations {
     struct file *(*dup)(struct file *);
     void (*close)(struct file *);
     int  (*read)(struct file *, uint64, int);
-    int  (*readat)(struct file *, uint64, int, int);
+    int  (*readat)(struct file *, uint64, int, uint64);
     int  (*write)(struct file *, uint64, int);
-    int  (*writeat)(struct file *, uint64, int, int);
-    int  (*fstat)(struct file *, void *);
-    int  (*statx)(struct file *, void *);
+    int  (*writeat)(struct file *, uint64, int, uint64);
+    int  (*fstat)(struct file *, uint64);
+    int  (*statx)(struct file *, uint64);
     int  (*writable)(struct file *);
     int  (*readable)(struct file *);
 };
