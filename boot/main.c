@@ -8,6 +8,9 @@
 #include "fs/vfs/inode.h"
 #include "fs/vfs_ext4_ext.h"
 #include "lib/sbi.h"
+#include "hal/arch.h"
+#include "hal/uart.h"
+#include "hal/intr.h"
 
 volatile static int started = 0;
 volatile static int boot_hart = -1;  // 用于存储引导核心的HART ID
@@ -58,8 +61,9 @@ void main() {
         futex_init();    // futex synchronization
         trapinit();      // trap vectors
         trapinithart();  // install kernel trap vector
-        plicinit();      // set up interrupt controller
-        plicinithart();  // ask PLIC for device interrupts
+        hal_arch_init();         // register all platform ops
+        hal_intr_get()->init();  // init PLIC interrupt controller
+        plicinithart();          // per-hart PLIC setup (still direct call)
 
         init_fs_table();  // fs_table init
         binit();          // buffer cache
@@ -92,8 +96,9 @@ void main() {
 
         virtio_probe();
 
-        apic_init();    // set up LS7A1000 interrupt controller
-        extioi_init();  // extended I/O interrupt controller
+        apic_init();           // LS7A1000 interrupt controller (LA-specific)
+        hal_arch_init();       // register all platform ops
+        hal_intr_get()->init(); // init ExtIOI interrupt controller
         trapinit();     // trap vectors
 
         kinit();        // physical page allocator

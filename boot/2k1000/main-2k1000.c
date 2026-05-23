@@ -7,6 +7,9 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/inode.h"
 #include "fs/vfs_ext4_ext.h"
+#include "hal/arch.h"
+#include "hal/uart.h"
+#include "hal/intr.h"
 
 void print_springos_banner2(void) {
     printf_highlight("\033[95m", "██████  ██▓███   ██▀███   ██▓ ███▄    █   ▄████  ▒█████    ██████ \n");
@@ -41,7 +44,8 @@ void main_2k1000(void) {
     early_uart_puts("[M4] before apic_init\n");
     apic_init();      // 在 LA2K1000 下路由到 iointc_2k1000_init()
     early_uart_puts("[M5] after apic_init\n");
-    extioi_init();
+    hal_arch_init();
+    hal_intr_get()->init();
     early_uart_puts("[M6] after extioi_init\n");
 
     // 内存/进程/陷入框架
