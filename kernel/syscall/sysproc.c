@@ -15,6 +15,7 @@
 #include "poll.h"
 #include "fs/vfs/ops.h"
 #include "futex.h"
+#include "kalloc.h"
 
 uint ticks0;
 

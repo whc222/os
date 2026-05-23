@@ -41,3 +41,4 @@ typedef short int16_t;
 typedef uint64 pde_t;
 
 #define NULL ((void *)0)
+#define UINT64_MAX 0xFFFFFFFFFFFFFFFFULL
