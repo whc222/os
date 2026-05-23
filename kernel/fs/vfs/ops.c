@@ -4,6 +4,7 @@
 
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
+#include "fs/vfs/vfs.h"
 #include "types.h"
 #include "hal/arch.h"
 #include "defs.h"
