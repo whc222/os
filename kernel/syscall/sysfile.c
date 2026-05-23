@@ -18,7 +18,6 @@
 #include "fs/vfs/inode.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/ops.h"
-#include "fs/vfs/vfs.h"
 #include "fs/ext4/ext4.h"
 #include "ioctl.h"
 #include "kalloc.h"
