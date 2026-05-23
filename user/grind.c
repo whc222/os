@@ -10,7 +10,7 @@
 #include <fs/fcntl.h>
 #include <syscall/syscall.h>
 #include <memlayout.h>
-#include <platform.h>
+#include "hal/arch.h"
 
 // from FreeBSD.
 int do_rand(unsigned long *ctx) {
