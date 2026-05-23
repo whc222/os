@@ -1,6 +1,8 @@
 #ifndef _BUF_H
 #define _BUF_H
 
+#include "fs/vfs/fs.h"
+
 struct buf {
     int valid;  // has data been read from disk?
     int disk;   // does disk "own" buf?
