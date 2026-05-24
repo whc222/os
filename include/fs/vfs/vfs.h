@@ -81,11 +81,26 @@ int vfs_fd_lseek(struct file *f, int offset, int whence);
 /** Get directory entries (getdents64). */
 int vfs_fd_getdents(struct file *f, struct linux_dirent64 *dirp, int count);
 
+/** Read from file at current offset. */
+int vfs_fd_read(struct file *f, uint64 addr, int n);
+
+/** Write to file at current offset. */
+int vfs_fd_write(struct file *f, uint64 addr, int n);
+
 /** Read at a specific offset without changing f_pos (pread). */
 int vfs_fd_readat(struct file *f, uint64 addr, int n, uint64 offset);
 
 /** Write at a specific offset without changing f_pos (pwrite). */
 int vfs_fd_writeat(struct file *f, uint64 addr, int n, uint64 offset);
+
+/** Close an fd-level file handle. */
+void vfs_fd_close(struct file *f);
+
+/** fstat via fd. */
+int vfs_fd_fstat(struct file *f, uint64 addr);
+
+/** statx via fd. */
+int vfs_fd_statx(struct file *f, uint64 addr);
 
 /** Truncate a file to a specified length (ftruncate). */
 int vfs_fd_truncate(struct file *f, uint64 length);

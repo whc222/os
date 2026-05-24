@@ -1,11 +1,14 @@
 #include "types.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "param.h"
 #include "fs/stat.h"
 #include "fs/fcntl.h"
 #include "time.h"
+#include "proc/proc.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
+#include "fs/vfs/vfs.h"
 #include "fs/vfs/vfs.h"
 
 /* ============================================================================
@@ -182,6 +185,20 @@ int vfs_fd_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
     return fs->fs_op->getdents(fs, f, dirp, count);
 }
 
+int vfs_fd_read(struct file *f, uint64 addr, int n) {
+    filesystem_t *fs = f->vnode.fs;
+    if (!fs || !fs->fs_op || !fs->fs_op->read)
+        return -1;
+    return fs->fs_op->read(fs, f, 1, addr, n);
+}
+
+int vfs_fd_write(struct file *f, uint64 addr, int n) {
+    filesystem_t *fs = f->vnode.fs;
+    if (!fs || !fs->fs_op || !fs->fs_op->write)
+        return -1;
+    return fs->fs_op->write(fs, f, 1, addr, n);
+}
+
 int vfs_fd_readat(struct file *f, uint64 addr, int n, uint64 offset) {
     filesystem_t *fs = f->vnode.fs;
     if (!fs || !fs->fs_op || !fs->fs_op->readat)
@@ -210,6 +227,49 @@ int vfs_fd_chown(struct file *f, int owner, int group) {
         return -1;
     const char *local = vfs_path_to_fs(fs, f->vnode.path, buf);
     return fs->fs_op->chown(fs, local, owner, group);
+}
+
+void vfs_fd_close(struct file *f) {
+    filesystem_t *fs = f->vnode.fs;
+    if (fs && fs->fs_op && fs->fs_op->close)
+        fs->fs_op->close(fs, f);
+}
+
+int vfs_fd_fstat(struct file *f, uint64 addr) {
+    filesystem_t *fs = f->vnode.fs;
+    struct kstat st;
+    if (!fs || !fs->fs_op || !fs->fs_op->fstat)
+        return -1;
+    int ret = fs->fs_op->fstat(fs, f, &st);
+    if (ret < 0) return ret;
+    struct proc *p = myproc();
+    if (copyout(p->pagetable, addr, (char *)&st, sizeof(st)) < 0)
+        return -1;
+    return 0;
+}
+
+int vfs_fd_statx(struct file *f, uint64 addr) {
+    filesystem_t *fs = f->vnode.fs;
+    struct statx sx;
+    struct kstat ks;
+    if (!fs || !fs->fs_op || !fs->fs_op->fstat)
+        return -1;
+    int ret = fs->fs_op->fstat(fs, f, &ks);
+    if (ret < 0) return ret;
+    memset(&sx, 0, sizeof(sx));
+    sx.stx_mask = 0x7ffU;
+    sx.stx_mode = ks.st_mode;
+    sx.stx_size = ks.st_size;
+    sx.stx_ino  = ks.st_ino;
+    sx.stx_nlink = ks.st_nlink;
+    sx.stx_blksize = ks.st_blksize;
+    sx.stx_blocks  = ks.st_blocks;
+    sx.stx_dev_major = 0;
+    sx.stx_dev_minor = 0;
+    struct proc *p = myproc();
+    if (copyout(p->pagetable, addr, (char *)&sx, sizeof(sx)) < 0)
+        return -1;
+    return 0;
 }
 
 /* ============================================================================
