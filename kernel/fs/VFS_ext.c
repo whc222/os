@@ -890,10 +890,9 @@ int vfs_ext_openat(struct file *f) {
             f->f_type = FD_REG;
         }
     }
-    // Debug: when opening console, print type/major to verify device path
-    if (strcmp(f->vnode.path, "/console") == 0 || strcmp(f->vnode.path, "console") == 0) {
-        printf("[open] %s type=%d major=%d\n", f->vnode.path, f->f_type, f->f_major);
-    }
+    // if (strcmp(f->vnode.path, "/console") == 0 || strcmp(f->vnode.path, "console") == 0) {
+    //     printf("[open] %s type=%d major=%d\n", f->vnode.path, f->f_type, f->f_major);
+    // }
 #ifdef LOONGARCH
     pop_off();
 #endif
