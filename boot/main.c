@@ -55,6 +55,7 @@ void main() {
     if (__sync_bool_compare_and_swap(&boot_hart, -1, hartid)) {
 #ifdef RISCV
         // 这是引导核心
+        hal_arch_init();         // register all platform ops FIRST
         consoleinit();
         printfinit();
         printf("\n");
@@ -67,7 +68,6 @@ void main() {
         futex_init();    // futex synchronization
         trapinit();      // trap vectors
         trapinithart();  // install kernel trap vector
-        hal_arch_init();         // register all platform ops
         hal_intr_get()->init();  // init PLIC interrupt controller
         plicinithart();          // per-hart PLIC setup (still direct call)
 
@@ -94,6 +94,7 @@ void main() {
         __sync_synchronize();
         started = 1;
 #elif defined(LOONGARCH)
+        hal_arch_init();       // register all platform ops FIRST
         consoleinit();
         printfinit();
         printf("\n");
@@ -103,7 +104,6 @@ void main() {
         virtio_probe();
 
         apic_init();           // LS7A1000 interrupt controller (LA-specific)
-        hal_arch_init();       // register all platform ops
         hal_intr_get()->init(); // init ExtIOI interrupt controller
         trapinit();     // trap vectors
 
