@@ -121,6 +121,66 @@ static void free_ext4_file(struct ext4_file *file) {
     release(&ext4_file_table.lock);
 }
 
+static int ext4_inode_is_symlink(const char *path) {
+    struct ext4_inode inode;
+    struct ext4_sblock *sb = NULL;
+    uint32 ino;
+
+    if (ext4_raw_inode_fill(path, &ino, &inode) != EOK) {
+        return 0;
+    }
+    if (ext4_get_sblock(path, &sb) != EOK || sb == NULL) {
+        return 0;
+    }
+    return ext4_inode_type(sb, &inode) == EXT4_INODE_MODE_SOFTLINK;
+}
+
+static void join_symlink_target(const char *linkpath, const char *target, char *out) {
+    int last_slash = -1;
+
+    if (target[0] == '/') {
+        strncpy(out, target, MAXPATH - 1);
+        out[MAXPATH - 1] = 0;
+        return;
+    }
+
+    for (int i = 0; linkpath[i]; i++) {
+        if (linkpath[i] == '/') last_slash = i;
+    }
+    if (last_slash <= 0) {
+        out[0] = '/';
+        strncpy(out + 1, target, MAXPATH - 2);
+        out[MAXPATH - 1] = 0;
+        return;
+    }
+
+    strncpy(out, linkpath, last_slash);
+    out[last_slash] = 0;
+    if (strlen(out) + 1 + strlen(target) >= MAXPATH) return;
+    strcat(out, "/");
+    strcat(out, target);
+}
+
+static int resolve_ext4_symlink_path(const char *path, char *resolved) {
+    char target[MAXPATH];
+    size_t readbytes;
+
+    strncpy(resolved, path, MAXPATH - 1);
+    resolved[MAXPATH - 1] = 0;
+
+    for (int depth = 0; depth < 8 && ext4_inode_is_symlink(resolved); depth++) {
+        memset(target, 0, sizeof(target));
+        readbytes = 0;
+        int r = ext4_readlink(resolved, target, sizeof(target) - 1, &readbytes);
+        if (r != EOK) {
+            return r;
+        }
+        target[readbytes] = 0;
+        join_symlink_target(resolved, target, resolved);
+    }
+    return ext4_inode_is_symlink(resolved) ? EINVAL : EOK;
+}
+
 int vfs_ext4_init(void) {
     initlock(&extlock, "ext4 fs");
     initlock(&ext4_dir_table.lock, "ext4_dir_table");
@@ -223,8 +283,8 @@ static int ext4_vfs_getdents(struct filesystem *fs, struct file *f,
     return vfs_ext_getdents(f, dirp, count);
 }
 
-static int ext4_vfs_lseek(struct filesystem *fs, struct file *f,
-                          int offset, int whence) {
+static int64 ext4_vfs_lseek(struct filesystem *fs, struct file *f,
+                            int64 offset, int whence) {
     return vfs_ext_lseek(f, offset, whence);
 }
 
@@ -685,7 +745,7 @@ int vfs_ext_flush(struct filesystem *fs) {
     return EOK;
 }
 
-int vfs_ext_lseek(struct file *f, int offset, int whence) {
+int64 vfs_ext_lseek(struct file *f, int64 offset, int whence) {
     int r = 0;
     struct ext4_file *file = (struct ext4_file *)f->vnode.data;
     if (file == NULL) {
@@ -737,36 +797,63 @@ int vfs_ext_openat(struct file *f) {
     // printf("DEBUG: vfs_ext_openat called with path='%s', flags=0x%x\n", f->vnode.path, f->f_flags);
     struct ext4_dir *dir = NULL;
     struct ext4_file *file = NULL;
+    char *open_path = kmalloc(MAXPATH);
+    if (open_path == NULL) {
+        return -ENOMEM;
+    }
 
-    union {
-        ext4_dir dir;
-        ext4_file file;
-    } var;
-    int r = ext4_dir_open(&(var.dir), f->vnode.path);
+#ifdef LOONGARCH
+    push_off();
+#endif
+
+    if ((f->f_flags & O_NOFOLLOW) == 0) {
+        int rr = resolve_ext4_symlink_path(f->vnode.path, open_path);
+        if (rr != EOK) {
+#ifdef LOONGARCH
+            pop_off();
+#endif
+            kfree(open_path);
+            return -rr;
+        }
+    } else {
+        strncpy(open_path, f->vnode.path, MAXPATH - 1);
+        open_path[MAXPATH - 1] = 0;
+    }
+
+    dir = alloc_ext4_dir();
+    if (dir == NULL) {
+#ifdef LOONGARCH
+        pop_off();
+#endif
+        kfree(open_path);
+        return -ENOMEM;
+    }
+    int r = ext4_dir_open(dir, open_path);
     // printf("DEBUG: vfs_ext_openat - ext4_dir_open returned %d for %s\n", r, f->vnode.path);
     if (r == EOK) {
         // printf("DEBUG: vfs_ext_openat - opened as directory: %s\n", f->vnode.path);
-        dir = alloc_ext4_dir();
-        if (dir == NULL) {
-            return -ENOMEM;
-        }
-        *dir = var.dir;
         f->vnode.data = dir;
     } else {
+        free_ext4_dir(dir);
+        dir = NULL;
         // printf("DEBUG: vfs_ext_openat - trying to open as file: %s (dir_open returned %d)\n",
         // f->vnode.path, r);
         file = alloc_ext4_file();
         if (file == NULL) {
+#ifdef LOONGARCH
+            pop_off();
+#endif
+            kfree(open_path);
             return -ENOMEM;
         }
-        r = ext4_fopen2(file, f->vnode.path, f->f_flags);
+        r = ext4_fopen2(file, open_path, f->f_flags);
         // printf("DEBUG: vfs_ext_openat - ext4_fopen2 returned %d for %s\n", r, f->vnode.path);
         if (r != EOK) {
             // If file doesn't exist and O_CREAT/O_CREATE is set, try to create it
             if (r == ENOENT && (f->f_flags & (O_CREAT | O_CREATE))) {
                 // printf("DEBUG: vfs_ext_openat - file doesn't exist, trying to create with
                 // O_CREAT: %s\n", f->vnode.path);
-                r = ext4_fopen2(file, f->vnode.path, f->f_flags);
+                r = ext4_fopen2(file, open_path, f->f_flags);
                 // printf("DEBUG: vfs_ext_openat - second ext4_fopen2 with O_CREAT returned %d for
                 // %s\n", r, f->vnode.path);
             }
@@ -774,6 +861,10 @@ int vfs_ext_openat(struct file *f) {
                 // printf("DEBUG: vfs_ext_openat - failed to open/create file %s, error=%d\n",
                 // f->vnode.path, r);
                 free_ext4_file(file);
+#ifdef LOONGARCH
+                pop_off();
+#endif
+                kfree(open_path);
                 return -r;
             }
         }
@@ -783,9 +874,11 @@ int vfs_ext_openat(struct file *f) {
     f->f_count = 1;
     struct ext4_inode inode;
     uint32 ino;
-    if (ext4_raw_inode_fill(f->vnode.path, &ino, &inode) == EOK) {
+    strncpy(f->vnode.path, open_path, MAXPATH - 1);
+    f->vnode.path[MAXPATH - 1] = 0;
+    if (ext4_raw_inode_fill(open_path, &ino, &inode) == EOK) {
         struct ext4_sblock *sb = NULL;
-        ext4_get_sblock(f->vnode.path, &sb);
+        ext4_get_sblock(open_path, &sb);
         if (ext4_inode_type(sb, &inode) == EXT4_INODE_MODE_CHARDEV) {
             f->f_type = FD_DEVICE;
             f->f_major = ext4_inode_get_dev(&inode);
@@ -797,6 +890,10 @@ int vfs_ext_openat(struct file *f) {
     if (strcmp(f->vnode.path, "/console") == 0 || strcmp(f->vnode.path, "console") == 0) {
         printf("[open] %s type=%d major=%d\n", f->vnode.path, f->f_type, f->f_major);
     }
+#ifdef LOONGARCH
+    pop_off();
+#endif
+    kfree(open_path);
     // printf("DEBUG: vfs_ext_openat - successfully opened %s\n", f->vnode.path);
     return EOK;
 }
@@ -811,15 +908,32 @@ int vfs_ext_link(const char *oldpath, const char *newpath) {
 
 int vfs_ext_rm(const char *path) {
     int r = 0;
-    union {
-        ext4_dir dir;
-        ext4_file file;
-    } var;
-    r = ext4_dir_open(&(var.dir), path);
+    int is_empty = 1;
+    struct ext4_dir *dir = alloc_ext4_dir();
+    if (dir == NULL) {
+        return -ENOMEM;
+    }
+
+    r = ext4_dir_open(dir, path);
     if (r == 0) {
-        (void)ext4_dir_close(&(var.dir));
-        ext4_dir_rm(path);
+        const ext4_direntry *de;
+        while ((de = ext4_dir_entry_next(dir)) != NULL) {
+            if (de->inode == 0) continue;
+            if ((de->name_length == 1 && de->name[0] == '.') ||
+                (de->name_length == 2 && de->name[0] == '.' && de->name[1] == '.')) {
+                continue;
+            }
+            is_empty = 0;
+            break;
+        }
+        (void)ext4_dir_close(dir);
+        free_ext4_dir(dir);
+        if (!is_empty) {
+            return -ENOTEMPTY;
+        }
+        r = ext4_dir_rm(path);
     } else {
+        free_ext4_dir(dir);
         r = ext4_fremove(path);
     }
     return -r;
@@ -983,7 +1097,7 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
         return -EINVAL;
     }
     // printf("%s\n", f->vnode.path);
-    if (f->f_type == 8 || f->f_type == 9) {
+    if (f->f_type == FD_ZERO || f->f_type == FD_NULL) {
         return 0;
     }
     if (!strcmp(f->vnode.path, "/glibc/ltp/testcases/bin")) {

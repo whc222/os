@@ -109,6 +109,38 @@ void vprintf(int fd, const char *fmt, va_list ap) {
                 } while ((x /= 10) != 0);
 
                 while (--int_pos >= 0) putc_buf(int_buf[int_pos]);
+            } else if (c0 == 'o') {
+                char int_buf[16];
+                int int_pos = 0;
+                uint x = va_arg(ap, int);
+
+                do {
+                    int_buf[int_pos++] = digits[x % 8];
+                } while ((x /= 8) != 0);
+
+                while (--int_pos >= 0) putc_buf(int_buf[int_pos]);
+            } else if (c0 == 'l' && c1 == 'o') {
+                char int_buf[24];
+                int int_pos = 0;
+                uint64 x = va_arg(ap, uint64);
+
+                do {
+                    int_buf[int_pos++] = digits[x % 8];
+                } while ((x /= 8) != 0);
+
+                while (--int_pos >= 0) putc_buf(int_buf[int_pos]);
+                i += 1;
+            } else if (c0 == 'l' && c1 == 'l' && c2 == 'o') {
+                char int_buf[24];
+                int int_pos = 0;
+                uint64 x = va_arg(ap, uint64);
+
+                do {
+                    int_buf[int_pos++] = digits[x % 8];
+                } while ((x /= 8) != 0);
+
+                while (--int_pos >= 0) putc_buf(int_buf[int_pos]);
+                i += 2;
             } else if (c0 == 'l' && c1 == 'u') {
                 char int_buf[24];
                 int int_pos = 0;

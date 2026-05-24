@@ -298,26 +298,26 @@ uint64 pci_device_probe(uint16 vendor_id, uint16 device_id) {
 
             if (id != pci_id) continue;
 
-            ret = off;
-
             // command and status register.
             // bit 0 : I/O access enable
             // bit 1 : memory access enable
             // bit 2 : enable mastering
-            base[1] = 7;
-            __sync_synchronize();
             if (bus1 == bus && device1 == dev && function1 == func) {
                 continue;
+            }
+
+            ret = off;
+            base[1] = 7;
+            __sync_synchronize();
+
+            if (pci_base1 == 0) {
+                bus1 = bus;
+                device1 = dev;
+                function1 = func;
             } else {
-                if (!bus1 && !device1 && !function1) {
-                    bus1 = bus;
-                    device1 = dev;
-                    function1 = func;
-                } else {
-                    bus2 = bus;
-                    device2 = dev;
-                    function2 = func;
-                }
+                bus2 = bus;
+                device2 = dev;
+                function2 = func;
             }
 
             printf("%d %d %d\n", bus, dev, func);

@@ -14,7 +14,11 @@
 #include "pipe.h"
 #include "poll.h"
 #include "fs/vfs/ops.h"
+#include "kalloc.h"
 #include "futex.h"
+#include "fs/stat.h"
+
+#define UINT64_MAX (~0ULL)
 
 uint ticks0;
 

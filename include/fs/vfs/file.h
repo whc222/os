@@ -1,7 +1,8 @@
 #pragma once
 
-#include "param.h"
 #include "types.h"
+#include "platform.h"
+#include "param.h"
 #include "lock/lock.h"
 
 struct file;
@@ -21,7 +22,14 @@ struct vnode {
 };
 
 struct file {
-    enum { FD_NONE, FD_PIPE, FD_REG, FD_DEVICE } f_type;
+    enum {
+        FD_NONE,
+        FD_PIPE,
+        FD_REG,
+        FD_DEVICE,
+        FD_ZERO = 8,
+        FD_NULL = 9,
+    } f_type;
     int    f_flags;
     uint64 f_pos;
     uint16 f_count;
@@ -61,3 +69,18 @@ void           fileclose(struct file *f);
 
 int  file_readable(struct file *f);
 int  file_writable(struct file *f);
+
+struct file_operations {
+    struct file *(*dup)(struct file *self);
+    int (*read)(struct file *self, uint64 addr, int n);
+    int (*readat)(struct file *self, uint64 addr, int n, uint64 offset);
+    int (*write)(struct file *self, uint64 addr, int n);
+    int (*writeat)(struct file *self, uint64 addr, int n, uint64 offset);
+    void (*close)(struct file *self);
+    int (*writable)(struct file *self);
+    int (*readable)(struct file *self);
+    int (*fstat)(struct file *self, uint64 addr);
+    int (*statx)(struct file *self, uint64 addr);
+};
+
+struct file_operations *get_fops(void);

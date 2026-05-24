@@ -42,6 +42,7 @@ pagetable_t kvmmake(void) {
 #ifndef VF2
     // virtio mmio disk interface
     kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
+    kvmmap(kpgtbl, VIRTIO1, VIRTIO1, PGSIZE, PTE_R | PTE_W);
 #endif
 
     kvmmap(kpgtbl, CLINT, CLINT, 0x10000, PTE_R | PTE_W);

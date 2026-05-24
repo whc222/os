@@ -40,8 +40,8 @@ int pipealloc(struct file **f0, struct file **f1) {
 
 bad:
     if (pi) kfree((char *)pi);
-    if (*f0) get_fops()->close(*f0);
-    if (*f1) get_fops()->close(*f1);
+    if (*f0) fileclose(*f0);
+    if (*f1) fileclose(*f1);
     return -1;
 }
 

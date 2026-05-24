@@ -183,7 +183,26 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
         struct buf *b = bget(0, blk_id + i);
+#ifdef LA2K1000
+        if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
+            char *kpage = kalloc();
+            if (!kpage) {
+                brelse(b);
+                return EINVAL;
+            }
+            if (copyin(myproc()->pagetable, kpage, buf_ptr, BSIZE) != 0) {
+                kfree(kpage);
+                brelse(b);
+                return EFAULT;
+            }
+            memmove(b->data, kpage, BSIZE);
+            kfree(kpage);
+        } else {
+            memmove(b->data, (void *)buf_ptr, BSIZE);
+        }
+#else
         memmove(b->data, (void *)buf_ptr, BSIZE);
+#endif
         bwrite(b);
         buf_ptr += BSIZE;
         brelse(b);

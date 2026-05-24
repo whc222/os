@@ -25,6 +25,11 @@ write:
  li.d $a7, SYS_write
  syscall 0
  jirl $zero, $ra, 0
+.global pwrite64
+pwrite64:
+ li.d $a7, SYS_pwrite64
+ syscall 0
+ jirl $zero, $ra, 0
 .global close
 close:
  li.d $a7, SYS_close
@@ -133,6 +138,11 @@ getdents64:
 .global mount
 mount:
  li.d $a7, SYS_mount
+ syscall 0
+ jirl $zero, $ra, 0
+.global statfs
+statfs:
+ li.d $a7, SYS_statfs
  syscall 0
  jirl $zero, $ra, 0
 .global umount2
@@ -393,5 +403,15 @@ fchownat:
 .global fchown
 fchown:
  li.d $a7, SYS_fchown
+ syscall 0
+ jirl $zero, $ra, 0
+.global utimensat
+utimensat:
+ li.d $a7, SYS_utimensat
+ syscall 0
+ jirl $zero, $ra, 0
+.global renameat2
+renameat2:
+ li.d $a7, SYS_renameat2
  syscall 0
  jirl $zero, $ra, 0

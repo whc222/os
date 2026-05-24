@@ -14,6 +14,7 @@ void plicinit(void) {
     // set desired IRQ priorities non-zero (otherwise disabled).
     *(uint32*)(PLIC + UART0_IRQ * 4) = 1;
     *(uint32*)(PLIC + VIRTIO0_IRQ * 4) = 1;
+    *(uint32*)(PLIC + VIRTIO1_IRQ * 4) = 1;
 #ifdef VF2
     printf("[PLIC] PRIORITY set: uart=%d virtio=%d\n", UART0_IRQ, VIRTIO0_IRQ);
 #endif
@@ -33,7 +34,7 @@ void plicinithart(void) {
     printf("[PLIC] SENABLE hart=%d lo=0x%x hi=0x%x (UART disabled at boot)\n", hart, sen_lo,
            sen_hi);
 #else
-    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ);
+    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ) | (1u << VIRTIO1_IRQ);
 #endif
 
     // set this hart's S-mode priority threshold to 0.

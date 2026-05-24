@@ -9,6 +9,7 @@
 
 struct superblock;
 struct inode;
+struct filesystem;
 
 struct super_operations {};
 
@@ -77,6 +78,7 @@ struct inode {
     uint64 i_blksize; /* 块大小 bytes */
     struct spinlock lock;
     struct inode_operations *i_op; /* inode操作函数，挂载的具体实现 */
+    struct filesystem *i_fs;
 
     struct superblock *i_sb;
 

@@ -5,6 +5,7 @@
 #include "param.h"
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
+#include "fs/vfs_fat_ext.h"
 #include "fs/vfs/ops.h"
 #include "proc/proc.h"
 
@@ -16,7 +17,7 @@
 struct mount_entry mount_table[NMOUNT];
 filesystem_op_t *fs_ops_table[FS_TYPE_COUNT] = {
     NULL,        /* FS_NONE */
-    NULL,        /* FAT32  — not yet */
+    &fat32_fs_op, /* FAT32 */
     &ext4_fs_op, /* EXT4   */
     NULL,        /* XV6FS  — not yet */
 };
@@ -46,6 +47,7 @@ void filesystem_init(void)
     ext4_fs.mount_point   = "/";
     ext4_fs.mount_point_len = 1;
     ext4_fs.fs_op         = fs_ops_table[EXT4];
+    ext4_fs.mount_flags   = 0;
     ext4_fs.fs_data       = NULL;
     ext4_fs.fs_dev        = NULL;
 
@@ -89,11 +91,14 @@ int fs_mount(filesystem_t *fs)
     if (slot < 0) {
         release(&mount_table_lock);
         printf("fs_mount: no free mount slots\n");
+        if (fs->fs_op->umount)
+            fs->fs_op->umount(fs);
         return -1;
     }
 
     mount_table[slot].fs = fs;
     mount_table[slot].active = 1;
+    fs->ref = 1;  // held by the mount table entry itself
     release(&mount_table_lock);
 
     printf("fs_mount: %s at slot %d\n", fs->mount_point, slot);
@@ -104,10 +109,6 @@ int fs_umount(filesystem_t *fs)
 {
     if (!fs)
         return -1;
-
-    /* call backend umount */
-    if (fs->fs_op && fs->fs_op->umount)
-        fs->fs_op->umount(fs);
 
     acquire(&mount_table_lock);
 
@@ -124,9 +125,26 @@ int fs_umount(filesystem_t *fs)
         return -1;
     }
 
+    /*
+     * ref includes the mount table reference plus any temporary lookup
+     * reference held by the caller. More than that means some cwd/open file
+     * or in-flight operation still points at this filesystem.
+     */
+    if (fs->ref > 2) {
+        release(&mount_table_lock);
+        return -1;
+    }
+
     mount_table[slot].fs = NULL;
     mount_table[slot].active = 0;
+    /* the mount table no longer holds a reference */
+    if (fs->ref > 0)
+        fs->ref--;
     release(&mount_table_lock);
+
+    /* call backend umount after the filesystem is no longer discoverable */
+    if (fs->fs_op && fs->fs_op->umount)
+        fs->fs_op->umount(fs);
 
     printf("fs_umount: %s from slot %d\n", fs->mount_point, slot);
     return 0;
@@ -142,6 +160,7 @@ filesystem_t *get_fs_by_type(fs_t type)
     for (int i = 0; i < NMOUNT; i++) {
         if (mount_table[i].active && mount_table[i].fs->type == type) {
             filesystem_t *fs = mount_table[i].fs;
+            fs->ref++;
             release(&mount_table_lock);
             return fs;
         }
@@ -157,6 +176,7 @@ filesystem_t *get_fs_by_mount_point(const char *mp)
         filesystem_t *fs = mount_table[i].fs;
         if (mount_table[i].active && fs->mount_point &&
             !strcmp(fs->mount_point, mp)) {
+            fs->ref++;
             release(&mount_table_lock);
             return fs;
         }
@@ -217,9 +237,28 @@ filesystem_t *vfs_lookup_fs(const char *path)
             best_len = len;
         }
     }
+    if (best)
+        best->ref++;
     release(&mount_table_lock);
 
     return best;
+}
+
+void vfs_put_fs(filesystem_t *fs)
+{
+    if (!fs) return;
+    acquire(&mount_table_lock);
+    if (fs->ref > 0)
+        fs->ref--;
+    release(&mount_table_lock);
+}
+
+void vfs_hold_fs(filesystem_t *fs)
+{
+    if (!fs) return;
+    acquire(&mount_table_lock);
+    fs->ref++;
+    release(&mount_table_lock);
 }
 
 const char *vfs_path_to_fs(filesystem_t *fs, const char *path, char *buf)
@@ -228,21 +267,24 @@ const char *vfs_path_to_fs(filesystem_t *fs, const char *path, char *buf)
         return path;
 
     if (!fs->mount_point || strcmp(fs->mount_point, "/") == 0) {
-        strcpy(buf, path);
+        strncpy(buf, path, MAXPATH - 1);
+        buf[MAXPATH - 1] = '\0';
         return buf;
     }
 
     int len = fs->mount_point_len;
     if (!vfs_path_has_prefix(path, fs->mount_point)) {
-        strcpy(buf, path);
+        strncpy(buf, path, MAXPATH - 1);
+        buf[MAXPATH - 1] = '\0';
         return buf;
     }
 
     const char *sub = path + len;
     if (*sub == '\0') {
-        strcpy(buf, "/");
+        strncpy(buf, "/", MAXPATH - 1);
     } else {
-        strcpy(buf, sub);
+        strncpy(buf, sub, MAXPATH - 1);
     }
+    buf[MAXPATH - 1] = '\0';
     return buf;
 }

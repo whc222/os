@@ -13,6 +13,14 @@
 
 #define MAXARGS 10
 
+#ifdef RISCV
+#define SPRINGOS_PLATFORM "RISC-V"
+#elif defined(LOONGARCH)
+#define SPRINGOS_PLATFORM "LoongArch"
+#else
+#define SPRINGOS_PLATFORM "Unknown"
+#endif
+
 struct cmd {
     int type;
 };
@@ -54,6 +62,52 @@ void panic(char *);
 struct cmd *parsecmd(char *);
 void runcmd(struct cmd *) __attribute__((noreturn));
 
+static void runexec(char *path, char **argv) {
+    char rootpath[128];
+    int i;
+    int has_slash = 0;
+
+    for (i = 0; path[i]; i++) {
+        if (path[i] == '/') {
+            has_slash = 1;
+            break;
+        }
+    }
+
+    if (!has_slash) {
+        rootpath[0] = '/';
+        for (i = 0; path[i] && i < (int)sizeof(rootpath) - 2; i++) {
+            rootpath[i + 1] = path[i];
+        }
+        rootpath[i + 1] = 0;
+        execve(rootpath, argv, 0);
+    } else {
+        execve(path, argv, 0);
+    }
+    fprintf(2, "exec %s failed\n", path);
+}
+
+static int split_args(char *buf, char **argv, int maxargs) {
+    int argc = 0;
+    char *s = buf;
+
+    while (*s && argc < maxargs) {
+        while (*s == ' ' || *s == '\t' || *s == '\n') s++;
+        if (*s == 0) break;
+        argv[argc++] = s;
+        while (*s && *s != ' ' && *s != '\t' && *s != '\n') s++;
+        if (*s) *s++ = 0;
+    }
+    return argc;
+}
+
+static int starts_with(const char *s, const char *prefix) {
+    while (*prefix) {
+        if (*s++ != *prefix++) return 0;
+    }
+    return 1;
+}
+
 // Execute cmd.  Never returns.
 void runcmd(struct cmd *cmd) {
     int p[2];
@@ -72,8 +126,7 @@ void runcmd(struct cmd *cmd) {
         case EXEC:
             ecmd = (struct execcmd *)cmd;
             if (ecmd->argv[0] == 0) exit(1);
-            execve(ecmd->argv[0], ecmd->argv, 0);
-            fprintf(2, "exec %s failed\n", ecmd->argv[0]);
+            runexec(ecmd->argv[0], ecmd->argv);
             break;
 
         case REDIR:
@@ -147,10 +200,12 @@ int main(void) {
 
     // Read and run input commands.
     while (getcmd(buf, sizeof(buf)) >= 0) {
+        char *line = buf;
+        while (*line == ' ' || *line == '\t') line++;
         //  >>> 拦截逻辑 <<<
-        if(buf[0] == 'e' && buf[1] == 'x' && buf[2] == 'i' && buf[3] == 't' &&
-          (buf[4] == '\n' || buf[4] == '\0' || buf[4] == ' ')) {
-            printf("Shutting down SpringOS. Goodbye!\n");
+        if(line[0] == 'e' && line[1] == 'x' && line[2] == 'i' && line[3] == 't' &&
+          (line[4] == '\n' || line[4] == '\0' || line[4] == ' ')) {
+            printf("Shutting down SpringOS %s. Goodbye!\n", SPRINGOS_PLATFORM);
             shutdown(); // 直接调用我们刚刚暴露出来的系统调用
             exit(0);    // 以防 shutdown 失败，退出 shell 进程
           }
@@ -159,6 +214,44 @@ int main(void) {
             // Chdir must be called by the parent, not the child.
             buf[strlen(buf) - 1] = 0;  // chop \n
             if (chdir(buf + 3) < 0) fprintf(2, "cannot cd %s\n", buf + 3);
+            continue;
+        }
+        if (starts_with(line, "mount ")) {
+            char *argv[MAXARGS] = {0};
+            int argc = split_args(line, argv, MAXARGS);
+            if (argc < 4 || mount(argv[1], argv[2], argv[3], argc >= 5 ? atoi(argv[4]) : 0, 0) < 0)
+                fprintf(2, "mount failed\n");
+            continue;
+        }
+        if (starts_with(line, "umount ")) {
+            char *path = line + 7;
+            while (*path == ' ' || *path == '\t') path++;
+            char *end = path;
+            while (*end && *end != '\n' && *end != ' ' && *end != '\t') end++;
+            *end = 0;
+            if (*path == 0 || umount2(path, 0) < 0) fprintf(2, "umount failed\n");
+            continue;
+        }
+        if (starts_with(line, "touch ")) {
+            char *path = line + 6;
+            while (*path == ' ' || *path == '\t') path++;
+            char *end = path;
+            while (*end && *end != '\n' && *end != ' ' && *end != '\t') end++;
+            *end = 0;
+            if (*path == 0) {
+                fprintf(2, "touch failed\n");
+                continue;
+            }
+            int fd = openat(AT_FDCWD, path, O_CREATE | O_RDWR, 0644);
+            if (fd < 0) fprintf(2, "touch failed\n");
+            else close(fd);
+            continue;
+        }
+        if (starts_with(line, "mv ")) {
+            char *argv[MAXARGS] = {0};
+            int argc = split_args(line, argv, MAXARGS);
+            if (argc != 3 || renameat2(AT_FDCWD, argv[1], AT_FDCWD, argv[2], 0) < 0)
+                fprintf(2, "mv failed\n");
             continue;
         }
         if (fork1() == 0) runcmd(parsecmd(buf));

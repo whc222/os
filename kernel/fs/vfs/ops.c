@@ -4,101 +4,71 @@
 
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
+#include "fs/vfs/vfs.h"
 #include "types.h"
 #include "platform.h"
 #include "defs.h"
 
-void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
-    // debug
-    if (path == NULL) {
-        strcpy(absolute_path, cwd);
+/*
+ * get_absolute_path — resolve `path` relative to `cwd` into `absolute_path`.
+ *
+ * Handles ./, ../, //, trailing /.  In-place compaction: writes component
+ * separators BEFORE each component to avoid double slashes.
+ */
+void get_absolute_path(const char *path, const char *cwd, char *absolute_path)
+{
+    char *dst;
+    int len;
+
+    /* 1. build concatenated absolute string in output buffer */
+    if (!path || path[0] == '\0') {
+        strncpy(absolute_path, cwd, MAXPATH - 1);
     } else if (path[0] == '/') {
-        strcpy(absolute_path, path);
+        strncpy(absolute_path, path, MAXPATH - 1);
     } else {
-        strcpy(absolute_path, cwd);
-        strcat(absolute_path, "/");
-        strcat(absolute_path, path);
+        dst = absolute_path;
+        const char *const end = absolute_path + MAXPATH - 2;
+        for (const char *s = cwd; *s && dst < end; s++) *dst++ = *s;
+        if (dst < end) *dst++ = '/';
+        for (const char *s = path; *s && dst < end; s++) *dst++ = *s;
+        *dst = '\0';
     }
-    // handle ./ and ../
-    char *p = absolute_path;
-    while (*p != '\0') {
-        if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '/') {
-            strcpy(p, p + 2);
-        } else if (*p == '.' && *(p + 1) != '\0' && *(p + 1) == '.' && *(p + 2) != '\0' &&
-                   *(p + 2) == '/') {
-            char *q = p - 2;
-            while (q >= absolute_path && *q != '/') {
-                q--;
-            }
-            if (q >= absolute_path) {
-                strcpy(q + 1, p + 3);
-                p = q;
-            } else {
-                strcpy(absolute_path, p + 3);
-                p = absolute_path;
-            }
-        } else {
-            p++;
+    absolute_path[MAXPATH - 1] = '\0';
+
+    /* 2. in-place normalisation: dst trails, i reads */
+    dst = absolute_path;
+    for (int i = 0; absolute_path[i]; ) {
+        /* skip slashes */
+        if (absolute_path[i] == '/') {
+            while (absolute_path[i] == '/') i++;
+            continue;
         }
+        /* extract component */
+        int start = i;
+        while (absolute_path[i] && absolute_path[i] != '/') i++;
+        len = i - start;
+
+        /* "." — skip */
+        if (len == 1 && absolute_path[start] == '.')
+            continue;
+
+        /* ".." — pop: remove last component (if any) */
+        if (len == 2 && absolute_path[start] == '.' && absolute_path[start + 1] == '.') {
+            if (dst > absolute_path) {
+                while (dst > absolute_path && dst[-1] != '/') dst--;
+                if (dst > absolute_path) dst--;  // remove the '/' too
+            }
+            continue;
+        }
+
+        /* emit '/' separator then copy component */
+        *dst++ = '/';
+        for (int j = 0; j < len; j++) *dst++ = absolute_path[start + j];
     }
 
-    /* handle trailing . and .. */
-    size_t path_len = strlen(absolute_path);
-    // remove trailing "/."
-    if (path_len >= 2) {
-        if (absolute_path[path_len - 1] == '.' && absolute_path[path_len - 2] == '/') {
-            // "/." at end
-            absolute_path[path_len - 2] = '\0';
-            path_len -= 2;
-        }
-    }
-    if (path_len >= 3) {
-        p = absolute_path + path_len - 2;
-        if ((*p == '/' || *p == '.') && *(p + 1) == '.' && *(p + 2) == '\0') {
-            *p = '\0';
-        }
-    }
-
-    path_len = strlen(absolute_path);
-    if (path_len >= 4) {
-        p = absolute_path + path_len - 3;
-        if (*p == '/' && *(p + 1) == '.' && *(p + 2) == '.' && *(p + 3) == '\0') {
-            if (p == absolute_path) {
-                strcpy(absolute_path, "/");
-                return;
-            }
-            char *q = p - 1;
-            while (q >= absolute_path && *q != '/') {
-                q--;
-            }
-            if (q >= absolute_path) {
-                *(q + 1) = '\0';
-            } else {
-                strcpy(absolute_path, "/");
-            }
-        }
-    }
-
-    while (strlen(absolute_path) >= 2 && absolute_path[0] == '/' && absolute_path[1] == '/') {
-        strcpy(absolute_path, absolute_path + 1);
-    }
-    size_t len = strlen(absolute_path);
-    if (len > 1 && absolute_path[len - 1] == '/') {
-        absolute_path[len - 1] = '\0';
-        --len;
-    }
-    if (strlen(absolute_path) == 0) {
-        strcpy(absolute_path, "/");
-    } else if (absolute_path[0] != '/') {
-        size_t len2 = strlen(absolute_path);
-        char *x = absolute_path + len2;
-        *(x + 1) = 0;
-        while (x > absolute_path) {
-            *x = *(x - 1);
-            x--;
-        }
-        *x = '/';
-    }
+    /* 3. finalise: ensure leading '/', no trailing garbage */
+    if (dst == absolute_path) *dst++ = '/';
+    *dst = '\0';
 }
 
 // Paths
@@ -145,38 +115,33 @@ void get_absolute_path(const char *path, const char *cwd, char *absolute_path) {
 // path element into name, which must have room for DIRSIZ bytes.
 // Must be called inside a transaction since it calls iput().
 static struct inode *namex(char *path, int nameiparent, char *name) {
-    // struct inode *ip, *next;
-    //
-    // // if(*path == '/') {
-    // //
-    // // }
-    // // else
-    // //     ip = idup(myproc()->cwd);
-    //
-    // while((path = skipelem(path, name)) != 0){
-    //     ilock(ip);
-    //     if(ip->i_type != T_DIR){
-    //         iunlockput(ip);
-    //         return 0;
-    //     }
-    //     if(nameiparent && *path == '\0'){
-    //         // Stop one level early.
-    //         iunlock(ip);
-    //         return ip;
-    //     }
-    //     if((next = dirlookup(ip, name, 0)) == 0){
-    //         iunlockput(ip);
-    //         return 0;
-    //     }
-    //     iunlockput(ip);
-    //     ip = next;
-    // }
-    // if(nameiparent){
-    //     iput(ip);
-    //     return 0;
-    // }
-    // return ip;
-    return NULL;
+    char abs[MAXPATH];
+    char parent[MAXPATH];
+    char *slash = NULL;
+
+    get_absolute_path(path, myproc()->cwd.path, abs);
+    if (!nameiparent)
+        return vfs_namei(abs);
+    if (!strcmp(abs, "/"))
+        return NULL;
+
+    for (char *p = abs; *p; p++) {
+        if (*p == '/') slash = p;
+    }
+    if (!slash)
+        return NULL;
+
+    strncpy(name, slash + 1, DIRSIZ);
+    name[DIRSIZ - 1] = '\0';
+
+    if (slash == abs) {
+        strcpy(parent, "/");
+    } else {
+        int len = slash - abs;
+        memmove(parent, abs, len);
+        parent[len] = '\0';
+    }
+    return vfs_namei(parent);
 }
 
 struct inode *namei(char *path) {

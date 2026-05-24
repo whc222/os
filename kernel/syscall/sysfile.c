@@ -122,6 +122,23 @@ uint64 sys_pread64(void) {
     return -1;
 }
 
+uint64 sys_pwrite64(void) {
+    struct file *f;
+    int n;
+    uint64 p;
+    uint64 offset;
+
+    argaddr(1, &p);
+    argint(2, &n);
+    argaddr(3, &offset);
+    if (argfd(0, 0, &f) < 0) return -1;
+
+    if (f->f_type == FD_REG) {
+        return vfs_fd_writeat(f, p, n, offset);
+    }
+    return -1;
+}
+
 uint64 sys_write(void) {
     struct file *f;
     int n;
@@ -279,23 +296,28 @@ uint64 sys_linkat(void) {
     return vfs_link(oldpath_abs, newpath_abs) < 0 ? -1 : 0;
 }
 
-// 只查找被某个进程打开的文件
-static struct file *find_file(const char *path) {
+// Mark all open regular file handles for a path as removed.
+static int mark_open_files_removed(const char *path) {
     extern struct proc proc[NPROC];
     struct proc *p;
+    int marked = 0;
     for (int i = 0; i < NPROC; i++) {
         p = &proc[i];
         for (int j = 0; j < NOFILE; j++) {
-            if (p->ofile[j] && p->ofile[j]->f_count > 0) {
-                char open_path[MAXPATH] = {0};
-                vfs_vnode_path(p->ofile[j], open_path);
-                if (!strcmp(open_path, path)) {
-                    return p->ofile[j];
-                }
+            struct file *f = p->ofile[j];
+            if (!f || f->f_count <= 0 || f->f_type != FD_REG)
+                continue;
+            if (f->f_flags & O_DIRECTORY)
+                continue;
+            char open_path[MAXPATH] = {0};
+            vfs_vnode_path(f, open_path);
+            if (!strcmp(open_path, path)) {
+                f->removed = 1;
+                marked = 1;
             }
         }
     }
-    return NULL;
+    return marked;
 }
 
 uint64 sys_unlinkat(void) {
@@ -319,9 +341,15 @@ uint64 sys_unlinkat(void) {
     }
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    struct file *f = find_file(absolute_path);
-    if (f) {
-        f->removed = 1;
+    int is_dir = vfs_is_dir(absolute_path) == EOK;
+    if ((flags & AT_REMOVEDIR) == 0 && is_dir) {
+        return -1;
+    }
+    if ((flags & AT_REMOVEDIR) && !is_dir) {
+        return -1;
+    }
+    if (!is_dir && mark_open_files_removed(absolute_path)) {
+        return 0;
     } else if (vfs_unlink(absolute_path) < 0) {
         return -1;
     }
@@ -437,9 +465,12 @@ uint64 sys_chdir(void) {
     }
 
     if (vfs_is_dir(absolute_path) != EOK) {
+        vfs_put_fs(fs);
         return -1;
     }
     strncpy(p->cwd.path, absolute_path, MAXPATH);
+    /* release old cwd reference, hold new one */
+    vfs_put_fs(p->cwd.fs);
     p->cwd.fs = fs;
     if (strcmp(p->name, "git") == 0 || strcmp(p->name, "busybox") == 0) {
         // printf("DEBUG: sys_chdir pid=%d name=%s to='%s'\n", p->pid, p->name, absolute_path);
@@ -742,15 +773,15 @@ uint64 sys_getdents64(void) {
 
 uint64 sys_mount(void) {
     char source[MAXPATH], target[MAXPATH], fstype[32];
+    char target_abs[MAXPATH];
     int flags;
     uint64 data;
 
-    if (argstr(0, source, MAXPATH) < 0 ||
-        argstr(1, target, MAXPATH) < 0 ||
-        argstr(2, fstype, sizeof(fstype)) < 0 ||
-        argint(3, &flags) < 0 ||
-        argaddr(4, &data) < 0)
-        return -1;
+    argstr(0, source, MAXPATH);
+    argstr(1, target, MAXPATH);
+    argstr(2, fstype, sizeof(fstype));
+    argint(3, &flags);
+    argaddr(4, &data);
 
     /* Map filesystem-type string to ops table entry */
     fs_t type = FS_NONE;
@@ -759,34 +790,60 @@ uint64 sys_mount(void) {
         type = EXT4;
         ops = fs_ops_table[EXT4];
     }
-    /* Future: "fat32" → FAT32, "xv6fs" → XV6FS */
+    else if (strcmp(fstype, "fat32") == 0 || strcmp(fstype, "vfat") == 0 ||
+             strcmp(fstype, "msdos") == 0) {
+        type = FAT32;
+        ops = fs_ops_table[FAT32];
+    }
+    /* Future: "xv6fs" → XV6FS */
 
     if (!ops)
         return -1;
 
-    /* Mount point must be an absolute path */
-    if (target[0] != '/')
-        return -1;
+    get_absolute_path(target, myproc()->cwd.path, target_abs);
 
     /* Don't allow mounting on top of an existing mount point */
-    if (get_fs_by_mount_point(target) != NULL)
+    filesystem_t *existing = get_fs_by_mount_point(target_abs);
+    if (existing != NULL) {
+        vfs_put_fs(existing);
         return -1;
+    }
 
     /* Allocate and initialise a new filesystem instance */
     filesystem_t *fs = kmalloc(sizeof(filesystem_t));
     if (!fs) return -1;
     memset(fs, 0, sizeof(filesystem_t));
 
-    fs->mount_point = kmalloc(strlen(target) + 1);
+    fs->mount_point = kmalloc(strlen(target_abs) + 1);
     if (!fs->mount_point) {
         kfree(fs);
         return -1;
     }
-    strcpy(fs->mount_point, target);
-    fs->mount_point_len = strlen(target);
-    fs->dev      = 0;
+    strcpy(fs->mount_point, target_abs);
+    fs->mount_point_len = strlen(target_abs);
+
+    /* parse device number from source: "/dev/vda<N>", "disk<N>", or "<N>" */
+    {
+        const char *s = source;
+        if (strncmp(s, "/dev/vda", 8) == 0)
+            s += 8;
+        else if (strncmp(s, "vda", 3) == 0)
+            s += 3;
+        else if (strncmp(s, "disk", 4) == 0)
+            s += 4;
+        if (*s < '0' || *s > '9') {
+            kfree(fs->mount_point);
+            kfree(fs);
+            return -1;
+        }
+        fs->dev = 0;
+        while (*s >= '0' && *s <= '9')
+            fs->dev = fs->dev * 10 + (*s++ - '0');
+    }
+
     fs->type     = type;
     fs->fs_op    = ops;
+    fs->mount_flags = flags;
     fs->fs_data  = NULL;
     fs->fs_dev   = NULL;
 
@@ -799,29 +856,66 @@ uint64 sys_mount(void) {
     return 0;
 }
 
+uint64 sys_statfs(void) {
+    char path[MAXPATH];
+    char absolute_path[MAXPATH] = {0};
+    uint64 user_buf;
+
+    if (argstr(0, path, MAXPATH) < 0)
+        return -1;
+    argaddr(1, &user_buf);
+
+    get_absolute_path(path, myproc()->cwd.path, absolute_path);
+    filesystem_t *fs = vfs_lookup_fs(absolute_path);
+    if (!fs || !fs->fs_op || !fs->fs_op->statfs) {
+        vfs_put_fs(fs);
+        return -1;
+    }
+
+    struct statfs st;
+    memset(&st, 0, sizeof(st));
+    int ret = fs->fs_op->statfs(fs, &st);
+    if (ret < 0) {
+        vfs_put_fs(fs);
+        return -1;
+    }
+    if (copyout(myproc()->pagetable, user_buf, (char *)&st, sizeof(st)) < 0) {
+        vfs_put_fs(fs);
+        return -1;
+    }
+    vfs_put_fs(fs);
+    return 0;
+}
+
 uint64 sys_umount2(void) {
     char target[MAXPATH];
+    char target_abs[MAXPATH];
     int flags;
 
-    if (argstr(0, target, MAXPATH) < 0 ||
-        argint(1, &flags) < 0)
+    if (argstr(0, target, MAXPATH) < 0)
         return -1;
+    argint(1, &flags);
+
+    get_absolute_path(target, myproc()->cwd.path, target_abs);
 
     /* Refuse to unmount the root filesystem */
-    if (strcmp(target, "/") == 0)
+    if (strcmp(target_abs, "/") == 0)
         return -1;
 
-    filesystem_t *fs = get_fs_by_mount_point(target);
+    filesystem_t *fs = get_fs_by_mount_point(target_abs);
     if (!fs)
         return -1;
 
-    if (fs_umount(fs) < 0)
+    if (fs_umount(fs) < 0) {
+        vfs_put_fs(fs);
         return -1;
+    }
 
     /* Free the dynamically-allocated filesystem instance.
      * Root fs (ext4_fs global) is protected by the "/" check above. */
     if (fs->mount_point)
         kfree(fs->mount_point);
+    vfs_put_fs(fs);
     kfree(fs);
 
     return 0;
@@ -1050,14 +1144,14 @@ uint64 sys_readv(void) {
 
 uint64 sys_lseek(void) {
     struct file *f;
-    int offset;
+    int64 offset;
     int whence;
 
     if (argfd(0, 0, &f) < 0) return -1;
-    argint(1, &offset);
+    argaddr(1, (uint64 *)&offset);
     argint(2, &whence);
 
-    int result = vfs_fd_lseek(f, offset, whence);
+    int64 result = vfs_fd_lseek(f, offset, whence);
     // printf("sys_lseek: fd=%p, offset=%d, whence=%d, result=%d\n", f, offset, whence, result);
     return result;
 }
@@ -1108,10 +1202,6 @@ uint64 sys_renameat2(void) {
 
     if (!strcmp(oldpath_abs, "/proc/interrupts")) {
         return -1;
-    }
-
-    if (flags == 0) {
-        vfs_unlink(newpath_abs);
     }
 
     int ret = vfs_rename(oldpath_abs, newpath_abs);

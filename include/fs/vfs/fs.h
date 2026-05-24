@@ -81,7 +81,7 @@ struct filesystem_op {
                    uint64 off);
     int (*getdents)(struct filesystem *fs, struct file *f, struct linux_dirent64 *dirp,
                     int count);
-    int (*lseek)(struct filesystem *fs, struct file *f, int offset, int whence);
+    int64 (*lseek)(struct filesystem *fs, struct file *f, int64 offset, int whence);
     int (*truncate)(struct filesystem *fs, struct file *f, uint64 len);
 
     int (*stat)(struct filesystem *fs, const char *path, struct kstat *st);
@@ -115,8 +115,10 @@ struct filesystem {
     struct filesystem_op *fs_op;
     char *mount_point;
     int mount_point_len;
+    unsigned long mount_flags;
     void *fs_data;
     void *fs_dev;   // backend-private device handle (blockdev etc.)
+    int ref;        // mount reference count for safe lookup
 };
 
 typedef struct filesystem filesystem_t;
@@ -139,6 +141,8 @@ filesystem_t *get_fs_by_mount_point(const char *mp);
  * /mnt/fat matches /mnt/fat/a but does not match /mnt/fat2.
  */
 filesystem_t *vfs_lookup_fs(const char *path);
+void vfs_put_fs(filesystem_t *fs);
+void vfs_hold_fs(filesystem_t *fs);
 int vfs_path_has_prefix(const char *path, const char *prefix);
 
 /*
