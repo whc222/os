@@ -5,6 +5,7 @@
 #include "hal/arch.h"
 #include "extioi.h"
 #include "hal/intr.h"
+#include "dev/pci/pci.h"
 
 static void hal_intr_init(void) {
     iocsr_writeq((0x1UL << UART0_IRQ) | (0x1UL << PCIE_IRQ),
