@@ -94,8 +94,6 @@ void main() {
         __sync_synchronize();
         started = 1;
 #elif defined(LOONGARCH)
-        // Early debug: write 'X' directly to UART to confirm we reach main()
-        { volatile unsigned char *tmp = (volatile unsigned char *)(0x9fe001e0UL); *tmp = 'L'; *tmp = 'A'; *tmp = '\n'; }
         hal_arch_init();       // register all platform ops FIRST
         consoleinit();
         printfinit();
