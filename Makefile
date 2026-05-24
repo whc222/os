@@ -82,7 +82,7 @@ OBJDUMP_RV = $(TOOLPREFIX_RV)objdump
 
 # LoongArch toolchain
 TOOLPREFIX_LA = loongarch64-linux-gnu-
-QEMU_LA = qemu-system-loongarch64
+QEMU_LA = /mnt/d/code/xiangmu/qemu-10.2.0/qemu-10.2.0/build/qemu-system-loongarch64
 
 CC_LA = $(TOOLPREFIX_LA)gcc
 AS_LA = $(TOOLPREFIX_LA)gas
@@ -670,20 +670,20 @@ CPUS := 1
 endif
 
 # RISC-V QEMU options
-QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -serial stdio -display none
 QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 
 # LoongArch QEMU options
-QEMUOPTS_LA = -kernel kernel-la -m 1G -nographic -smp 1
+QEMUOPTS_LA = -kernel kernel-la -m 1G -serial stdio -display none -smp 1
 QEMUOPTS_LA += -drive file=sdcard-la.img,if=none,format=raw,id=x0
 QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
 
 # RISC-V QEMU options for sh variant (using fs-rv-sh.img)
-QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -serial stdio -display none
 QEMUOPTS_SH_RV += -drive file=fs-rv-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_SH_RV += -drive file=fat32.img,if=none,format=raw,id=x1
@@ -691,7 +691,7 @@ QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x1,bus=virtio-mmio-bus.1
 QEMUOPTS_SH_RV += -rtc base=utc
 
 # LoongArch QEMU options for sh variant (using fs-la-sh.img)
-QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -nographic -smp 1
+QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -serial stdio -display none -smp 1
 QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
