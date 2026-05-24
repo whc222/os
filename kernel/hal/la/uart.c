@@ -15,7 +15,11 @@
 #define THR 0
 #define IER 1
 #define IER_RX_ENABLE (1 << 0)
+#define IER_TX_ENABLE (1 << 1)
 #define FCR 2
+#define LCR 3
+#define LCR_EIGHT_BITS (3 << 0)
+#define LCR_BAUD_LATCH (1 << 7)
 #define FCR_FIFO_ENABLE (1 << 0)
 #define FCR_FIFO_CLEAR (3 << 1)
 #define ISR 2
@@ -53,20 +57,33 @@ static void uartstart(void) {
 }
 
 static void hal_uart_init(void) {
+#ifdef LA2K1000
     WriteReg(IER, 0x00);
     WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
     WriteReg(MCR, MCR_OUT2 | MCR_RTS | MCR_DTR);
     WriteReg(IER, IER_RX_ENABLE);
+#else
+    // Generic 16550 init for QEMU LA
+    WriteReg(IER, 0x00);
+    WriteReg(LCR, LCR_BAUD_LATCH);
+    WriteReg(0, 0x03);
+    WriteReg(1, 0x00);
+    WriteReg(LCR, LCR_EIGHT_BITS);
+    WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
+    WriteReg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
+#endif
     initlock(&uart_tx_lock, "uart");
 }
 
 static void hal_uart_putc_sync(int c) {
     push_off();
     if (panicked) { for (;;); }
+#ifdef LA2K1000
     if (c == '\n') {
         while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
         WriteReg(THR, '\r');
     }
+#endif
     while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
     WriteReg(THR, c);
     pop_off();
