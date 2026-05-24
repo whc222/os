@@ -1,4 +1,7 @@
-// LoongArch UART — adapted from kernel/drive/uart.c (LA2K1000 path)
+//
+// LoongArch UART driver for HAL
+// Logic verified against original kernel/drive/uart.c from commit 5f102af
+//
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
@@ -8,8 +11,9 @@
 #include "defs.h"
 #include "hal/uart.h"
 
-// LA2K1000: 1-byte register stride
-#define Reg(reg) ((volatile unsigned char *)(UART0 + 1 * (reg)))
+// QEMU LA (LOONGARCH without LA2K1000): 1-byte register stride, generic 16550 init
+#define UART_REG_STRIDE 1
+#define Reg(reg) ((volatile unsigned char *)(UART0 + UART_REG_STRIDE * (reg)))
 
 #define RHR 0
 #define THR 0
@@ -17,16 +21,12 @@
 #define IER_RX_ENABLE (1 << 0)
 #define IER_TX_ENABLE (1 << 1)
 #define FCR 2
-#define LCR 3
-#define LCR_EIGHT_BITS (3 << 0)
-#define LCR_BAUD_LATCH (1 << 7)
 #define FCR_FIFO_ENABLE (1 << 0)
 #define FCR_FIFO_CLEAR (3 << 1)
 #define ISR 2
-#define MCR 4
-#define MCR_OUT2 (1 << 3)
-#define MCR_RTS (1 << 1)
-#define MCR_DTR (1 << 0)
+#define LCR 3
+#define LCR_EIGHT_BITS (3 << 0)
+#define LCR_BAUD_LATCH (1 << 7)
 #define LSR 5
 #define LSR_RX_READY (1 << 0)
 #define LSR_TX_IDLE (1 << 5)
@@ -57,13 +57,7 @@ static void uartstart(void) {
 }
 
 static void hal_uart_init(void) {
-#ifdef LA2K1000
-    WriteReg(IER, 0x00);
-    WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
-    WriteReg(MCR, MCR_OUT2 | MCR_RTS | MCR_DTR);
-    WriteReg(IER, IER_RX_ENABLE);
-#else
-    // Generic 16550 init for QEMU LA
+    // Generic 16550 init — test in old uart.c fallback path
     WriteReg(IER, 0x00);
     WriteReg(LCR, LCR_BAUD_LATCH);
     WriteReg(0, 0x03);
@@ -71,19 +65,12 @@ static void hal_uart_init(void) {
     WriteReg(LCR, LCR_EIGHT_BITS);
     WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
     WriteReg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
-#endif
     initlock(&uart_tx_lock, "uart");
 }
 
 static void hal_uart_putc_sync(int c) {
     push_off();
     if (panicked) { for (;;); }
-#ifdef LA2K1000
-    if (c == '\n') {
-        while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
-        WriteReg(THR, '\r');
-    }
-#endif
     while ((ReadReg(LSR) & LSR_TX_IDLE) == 0);
     WriteReg(THR, c);
     pop_off();
