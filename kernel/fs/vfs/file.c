@@ -10,6 +10,7 @@
 #include "fs/vfs/file.h"
 #include "fs/vfs/vfs.h"
 #include "memlayout.h"
+#include "pipe.h"
 
 #include "proc/proc.h"
 
