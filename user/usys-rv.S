@@ -25,6 +25,11 @@ write:
  li a7, SYS_write
  ecall
  ret
+.global pwrite64
+pwrite64:
+ li a7, SYS_pwrite64
+ ecall
+ ret
 .global close
 close:
  li a7, SYS_close
@@ -138,6 +143,11 @@ getdents64:
 .global mount
 mount:
  li a7, SYS_mount
+ ecall
+ ret
+.global statfs
+statfs:
+ li a7, SYS_statfs
  ecall
  ret
 .global umount2
@@ -408,5 +418,15 @@ fchownat:
 .global fchown
 fchown:
  li a7, SYS_fchown
+ ecall
+ ret
+.global utimensat
+utimensat:
+ li a7, SYS_utimensat
+ ecall
+ ret
+.global renameat2
+renameat2:
+ li a7, SYS_renameat2
  ecall
  ret

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "param.h"
 #include "lock/lock.h"
 
