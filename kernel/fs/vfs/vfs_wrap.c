@@ -189,6 +189,13 @@ int vfs_fd_readat(struct file *f, uint64 addr, int n, uint64 offset) {
     return fs->fs_op->readat(fs, f, 1, addr, n, offset);
 }
 
+int vfs_fd_writeat(struct file *f, uint64 addr, int n, uint64 offset) {
+    filesystem_t *fs = f->vnode.fs;
+    if (!fs || !fs->fs_op || !fs->fs_op->writeat)
+        return -1;
+    return fs->fs_op->writeat(fs, f, 1, addr, n, offset);
+}
+
 int vfs_fd_truncate(struct file *f, uint64 length) {
     filesystem_t *fs = f->vnode.fs;
     if (!fs || !fs->fs_op || !fs->fs_op->truncate)

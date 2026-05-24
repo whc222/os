@@ -84,6 +84,9 @@ int vfs_fd_getdents(struct file *f, struct linux_dirent64 *dirp, int count);
 /** Read at a specific offset without changing f_pos (pread). */
 int vfs_fd_readat(struct file *f, uint64 addr, int n, uint64 offset);
 
+/** Write at a specific offset without changing f_pos (pwrite). */
+int vfs_fd_writeat(struct file *f, uint64 addr, int n, uint64 offset);
+
 /** Truncate a file to a specified length (ftruncate). */
 int vfs_fd_truncate(struct file *f, uint64 length);
 
