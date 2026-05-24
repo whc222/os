@@ -8,6 +8,7 @@
 #include "fs/vfs_fat_ext.h"
 #include "fs/vfs/ops.h"
 #include "proc/proc.h"
+#include "errno.h"
 
 /*
  * mount table — supports multiple instances of the same fs type.
@@ -24,6 +25,31 @@ filesystem_op_t *fs_ops_table[FS_TYPE_COUNT] = {
 
 filesystem_t ext4_fs;
 struct spinlock mount_table_lock;
+
+#define FS_MOUNT_TABLE_REF 1
+#define FS_UMOUNT_CALLER_REF 1
+#define FS_UMOUNT_ALLOWED_REFS (FS_MOUNT_TABLE_REF + FS_UMOUNT_CALLER_REF)
+
+static int mount_point_busy_locked(const char *mount_point)
+{
+    for (int i = 0; i < NMOUNT; i++) {
+        filesystem_t *mounted = mount_table[i].fs;
+        if (mount_table[i].active && mounted && mounted->mount_point &&
+            !strcmp(mounted->mount_point, mount_point)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int find_free_mount_slot_locked(void)
+{
+    for (int i = 0; i < NMOUNT; i++) {
+        if (!mount_table[i].active)
+            return i;
+    }
+    return -1;
+}
 
 /* ----------------------------------------------------------------
  *  init
@@ -68,7 +94,19 @@ void filesystem_init(void)
 int fs_mount(filesystem_t *fs)
 {
     if (!fs || !fs->fs_op || !fs->mount_point)
-        return -1;
+        return -EINVAL;
+
+    acquire(&mount_table_lock);
+    if (mount_point_busy_locked(fs->mount_point)) {
+        release(&mount_table_lock);
+        return -EBUSY;
+    }
+    if (find_free_mount_slot_locked() < 0) {
+        release(&mount_table_lock);
+        printf("fs_mount: no free mount slots\n");
+        return -ENOSPC;
+    }
+    release(&mount_table_lock);
 
     /* call backend mount outside the mount-table lock */
     if (fs->fs_op->mount) {
@@ -80,25 +118,24 @@ int fs_mount(filesystem_t *fs)
     }
 
     acquire(&mount_table_lock);
-    /* find a free slot */
-    int slot = -1;
-    for (int i = 0; i < NMOUNT; i++) {
-        if (!mount_table[i].active) {
-            slot = i;
-            break;
-        }
+    if (mount_point_busy_locked(fs->mount_point)) {
+        release(&mount_table_lock);
+        if (fs->fs_op->umount)
+            fs->fs_op->umount(fs);
+        return -EBUSY;
     }
+    int slot = find_free_mount_slot_locked();
     if (slot < 0) {
         release(&mount_table_lock);
         printf("fs_mount: no free mount slots\n");
         if (fs->fs_op->umount)
             fs->fs_op->umount(fs);
-        return -1;
+        return -ENOSPC;
     }
 
     mount_table[slot].fs = fs;
     mount_table[slot].active = 1;
-    fs->ref = 1;  // held by the mount table entry itself
+    fs->ref = FS_MOUNT_TABLE_REF;
     release(&mount_table_lock);
 
     printf("fs_mount: %s at slot %d\n", fs->mount_point, slot);
@@ -108,7 +145,7 @@ int fs_mount(filesystem_t *fs)
 int fs_umount(filesystem_t *fs)
 {
     if (!fs)
-        return -1;
+        return -EINVAL;
 
     acquire(&mount_table_lock);
 
@@ -122,24 +159,23 @@ int fs_umount(filesystem_t *fs)
     }
     if (slot < 0) {
         release(&mount_table_lock);
-        return -1;
+        return -ENOENT;
     }
 
     /*
-     * ref includes the mount table reference plus any temporary lookup
-     * reference held by the caller. More than that means some cwd/open file
-     * or in-flight operation still points at this filesystem.
+     * fs_umount() expects the caller to hold exactly one lookup reference.
+     * The only other allowed reference is the mount table reference. Any
+     * extra reference means cwd, an open file, an inode, or an in-flight VFS
+     * operation still points at this filesystem.
      */
-    if (fs->ref > 2) {
+    if (fs->ref != FS_UMOUNT_ALLOWED_REFS) {
         release(&mount_table_lock);
-        return -1;
+        return -EBUSY;
     }
 
     mount_table[slot].fs = NULL;
     mount_table[slot].active = 0;
-    /* the mount table no longer holds a reference */
-    if (fs->ref > 0)
-        fs->ref--;
+    fs->ref -= FS_MOUNT_TABLE_REF;
     release(&mount_table_lock);
 
     /* call backend umount after the filesystem is no longer discoverable */
@@ -158,8 +194,8 @@ filesystem_t *get_fs_by_type(fs_t type)
 {
     acquire(&mount_table_lock);
     for (int i = 0; i < NMOUNT; i++) {
-        if (mount_table[i].active && mount_table[i].fs->type == type) {
-            filesystem_t *fs = mount_table[i].fs;
+        filesystem_t *fs = mount_table[i].fs;
+        if (mount_table[i].active && fs && fs->type == type) {
             fs->ref++;
             release(&mount_table_lock);
             return fs;
@@ -174,7 +210,7 @@ filesystem_t *get_fs_by_mount_point(const char *mp)
     acquire(&mount_table_lock);
     for (int i = 0; i < NMOUNT; i++) {
         filesystem_t *fs = mount_table[i].fs;
-        if (mount_table[i].active && fs->mount_point &&
+        if (mount_table[i].active && fs && fs->mount_point &&
             !strcmp(fs->mount_point, mp)) {
             fs->ref++;
             release(&mount_table_lock);
@@ -248,8 +284,12 @@ void vfs_put_fs(filesystem_t *fs)
 {
     if (!fs) return;
     acquire(&mount_table_lock);
-    if (fs->ref > 0)
+    if (fs->ref > 0) {
         fs->ref--;
+    } else {
+        printf("vfs_put_fs: ref underflow for %s\n",
+               fs->mount_point ? fs->mount_point : "<unknown>");
+    }
     release(&mount_table_lock);
 }
 
