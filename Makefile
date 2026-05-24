@@ -90,6 +90,16 @@ LD_LA = $(TOOLPREFIX_LA)ld
 OBJCOPY_LA = $(TOOLPREFIX_LA)objcopy
 OBJDUMP_LA = $(TOOLPREFIX_LA)objdump
 
+define dump_asm
+	$(1) -S $(2) > $(3).tmp
+	mv -f $(3).tmp $(3)
+endef
+
+define dump_sym
+	$(1) -t $(2) | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $(3).tmp
+	mv -f $(3).tmp $(3)
+endef
+
 # Common CFLAGS
 CFLAGS_COMMON = -Wall -Werror -O -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS_COMMON += -MD
@@ -172,26 +182,26 @@ ULIB_O_FILES_LA = $(patsubst %.c,%-la.o,$(ULIB_C_SOURCES)) $(patsubst %.S,%.o,$(
 # RISC-V kernel build
 kernel-rv: $U/initcode-rv $(OBJS_RV) $K/rv/kernel.ld
 	$(LD_RV) $(LDFLAGS_RV) -T $K/rv/kernel.ld -o kernel-rv $(OBJS_RV) 
-	$(OBJDUMP_RV) -S kernel-rv > kernel-rv.asm
-	$(OBJDUMP_RV) -t kernel-rv | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-rv.sym
+	$(call dump_asm,$(OBJDUMP_RV),kernel-rv,kernel-rv.asm)
+	$(call dump_sym,$(OBJDUMP_RV),kernel-rv,kernel-rv.sym)
 
 # LoongArch kernel build
 kernel-la: $U/initcode-la $(OBJS_LA) $K/la/kernel.ld
 	$(LD_LA) $(LDFLAGS_LA) -T $K/la/kernel.ld -o kernel-la $(OBJS_LA) 
-	$(OBJDUMP_LA) -S kernel-la > kernel-la.asm
-	$(OBJDUMP_LA) -t kernel-la | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la.sym
+	$(call dump_asm,$(OBJDUMP_LA),kernel-la,kernel-la.asm)
+	$(call dump_sym,$(OBJDUMP_LA),kernel-la,kernel-la.sym)
 
 # RISC-V kernel build for sh variant
 kernel-rv-sh: $U/initcode-rv-sh $(OBJS_RV_SH) $K/rv/kernel.ld
 	$(LD_RV) $(LDFLAGS_RV) -T $K/rv/kernel.ld -o kernel-rv-sh $(OBJS_RV_SH) 
-	$(OBJDUMP_RV) -S kernel-rv-sh > kernel-rv-sh.asm
-	$(OBJDUMP_RV) -t kernel-rv-sh | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-rv-sh.sym
+	$(call dump_asm,$(OBJDUMP_RV),kernel-rv-sh,kernel-rv-sh.asm)
+	$(call dump_sym,$(OBJDUMP_RV),kernel-rv-sh,kernel-rv-sh.sym)
 
 # LoongArch kernel build for sh variant
 kernel-la-sh: $U/initcode-la-sh $(OBJS_LA_SH) $K/la/kernel.ld
 	$(LD_LA) $(LDFLAGS_LA) -T $K/la/kernel.ld -o kernel-la-sh $(OBJS_LA_SH) 
-	$(OBJDUMP_LA) -S kernel-la-sh > kernel-la-sh.asm
-	$(OBJDUMP_LA) -t kernel-la-sh | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la-sh.sym
+	$(call dump_asm,$(OBJDUMP_LA),kernel-la-sh,kernel-la-sh.asm)
+	$(call dump_sym,$(OBJDUMP_LA),kernel-la-sh,kernel-la-sh.sym)
 
 # === VF2 构建目标 ===
 
@@ -223,8 +233,8 @@ kernel-vf2: $U/initcode-rv $(OBJS_VF2) $K/vf2/kernel.ld ramdisk.img
 	  ramdisk.img ramdisk.o
 	$(LD_RV) -r -o ramdisk-embed.o ramdisk.o
 	$(LD_RV) $(LDFLAGS_RV) -T $K/vf2/kernel.ld -o kernel-vf2 $(OBJS_VF2) ramdisk-embed.o
-	$(OBJDUMP_RV) -S kernel-vf2 > kernel-vf2.asm
-	$(OBJDUMP_RV) -t kernel-vf2 | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-vf2.sym
+	$(call dump_asm,$(OBJDUMP_RV),kernel-vf2,kernel-vf2.asm)
+	$(call dump_sym,$(OBJDUMP_RV),kernel-vf2,kernel-vf2.sym)
 	$(OBJCOPY_RV) -O binary kernel-vf2 kernel-vf2.bin
 	@echo "=== VF2 kernel build completed ==="
 	@echo "Kernel binary: kernel-vf2.bin"
@@ -246,7 +256,7 @@ $U/initcode-rv: $U/initcode.S $U/init-rv.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES_RV
 	@echo "--- Linking RISC-V initcode ---"
 	$(LD_RV) $(LDFLAGS_RV) -N -e start -Ttext 0 -o $U/initcode-rv.out $U/initcode-rv.o $U/init-rv.o $(ULIB_O_FILES_RV)
 	$(OBJCOPY_RV) -S -O binary $U/initcode-rv.out $@
-	$(OBJDUMP_RV) -S $U/initcode-rv.out > $U/initcode-rv.asm
+	$(call dump_asm,$(OBJDUMP_RV),$U/initcode-rv.out,$U/initcode-rv.asm)
 	rm -f $U/initcode-rv.out
 
 # LoongArch initcode build
@@ -265,7 +275,7 @@ $U/initcode-la: $U/initcode-la.S $U/init-la.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES
 	@echo "--- Linking LoongArch initcode ---"
 	$(LD_LA) $(LDFLAGS_LA) -N -e start -Ttext 0 -o $U/initcode-la.out $U/initcode-la.o $U/init-la.o $(ULIB_O_FILES_LA)
 	$(OBJCOPY_LA) -S -O binary $U/initcode-la.out $@
-	$(OBJDUMP_LA) -S $U/initcode-la.out > $U/initcode-la.asm
+	$(call dump_asm,$(OBJDUMP_LA),$U/initcode-la.out,$U/initcode-la.asm)
 	rm -f $U/initcode-la.out
 
 # RISC-V initcode build for sh variant (using init-sh.c)
@@ -284,7 +294,7 @@ $U/initcode-rv-sh: $U/initcode.S $U/init-sh.c $(ULIB_C_SOURCES) $(ULIB_S_SOURCES
 	@echo "--- Linking RISC-V initcode-sh ---"
 	$(LD_RV) $(LDFLAGS_RV) -N -e start -Ttext 0 -o $U/initcode-rv-sh.out $U/initcode-rv-sh.o $U/init-sh-rv.o $(ULIB_O_FILES_RV)
 	$(OBJCOPY_RV) -S -O binary $U/initcode-rv-sh.out $@
-	$(OBJDUMP_RV) -S $U/initcode-rv-sh.out > $U/initcode-rv-sh.asm
+	$(call dump_asm,$(OBJDUMP_RV),$U/initcode-rv-sh.out,$U/initcode-rv-sh.asm)
 	rm -f $U/initcode-rv-sh.out
 
 # LoongArch initcode build for sh variant (using init-sh.c)
@@ -303,7 +313,7 @@ $U/initcode-la-sh: $U/initcode-la.S $U/init-sh.c $(ULIB_C_SOURCES) $(ULIB_S_SOUR
 	@echo "--- Linking LoongArch initcode-sh ---"
 	$(LD_LA) $(LDFLAGS_LA) -N -e start -Ttext 0 -o $U/initcode-la-sh.out $U/initcode-la-sh.o $U/init-sh-la.o $(ULIB_O_FILES_LA)
 	$(OBJCOPY_LA) -S -O binary $U/initcode-la-sh.out $@
-	$(OBJDUMP_LA) -S $U/initcode-la-sh.out > $U/initcode-la-sh.asm
+	$(call dump_asm,$(OBJDUMP_LA),$U/initcode-la-sh.out,$U/initcode-la-sh.asm)
 	rm -f $U/initcode-la-sh.out
 
 tags: $(OBJS_RV) $(OBJS_LA) _init
@@ -312,15 +322,15 @@ tags: $(OBJS_RV) $(OBJS_LA) _init
 ULIB_RV = $U/ulib-rv.o $U/usys-rv.o $U/printf-rv.o $U/umalloc-rv.o
 ULIB_LA = $U/ulib-la.o $U/usys-la.o $U/printf-la.o $U/umalloc-la.o
 
-_%-rv: %-rv.o $(ULIB_RV)
+$U/_%-rv: $U/%-rv.o $(ULIB_RV)
 	$(LD_RV) $(LDFLAGS_RV) -T $U/user.ld -o $@ $^
-	$(OBJDUMP_RV) -S $@ > $*-rv.asm
-	$(OBJDUMP_RV) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-rv.sym
+	$(call dump_asm,$(OBJDUMP_RV),$@,$*-rv.asm)
+	$(call dump_sym,$(OBJDUMP_RV),$@,$*-rv.sym)
 
-_%-la: %-la.o $(ULIB_LA)
+$U/_%-la: $U/%-la.o $(ULIB_LA)
 	$(LD_LA) $(LDFLAGS_LA) -T $U/user-la.ld -o $@ $^
-	$(OBJDUMP_LA) -S $@ > $*-la.asm
-	$(OBJDUMP_LA) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*-la.sym
+	$(call dump_asm,$(OBJDUMP_LA),$@,$*-la.asm)
+	$(call dump_sym,$(OBJDUMP_LA),$@,$*-la.sym)
 
 $U/usys-rv.S : $U/usys-rv.pl
 	perl $U/usys-rv.pl > $U/usys-rv.S
@@ -338,13 +348,13 @@ $U/_forktest-rv: $U/forktest-rv.o $(ULIB_RV)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
 	$(LD_RV) $(LDFLAGS_RV) -N -e main -Ttext 0 -o $U/_forktest-rv $U/forktest-rv.o $(ULIB_RV)
-	$(OBJDUMP_RV) -S $U/_forktest-rv > $U/forktest-rv.asm
+	$(call dump_asm,$(OBJDUMP_RV),$U/_forktest-rv,$U/forktest-rv.asm)
 
 $U/_forktest-la: $U/forktest-la.o $(ULIB_LA)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
 	$(LD_LA) $(LDFLAGS_LA) -N -e main -Ttext 0 -o $U/_forktest-la $U/forktest-la.o $(ULIB_LA)
-	$(OBJDUMP_LA) -S $U/_forktest-la > $U/forktest-la.asm
+	$(call dump_asm,$(OBJDUMP_LA),$U/_forktest-la,$U/forktest-la.asm)
 
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
@@ -369,6 +379,19 @@ UPROGS_RV=\
 	$U/_pptest-rv\
 	$U/_simple-rv\
 	$U/_futex-rv\
+	$U/_ln-rv\
+	$U/_cp-rv\
+	$U/_mv-rv\
+	$U/_pwd-rv\
+	$U/_rmdir-rv\
+	$U/_symlink-rv\
+	$U/_readlink-rv\
+	$U/_chmod-rv\
+	$U/_touch-rv\
+	$U/_mknod-rv\
+	$U/_stat-rv\
+	$U/_mount-rv\
+	$U/_umount-rv\
 
 UPROGS_LA=\
 	$U/_cat-la\
@@ -386,6 +409,19 @@ UPROGS_LA=\
 	$U/_pptest-la\
 	$U/_simple-la\
 	$U/_futex-la\
+	$U/_ln-la\
+	$U/_cp-la\
+	$U/_mv-la\
+	$U/_pwd-la\
+	$U/_rmdir-la\
+	$U/_symlink-la\
+	$U/_readlink-la\
+	$U/_chmod-la\
+	$U/_touch-la\
+	$U/_mknod-la\
+	$U/_stat-la\
+	$U/_mount-la\
+	$U/_umount-la\
 #
 # === MODIFIED SECTION: Building the ext4 Filesystem Image ===
 #
@@ -403,64 +439,71 @@ UPROGS_LA=\
 
 # Define a temporary mount point
 MNT_DIR := fs_mnt
+DEBUGFS_RV_CMDS := fs-rv-sh.debugfs
+DEBUGFS_LA_CMDS := fs-la-sh.debugfs
 # Define image size in Megabytes (feel free to adjust)
 IMG_SIZE_MB := 256
+FAT32_IMG_SIZE_MB := 32
 
-fs-rv.img: $(UPROGS_RV) README
+FORCE:
+
+fat32.img: FORCE
+	@echo "--- Creating FAT32 test image (fat32.img) ---"
+	@dd if=/dev/zero of=fat32.img bs=1M count=$(FAT32_IMG_SIZE_MB)
+	@if command -v mkfs.vfat >/dev/null 2>&1; then \
+		mkfs.vfat -F 32 -n FATTEST fat32.img; \
+	else \
+		mkfs.fat -F 32 -n FATTEST fat32.img; \
+	fi
+	@echo "--- FAT32 test image created successfully ---"
+
+fs-rv.img: fs-rv-sh.img fat32.img
+
+fs-rv-sh.img: FORCE $(UPROGS_RV) README
 	@echo "--- Creating filesystem image (fs-rv-sh.img) ---"
-	# Clean up any previous mounts or directories to be safe
-	@-umount $(MNT_DIR) 2>/dev/null || true
-	@rm -rf $(MNT_DIR)
-	# 1. Create a zero-filled image file
 	@echo "Creating a $(IMG_SIZE_MB)MB disk image..."
 	@dd if=/dev/zero of=fs-rv-sh.img bs=1M count=$(IMG_SIZE_MB)
-	# 2. Format the image with an ext4 filesystem using compatible options
 	@echo "Formatting with ext4 (disabling metadata_csum for lwext4 compatibility)..."
 	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs-rv-sh.img
-	# 3. Create a mount point and mount the image
-	@echo "Mounting the image..."
-	@mkdir -p $(MNT_DIR)
-	@mount fs-rv-sh.img $(MNT_DIR)
-	# 4. Copy README and all user programs into the image's root
 	@echo "Copying user programs..."
-	@cp README $(MNT_DIR)/
+	@printf "write README README\n" > $(DEBUGFS_RV_CMDS)
 	@for prog in $(UPROGS_RV); do \
-		cp $$prog $(MNT_DIR)/`basename $$prog | sed 's/^_//' | sed 's/-rv$$//'`; \
+		name=`basename $$prog | sed 's/^_//' | sed 's/-rv$$//'`; \
+		printf "write $$prog $$name\n" >> $(DEBUGFS_RV_CMDS); \
 	done
-	# 5. Unmount the image
-	@echo "Unmounting the image..."
-	@umount $(MNT_DIR)
-	# 6. Clean up the temporary mount point directory
-	@rm -rf $(MNT_DIR)
+	@debugfs -w -f $(DEBUGFS_RV_CMDS) fs-rv-sh.img >/dev/null
+	@rm -f $(DEBUGFS_RV_CMDS)
+	@for prog in sh mount umount touch mv; do \
+		debugfs -R "stat $$prog" fs-rv-sh.img >/dev/null 2>&1 || { \
+			echo "ERROR: $$prog missing from fs-rv-sh.img"; \
+			exit 1; \
+		}; \
+	done
 	@echo "--- Filesystem image created successfully ---"
 
 
-fs-la.img: $(UPROGS_LA) README
+fs-la.img: fs-la-sh.img fat32.img
+
+fs-la-sh.img: FORCE $(UPROGS_LA) README
 	@echo "--- Creating filesystem image (fs-la-sh.img) ---"
-	# Clean up any previous mounts or directories to be safe
-	@-umount $(MNT_DIR) 2>/dev/null || true
-	@rm -rf $(MNT_DIR)
-	# 1. Create a zero-filled image file
 	@echo "Creating a $(IMG_SIZE_MB)MB disk image..."
 	@dd if=/dev/zero of=fs-la-sh.img bs=1M count=$(IMG_SIZE_MB)
-	# 2. Format the image with an ext4 filesystem using compatible options
 	@echo "Formatting with ext4 (disabling metadata_csum for lwext4 compatibility)..."
 	@mkfs.ext4 -O ^metadata_csum -F -b 4096 -L rootfs fs-la-sh.img
-	# 3. Create a mount point and mount the image
-	@echo "Mounting the image..."
-	@mkdir -p $(MNT_DIR)
-	@mount fs-la-sh.img $(MNT_DIR)
-	# 4. Copy README and all user programs into the image's root
 	@echo "Copying user programs..."
-	@cp README $(MNT_DIR)/
+	@printf "write README README\n" > $(DEBUGFS_LA_CMDS)
 	@for prog in $(UPROGS_LA); do \
-		cp $$prog $(MNT_DIR)/`basename $$prog | sed 's/^_//' | sed 's/-la$$//'`; \
+		name=`basename $$prog | sed 's/^_//' | sed 's/-la$$//'`; \
+		printf "write $$prog $$name\n" >> $(DEBUGFS_LA_CMDS); \
 	done
-	# 5. Unmount the image
-	@echo "Unmounting the image..."
-	@umount $(MNT_DIR)
-	# 6. Clean up the temporary mount point directory
-	@rm -rf $(MNT_DIR)
+	@debugfs -w -f $(DEBUGFS_LA_CMDS) fs-la-sh.img >/dev/null
+	@rm -f $(DEBUGFS_LA_CMDS)
+	@for prog in sh mount umount touch mv; do \
+		debugfs -R "stat $$prog" fs-la-sh.img >/dev/null 2>&1 || { \
+			echo "ERROR: $$prog missing from fs-la-sh.img"; \
+			exit 1; \
+		}; \
+	done
 	@echo "--- Filesystem image created successfully ---"
 
 
@@ -585,8 +628,8 @@ kernel-la2k1000: $U/initcode-la $(OBJS_LA2K1000) $K/2k1000/kernel.ld ramdisk-2k1
 	  ramdisk.img ramdisk-2k1000.o
 	$(LD_LA) -r -o ramdisk-embed-2k1000.o ramdisk-2k1000.o
 	$(LD_LA) $(LDFLAGS_LA) -T $K/2k1000/kernel.ld -o kernel-la2k1000 $(OBJS_LA2K1000) ramdisk-embed-2k1000.o
-	$(OBJDUMP_LA) -S kernel-la2k1000 > kernel-la2k1000.asm
-	$(OBJDUMP_LA) -t kernel-la2k1000 | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > kernel-la2k1000.sym
+	$(call dump_asm,$(OBJDUMP_LA),kernel-la2k1000,kernel-la2k1000.asm)
+	$(call dump_sym,$(OBJDUMP_LA),kernel-la2k1000,kernel-la2k1000.sym)
 	$(OBJCOPY_LA) -O binary kernel-la2k1000 kernel-la2k1000.bin
 	@echo "=== 2K1000 kernel build completed ==="
 	@echo "Kernel binary: kernel-la2k1000.bin"
@@ -605,7 +648,7 @@ clean:
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
 	 kernel-vf2.bin kernel-la2k1000.bin \
-	 fs-rv-sh.img fs-la-sh.img mkfs/mkfs .gdbinit \
+	 fs-rv-sh.img fs-la-sh.img fat32.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	 include/ramdisk_img.h \
 	 ramdisk.img ramdisk.o ramdisk-embed.o \
@@ -643,13 +686,17 @@ QEMUOPTS_LA += -rtc base=utc
 QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -nographic
 QEMUOPTS_SH_RV += -drive file=fs-rv-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+QEMUOPTS_SH_RV += -drive file=fat32.img,if=none,format=raw,id=x1
+QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x1,bus=virtio-mmio-bus.1
 QEMUOPTS_SH_RV += -rtc base=utc
 
 # LoongArch QEMU options for sh variant (using fs-la-sh.img)
 QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -nographic -smp 1
 QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
-QEMUOPTS_SH_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
+QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
+QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x1
+QEMUOPTS_SH_LA += -no-reboot
 QEMUOPTS_SH_LA += -rtc base=utc
 
 qemu: kernel-rv sdcard-rv.img
@@ -659,10 +706,10 @@ qemu-la: kernel-la sdcard-la.img
 	$(QEMU_LA) $(QEMUOPTS_LA)
 
 # New qemu targets for sh variant
-qemu-sh: kernel-rv-sh fs-rv.img
+qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
-qemu-la-sh: kernel-la-sh fs-la.img
+qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img
 	$(QEMU_LA) $(QEMUOPTS_SH_LA)
 
 .gdbinit: .gdbinit.tmpl-riscv

@@ -484,7 +484,7 @@ int execve(char *path, char **argv, char **envp) {
     release(&p->lock);
 
     proc_freepagetable(oldpagetable, oldsz);
-    return 0;
+    return argc;
 
 bad:
     printf("execve: Failed for path %s\n", path);

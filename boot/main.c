@@ -15,29 +15,35 @@
 volatile static int started = 0;
 volatile static int boot_hart = -1;  // 用于存储引导核心的HART ID
 
+#define SPRINGOS_RISCV_COLOR "\033[95m"
+#define SPRINGOS_LOONGARCH_COLOR "\033[92m"
+
+static void print_banner_line(const char *color, char *line) {
+    printf_highlight(color, "%s", line);
+}
+
 void print_springos_banner(void) {
-    printf_highlight("\033[95m", "░▒▓███████▓▒░▒▓███████▓▒░░▒▓███████▓▒░░▒▓█▓▒░▒▓███████▓▒░ ░▒▓██████▓▒░ ░▒▓██████▓▒░ ░▒▓███████▓▒░ \n");
-    printf_highlight("\033[95m", "░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░        \n");
-    printf_highlight("\033[95m", "░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░        \n");
-    printf_highlight("\033[95m", " ░▒▓██████▓▒░░▒▓███████▓▒░░▒▓███████▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒▒▓███▓▒░▒▓█▓▒░░▒▓█▓▒░░▒▓██████▓▒░  \n");
-    printf_highlight("\033[95m", "       ░▒▓█▓▒░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░      ░▒▓█▓▒░ \n");
-    printf_highlight("\033[95m", "       ░▒▓█▓▒░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░      ░▒▓█▓▒░ \n");
-    printf_highlight("\033[95m", "░▒▓███████▓▒░░▒▓█▓▒░      ░▒▓█▓▒░░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░░▒▓█▓▒░░▒▓██████▓▒░ ░▒▓██████▓▒░░▒▓███████▓▒░  \n");
-    printf_highlight("\033[95m", "                                                                                                   \n");
-    printf_highlight("\033[95m", "                                                                                                   \n");
+    printf("\n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, "  ____             _             ___  ____  \n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, " / ___| _ __  _ __(_)_ __   __ _/ _ \\/ ___| \n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, " \\___ \\| '_ \\| '__| | '_ \\ / _` | | | \\___ \\ \n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, "  ___) | |_) | |  | | | | | (_| | |_| |___) |\n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, " |____/| .__/|_|  |_|_| |_|\\__, |\\___/|____/ \n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, "       |_|                 |___/             \n");
+    print_banner_line(SPRINGOS_RISCV_COLOR, "             RISC-V boot\n");
+    printf("\n");
 }
 
 void print_springos_banner2(void) {
-    printf_highlight("\033[95m", "██████  ██▓███   ██▀███   ██▓ ███▄    █   ▄████  ▒█████    ██████ \n");
-    printf_highlight("\033[95m", "▒██    ▒ ▓██░  ██▒▓██ ▒ ██▒▓██▒ ██ ▀█   █  ██▒ ▀█▒▒██▒  ██▒▒██    ▒ \n");
-    printf_highlight("\033[95m", "░ ▓██▄   ▓██░ ██▓▒▓██ ░▄█ ▒▒██▒▓██  ▀█ ██▒▒██░▄▄▄░▒██░  ██▒░ ▓██▄   \n");
-    printf_highlight("\033[95m", "  ▒   ██▒▒██▄█▓▒ ▒▒██▀▀█▄  ░██░▓██▒  ▐▌██▒░▓█  ██▓▒██   ██░  ▒   ██▒\n");
-    printf_highlight("\033[95m", "▒██████▒▒▒██▒ ░  ░░██▓ ▒██▒░██░▒██░   ▓██░░▒▓███▀▒░ ████▓▒░▒██████▒▒\n");
-    printf_highlight("\033[95m", "▒ ▒▓▒ ▒ ░▒▓▒░ ░  ░░ ▒▓ ░▒▓░░▓  ░ ▒░   ▒ ▒  ░▒   ▒ ░ ▒░▒░▒░ ▒ ▒▓▒ ▒ ░\n");
-    printf_highlight("\033[95m", "░ ░▒  ░ ░░▒ ░       ░▒ ░ ▒░ ▒ ░░ ░░   ░ ▒░  ░   ░   ░ ▒ ▒░ ░ ░▒  ░ ░\n");
-    printf_highlight("\033[95m", "░  ░  ░  ░░         ░░   ░  ▒ ░   ░   ░ ░ ░ ░   ░ ░ ░ ░ ▒  ░  ░  ░  \n");
-    printf_highlight("\033[95m", "      ░              ░      ░           ░       ░     ░ ░        ░  \n");
-    printf_highlight("\033[95m", "                                                                    \n");
+    printf("\n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, "  ____             _             ___  ____  \n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, " / ___| _ __  _ __(_)_ __   __ _/ _ \\/ ___| \n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, " \\___ \\| '_ \\| '__| | '_ \\ / _` | | | \\___ \\ \n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, "  ___) | |_) | |  | | | | | (_| | |_| |___) |\n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, " |____/| .__/|_|  |_|_| |_|\\__, |\\___/|____/ \n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, "       |_|                 |___/             \n");
+    print_banner_line(SPRINGOS_LOONGARCH_COLOR, "           LoongArch boot\n");
+    printf("\n");
 }
 
 // start() jumps here in supervisor mode on all CPUs.

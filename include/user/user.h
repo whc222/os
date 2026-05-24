@@ -1,5 +1,6 @@
 struct stat;
 struct kstat;
+struct statfs;
 
 
 // Time structures
@@ -48,6 +49,7 @@ int wait(int *);
 int pipe2(int *);
 int write(int, const void *, int);
 int read(int, void *, int);
+int pwrite64(int, const void *, int, uint64);
 int close(int);
 int kill(int);
 int execve(const char *, char **, char **);
@@ -89,6 +91,7 @@ int dup3(int, int, int);
 int getdents64(int, struct linux_dirent64 *, int);
 int umount2(const char *, int);
 int mount(const char *, const char *, const char *, unsigned long, const void *);
+int statfs(const char *, struct statfs *);
 int shutdown(void);
 void *brk(void *addr);
 int gettimeofday(struct timeval *, struct timezone *);
@@ -229,6 +232,8 @@ int sysinfo(struct sysinfo *info);
 int clock_nanosleep(int clockid, int flags, const struct timespec *req, struct timespec *rem);
 int fchownat(int dirfd, const char *pathname, int owner, int group, int flags);
 int fchown(int fd, int owner, int group);
+int utimensat(int dirfd, const char *pathname, const struct timespec times[2], int flags);
+int renameat2(int olddirfd, const char *oldpath, int newdirfd, const char *newpath, unsigned int flags);
 
 #define O_RDONLY 0x000
 #define O_WRONLY 0x001

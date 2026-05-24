@@ -8,6 +8,7 @@
 #define O_CLOEXEC 0x008
 #define O_APPEND 0x400
 #define O_NONBLOCK 0x800
+#define O_NOFOLLOW 0x20000
 
 #define AT_FDCWD -100
 #define AT_SYMLINK_NOFOLLOW 0x100

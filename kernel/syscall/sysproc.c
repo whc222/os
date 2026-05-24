@@ -15,8 +15,9 @@
 #include "pipe.h"
 #include "poll.h"
 #include "fs/vfs/ops.h"
-#include "futex.h"
 #include "kalloc.h"
+#include "futex.h"
+#include "fs/stat.h"
 
 uint ticks0;
 

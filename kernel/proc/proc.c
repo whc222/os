@@ -205,6 +205,12 @@ static void freeproc(struct proc *p) {
 
     sig_cleanup(p);
 
+    if (p->cwd.fs) {
+        vfs_put_fs(p->cwd.fs);
+        p->cwd.fs = NULL;
+        p->cwd.path[0] = '\0';
+    }
+
     if (p->pagetable) proc_freepagetable(p->pagetable, p->sz);
     p->pagetable = 0;
     p->sz = 0;
@@ -432,6 +438,7 @@ int fork(void) {
     }
 
     np->cwd.fs = p->cwd.fs;
+    vfs_hold_fs(np->cwd.fs);
     strcpy(np->cwd.path, p->cwd.path);
 
     strcpy(np->name, p->name);
@@ -522,9 +529,11 @@ int clone(unsigned long flags, void *stack, uint64 ptid, unsigned long tls, uint
     // Handle filesystem info based on flags
     if (!(flags & CLONE_FS)) {
         np->cwd.fs = p->cwd.fs;
+        vfs_hold_fs(np->cwd.fs);
         strcpy(np->cwd.path, p->cwd.path);
     } else {
         np->cwd = p->cwd;
+        vfs_hold_fs(np->cwd.fs);
     }
 
     strcpy(np->name, p->name);
@@ -605,7 +614,10 @@ void exit(int status) {
         }
     }
 
-    memset(&(p->cwd), 0, sizeof(p->cwd));
+    if (p->cwd.fs) {
+        vfs_put_fs(p->cwd.fs);
+        memset(&(p->cwd), 0, sizeof(p->cwd));
+    }
 
     acquire(&wait_lock);
 
