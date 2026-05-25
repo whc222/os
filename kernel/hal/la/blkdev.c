@@ -319,6 +319,13 @@ void virtio_disk_rw(struct buf *b, int write) {
     int use_disk2 = (b->dev == 2);
     struct disk *dk = use_disk2 ? &disk2 : &disk;
     virtio_pci_hw_t *hw = use_disk2 ? &gs_virtio_blk_hw2 : &gs_virtio_blk_hw;
+    static int disk2_call = 0;
+    if (use_disk2) {
+        disk2_call++;
+        printf("disk2 I/O #%d: sector=%d %s avail_idx=%d used_idx=%d used->id=%d\n",
+               disk2_call, (int)sector, write?"WR":"RD",
+               dk->avail[1], dk->used_idx, dk->used->id);
+    }
 
     acquire(&dk->vdisk_lock);
 
@@ -371,6 +378,7 @@ void virtio_disk_rw(struct buf *b, int write) {
     virtio_pci_set_queue_notify(hw, 0);
     while (!virtio_pci_clear_isr(hw));
 
+    if (use_disk2) printf("disk2 ISR cleared\n");
     int id = dk->used->elems[dk->used_idx].id;
     if (dk->info[id].status != 0) panic("virtio_disk_intr status");
     wakeup(dk->info[id].b);
