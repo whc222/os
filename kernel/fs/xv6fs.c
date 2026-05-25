@@ -345,6 +345,28 @@ static int xv6fs_mount(struct filesystem *fs, unsigned long rwflag, void *data) 
         kfree(md);
         return -1;
     }
+
+    // Init root directory if empty
+    struct xv6fs_inode root;
+    xv6fs_read_inode(&root, md->dev, &md->sb, XV6FS_ROOT_INO);
+    if (root.dinode.size == 0) {
+        uint32 blk = xv6fs_balloc(md->dev, &md->sb);
+        if (blk == 0) { kfree(md); return -1; }
+        struct buf *bp = bread(md->dev, blk);
+        memset(bp->data, 0, XV6FS_BSIZE);
+        struct xv6fs_dirent *de = (struct xv6fs_dirent *)bp->data;
+        de->inum = XV6FS_ROOT_INO;
+        strcpy(de->name, ".");
+        de++;
+        de->inum = XV6FS_ROOT_INO;
+        strcpy(de->name, "..");
+        bwrite(bp);
+        brelse(bp);
+        root.dinode.addrs[0] = blk;
+        root.dinode.size    = 2 * sizeof(struct xv6fs_dirent);
+        xv6fs_write_dinode(md->dev, &md->sb, XV6FS_ROOT_INO, &root.dinode);
+    }
+
     fs->fs_data = md;
     return 0;
 }
@@ -373,9 +395,7 @@ static int xv6fs_open(struct filesystem *fs, struct file *f) {
     if (!ip) return -1;
     memset(ip, 0, sizeof(*ip));
     uint16 ino = xv6fs_namei(fs->dev, &xv6fs_get_md(fs)->sb, f->vnode.path, 0);
-    printf("xv6fs_open: path=%s ino=%d\n", f->vnode.path, ino);
     xv6fs_read_inode(ip, fs->dev, &xv6fs_get_md(fs)->sb, ino);
-    printf("xv6fs_open: type=%d\n", ip->dinode.type);
     if (ip->dinode.type == XV6FS_T_FREE) { kfree(ip); return -1; }
     f->vnode.data = ip;
     f->f_type = (ip->dinode.type == XV6FS_T_DIR) ? FD_REG : FD_REG;
