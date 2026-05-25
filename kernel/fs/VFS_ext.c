@@ -1115,20 +1115,18 @@ int vfs_ext_getdents(struct file *f, struct linux_dirent64 *dirp, int count) {
             break;
         }
 
-        int namelen = strlen((const char *)rentry->name);
-        int reclen =
-            sizeof d->d_ino + sizeof d->d_off + sizeof d->d_reclen + sizeof d->d_type + namelen + 1;
-        if (reclen < sizeof(struct linux_dirent64)) {
-            reclen = sizeof(struct linux_dirent64);
-        }
+        int namelen = rentry->name_length;
+        if (namelen > 255)
+            namelen = 255;
+        int reclen = sizeof(struct linux_dirent64) + namelen + 1;
         // Align to 8 bytes like Linux
         int aligned = (reclen + 7) & ~7;
         if (totlen + aligned > count) {
             break;
         }
         // Name and terminating NUL
-        strncpy(d->d_name, (const char *)rentry->name, MAXPATH - 1);
-        d->d_name[MAXPATH - 1] = '\0';
+        memmove(d->d_name, (const char *)rentry->name, namelen);
+        d->d_name[namelen] = '\0';
         // Proper Linux d_type mapping
         if (rentry->inode_type == EXT4_DE_DIR) {
             d->d_type = DT_DIR;
@@ -1158,7 +1156,7 @@ int vfs_ext_frename(const char *oldpath, const char *newpath) {
     if (r != EOK) {
         return -r;
     }
-    return -r;
+    return EOK;
 }
 
 int vfs_ext_mkdir(const char *path, uint64_t mode) {
@@ -1400,6 +1398,10 @@ void vfs_ext_locki(struct inode *self) {
     // ext4_lock();
 }
 
+void vfs_ext_unlocki(struct inode *self) {
+    // ext4_unlock();
+}
+
 void vfs_ext_unlock_puti(struct inode *self) {
     // ext4_unlock();
     free_inode(self);
@@ -1409,7 +1411,7 @@ struct inode_operations ext4_inode_op = {
     .unlockput = vfs_ext_unlock_puti,
     .lock = vfs_ext_locki,
     .read = vfs_ext_readi,
-    .unlock = vfs_ext_unlock_puti,
+    .unlock = vfs_ext_unlocki,
 };
 
 struct inode_operations *get_ext4_inode_op(void) { return &ext4_inode_op; }
