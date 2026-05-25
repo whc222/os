@@ -68,19 +68,19 @@ int main(int argc, char *argv[]) {
     if (fd < 0) { perror("open"); return 1; }
     ftruncate(fd, nblocks * BSIZE);
 
-    uint32_t ninodes   = 200;
-    uint32_t inodestart = 3;
+    uint32_t ninodes    = 200;
     uint32_t bmapblks   = (nblocks + BPB - 1) / BPB;
     uint32_t bmapstart  = 1;
-    uint32_t datastart  = 1 + bmapblks + (ninodes + IPB - 1) / IPB;
+    uint32_t inodestart = 1 + bmapblks;
+    uint32_t datastart  = inodestart + (ninodes + IPB - 1) / IPB;
 
     // Write superblock
     struct xv6fs_superblock sb;
     memset(&sb, 0, sizeof(sb));
-    sb.magic     = XV6FS_MAGIC;
-    sb.size      = nblocks;
-    sb.ninodes   = ninodes;
-    sb.inodestart = inodestart + bmapblks;
+    sb.magic      = XV6FS_MAGIC;
+    sb.size       = nblocks;
+    sb.ninodes    = ninodes;
+    sb.inodestart = inodestart;
     sb.bmapstart  = bmapstart;
     sb.datastart  = datastart;
     writesb(fd, &sb);
