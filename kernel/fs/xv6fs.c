@@ -391,14 +391,35 @@ static int xv6fs_statfs(struct filesystem *fs, struct statfs *buf) {
 }
 
 static int xv6fs_open(struct filesystem *fs, struct file *f) {
+    struct xv6fs_mount_data *md = xv6fs_get_md(fs);
     struct xv6fs_inode *ip = kalloc();
     if (!ip) return -1;
     memset(ip, 0, sizeof(*ip));
-    uint16 ino = xv6fs_namei(fs->dev, &xv6fs_get_md(fs)->sb, f->vnode.path, 0);
-    xv6fs_read_inode(ip, fs->dev, &xv6fs_get_md(fs)->sb, ino);
+
+    // Try to look up existing file
+    uint16 parent = xv6fs_namei(md->dev, &md->sb, f->vnode.path, 1);
+    const char *name = f->vnode.path;
+    for (const char *s = f->vnode.path; *s; s++)
+        if (*s == '/') name = s + 1;
+    uint16 ino = xv6fs_namei(md->dev, &md->sb, f->vnode.path, 0);
+
+    if (ino == 0 && (f->f_flags & O_CREAT)) {
+        // Create new file
+        ino = xv6fs_ialloc(md->dev, &md->sb, XV6FS_T_FILE);
+        if (ino == 0) { kfree(ip); return -1; }
+        // Link into parent directory
+        if (parent != 0) {
+            struct xv6fs_inode pip;
+            xv6fs_read_inode(&pip, md->dev, &md->sb, parent);
+            xv6fs_dirlink(&pip, name, ino, md->dev, &md->sb);
+        }
+    }
+    if (ino == 0) { kfree(ip); return -1; }
+
+    xv6fs_read_inode(ip, md->dev, &md->sb, ino);
     if (ip->dinode.type == XV6FS_T_FREE) { kfree(ip); return -1; }
     f->vnode.data = ip;
-    f->f_type = (ip->dinode.type == XV6FS_T_DIR) ? FD_REG : FD_REG;
+    f->vnode.type = (ip->dinode.type == XV6FS_T_DIR) ? 4 : 8;
     return 0;
 }
 
