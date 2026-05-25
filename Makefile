@@ -2,15 +2,17 @@ K=kernel
 U=user
 
 # Common kernel sources (exclude architecture-specific directories and files with arch-specific versions)
-K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
+K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c $K/fs/vfs/vfs_wrap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
 K_ASM_COMMON := $(filter-out $(wildcard $K/*/rv/*.S) $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/rv/*.S) $(wildcard $K/*/*/la/*.S), $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S))
 
 # RISC-V specific sources
 K_SRC_RV := $(wildcard $K/*/rv/*.c) $(wildcard $K/*/*/rv/*.c)
 K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 
-# LoongArch specific sources  
-K_SRC_LA := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
+# LoongArch QEMU uses the direct drivers called from boot/main.c. The HAL LA
+# wrappers define the same UART/virtio symbols, so keep them out of this image.
+K_SRC_LA_ALL := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
+K_SRC_LA := $(filter-out $K/hal/la/%.c,$(K_SRC_LA_ALL))
 K_ASM_LA := $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/la/*.S)
 # VF2 specific sources
 K_SRC_VF2 := $(wildcard $K/*/vf2/*.c) $(wildcard $K/*/*/vf2/*.c)

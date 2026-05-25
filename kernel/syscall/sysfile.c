@@ -802,6 +802,14 @@ uint64 sys_mount(void) {
 
     get_absolute_path(target, myproc()->cwd.path, target_abs);
 
+    /*
+     * A mount target must be an existing directory. Use the filesystem-level
+     * directory check here; vfs_namei() returns exec-style temporary inodes
+     * whose inode_ops are not required to expose isdir().
+     */
+    if (vfs_is_dir(target_abs) != 0)
+        return -1;
+
     /* Don't allow mounting on top of an existing mount point */
     filesystem_t *existing = get_fs_by_mount_point(target_abs);
     if (existing != NULL) {
