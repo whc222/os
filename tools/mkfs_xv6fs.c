@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include <stdint.h>
 
-#define BSIZE   1024
+#define BSIZE   512
 #define NDIRECT 12
 #define NINDIRECT (BSIZE / sizeof(uint32_t))
 

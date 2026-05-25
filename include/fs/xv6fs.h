@@ -5,7 +5,7 @@
 
 #define XV6FS_MAGIC 0x58463600
 
-#define XV6FS_BSIZE 1024
+#define XV6FS_BSIZE 512
 #define NDIRECT   12
 #define NINDIRECT (XV6FS_BSIZE / sizeof(uint32))
 #define MAXFILE   (NDIRECT + NINDIRECT)
