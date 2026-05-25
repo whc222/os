@@ -369,9 +369,7 @@ void virtio_disk_rw(struct buf *b, int write) {
     dk->avail[1]++;
 
     virtio_pci_set_queue_notify(hw, 0);
-    printf("virtio_rw: waiting ISR for dev=%d disk2=%d\n", b->dev, use_disk2);
     while (!virtio_pci_clear_isr(hw));
-    printf("virtio_rw: ISR cleared\n");
 
     int id = dk->used->elems[dk->used_idx].id;
     if (dk->info[id].status != 0) panic("virtio_disk_intr status");
