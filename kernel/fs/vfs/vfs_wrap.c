@@ -9,7 +9,6 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
 #include "fs/vfs/vfs.h"
-#include "fs/vfs/vfs.h"
 
 /* ============================================================================
  *  Path-based VFS operations
