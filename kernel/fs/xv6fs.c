@@ -432,6 +432,7 @@ static int xv6fs_read(struct filesystem *fs, struct file *f,
                       int user_dst, uint64 dst, int n) {
     struct xv6fs_inode *ip = f->vnode.data;
     struct xv6fs_mount_data *md = xv6fs_get_md(fs);
+    printf("xv6fs_read: path=%s pos=%d n=%d size=%d data=%p\n", f->vnode.path, (int)f->f_pos, n, (int)(ip ? ip->dinode.size : -1), ip);
     if (!ip || ip->dinode.type == XV6FS_T_FREE) return -1;
     if (f->f_pos > ip->dinode.size) return 0;
     if (f->f_pos + n > ip->dinode.size) n = ip->dinode.size - f->f_pos;
