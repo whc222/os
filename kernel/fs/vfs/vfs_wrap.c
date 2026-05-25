@@ -29,10 +29,13 @@ int vfs_open(const char *path, int flags, int omode, struct file **f) {
     if (!file)
         return -1;
 
+    char localbuf[MAXPATH];
+    const char *local = vfs_path_to_fs(fs, path, localbuf);
+
     file->f_type  = FD_REG;
     file->f_flags = flags;
     file->f_pos   = 0;
-    strcpy(file->vnode.path, path);
+    strcpy(file->vnode.path, local);
     file->vnode.fs = fs;
 
     int ret = fs->fs_op->open(fs, file);
