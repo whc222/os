@@ -515,6 +515,11 @@ fs-la-sh.img: FORCE $(UPROGS_LA) README
 	done
 	@echo "--- Filesystem image created successfully ---"
 
+fs-la-sh-combined.img: fs-la-sh.img fat32.img xv6fs.img tools/mkpart.sh
+	@echo "--- Creating combined MBR-partitioned image for LA ---"
+	tools/mkpart.sh $@ fs-la-sh.img 0x83 524288 fat32.img 0x0C 65536 xv6fs.img 0x83 4096
+	@echo "--- Combined image created successfully ---"
+
 
 -include kernel/*.d user/*.d
 
@@ -657,7 +662,7 @@ clean:
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
 	 kernel-vf2.bin kernel-la2k1000.bin \
-	 fs-rv-sh.img fs-la-sh.img fat32.img mkfs/mkfs .gdbinit \
+		 fs-rv-sh.img fs-la-sh.img fs-la-sh-combined.img fat32.img xv6fs.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	 include/ramdisk_img.h \
 	 ramdisk.img ramdisk.o ramdisk-embed.o \
@@ -701,12 +706,10 @@ QEMUOPTS_SH_RV += -drive file=xv6fs.img,if=none,format=raw,id=x2
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x2,bus=virtio-mmio-bus.2
 QEMUOPTS_SH_RV += -rtc base=utc
 
-# LoongArch QEMU options for sh variant (using fs-la-sh.img)
+# LoongArch QEMU options for sh variant (using fs-la-sh-combined.img with MBR)
 QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -serial stdio -display none -smp 1
-QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
+QEMUOPTS_SH_LA += -drive file=fs-la-sh-combined.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
-QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
-QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x1
 QEMUOPTS_SH_LA += -no-reboot
 QEMUOPTS_SH_LA += -rtc base=utc
 
@@ -723,7 +726,7 @@ xv6fs.img: tools/mkfs_xv6fs.c
 qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
-qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img
+qemu-la-sh: kernel-la-sh fs-la-sh-combined.img
 	$(QEMU_LA) $(QEMUOPTS_SH_LA)
 
 .gdbinit: .gdbinit.tmpl-riscv

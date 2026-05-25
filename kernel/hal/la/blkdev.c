@@ -3,6 +3,7 @@
 #include "dev/virtio.h"
 #include "dev/pci/virtio_pci.h"
 #include "defs.h"
+#include "fs/part.h"
 
 unsigned char bus1;
 unsigned char device1;
@@ -233,7 +234,12 @@ static int alloc3_desc(int *idx) {
 }
 
 void virtio_disk_rw(struct buf *b, int write) {
-    uint64 sector = b->blockno;
+    if (!part_contains(b->dev, b->blockno, 1)) {
+        printf("virtio_disk_rw: dev %d sector %u outside partition (%u sectors)\n",
+               b->dev, b->blockno, part_sector_count(b->dev));
+        panic("virtio_disk_rw: partition bounds");
+    }
+    uint64 sector = b->blockno + part_lba_offset(b->dev);
 
     acquire(&disk.vdisk_lock);
 

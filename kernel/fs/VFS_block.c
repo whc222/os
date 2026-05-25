@@ -134,8 +134,9 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
     return EOK;
 #else
     uint64 buf_ptr = (uint64)buf;
+    struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_from_bd(bdev);
     for (int i = 0; i < blk_cnt; i++) {
-        struct buf *b = bread(0, blk_id + i);
+        struct buf *b = bread(vbdev->dev, blk_id + i);
 #ifdef LA2K1000
         // 若目标缓冲不是内核直映地址，走用户拷贝路径
         if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
@@ -181,8 +182,9 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
     return EOK;
 #else
     uint64 buf_ptr = (uint64)buf;
+    struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_from_bd(bdev);
     for (int i = 0; i < blk_cnt; i++) {
-        struct buf *b = bget(0, blk_id + i);
+        struct buf *b = bget(vbdev->dev, blk_id + i);
 #ifdef LA2K1000
         if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
             char *kpage = kalloc();

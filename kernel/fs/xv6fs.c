@@ -522,34 +522,42 @@ static int xv6fs_getdents(struct filesystem *fs, struct file *f,
     if (!ip || ip->dinode.type != XV6FS_T_DIR) return -1;
 
     int total = 0;
-    char buf[XV6FS_BSIZE];
-    while (f->f_pos < ip->dinode.size && total + sizeof(struct linux_dirent64) + XV6FS_DIRSIZ < count) {
+    while (f->f_pos < ip->dinode.size) {
         uint32 blk = xv6fs_bmap(md->dev, &md->sb, ip, f->f_pos / XV6FS_BSIZE, 0);
         if (blk == 0) break;
         struct buf *bp = bread(md->dev, blk);
         struct xv6fs_dirent *de;
-        while (f->f_pos < ip->dinode.size) {
+        while (f->f_pos < ip->dinode.size && (f->f_pos % XV6FS_BSIZE) < XV6FS_BSIZE) {
             int i = f->f_pos % XV6FS_BSIZE;
-            if (i + sizeof(*de) > XV6FS_BSIZE) break;
+            if (i + sizeof(*de) > XV6FS_BSIZE) {
+                f->f_pos += XV6FS_BSIZE - i;
+                break;
+            }
             de = (struct xv6fs_dirent *)(bp->data + i);
             f->f_pos += sizeof(*de);
             if (de->inum == 0) continue;
-            struct linux_dirent64 *d = (struct linux_dirent64 *)((char *)dirp + total);
-            d->d_ino = de->inum;
-            d->d_off = f->f_pos;
-            d->d_type = 0;
-            strncpy(d->d_name, de->name, XV6FS_DIRSIZ);
-            d->d_name[XV6FS_DIRSIZ] = '\0';
-            d->d_reclen = sizeof(*d) + strlen(d->d_name) + 1;
-            d->d_reclen = (d->d_reclen + 7) & ~7;  // align to 8
-            if (total + d->d_reclen > count) {
+
+            uint64 name_len = strnlen(de->name, XV6FS_DIRSIZ);
+            uint64 reclen = sizeof(struct linux_dirent64) + name_len + 1;
+            reclen = (reclen + 7) & ~7;
+            if (total + reclen > count) {
                 f->f_pos -= sizeof(*de);
                 brelse(bp);
                 return total;
             }
+
+            struct linux_dirent64 *d = (struct linux_dirent64 *)((char *)dirp + total);
+            d->d_ino = de->inum;
+            d->d_off = f->f_pos;
+            d->d_type = 0;
+            d->d_reclen = reclen;
+            memmove(d->d_name, de->name, name_len);
+            d->d_name[name_len] = '\0';
             total += d->d_reclen;
         }
         brelse(bp);
+        if (total > 0)
+            break;
     }
     return total;
 }

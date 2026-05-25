@@ -6,6 +6,7 @@
 #include "proc/proc.h"
 
 #include "fs/vfs/fs.h"
+#include "fs/part.h"
 
 #include "defs.h"
 #include "mem.h"
@@ -944,12 +945,14 @@ void forkret(void) {
         // regular process (e.g., because it calls sleep), and thus cannot
         // be run from main().
         first = 0;
+        part_init();
         filesystem_init();
     }
 #else
     // LA2K1000: 同样在首次进入进程上下文时完成文件系统挂载与 cwd 初始化
     if (first) {
         first = 0;
+        part_init();
         filesystem_init();
     }
 #endif
