@@ -3,11 +3,11 @@ U=user
 
 # Common kernel sources (exclude architecture-specific directories and files with arch-specific versions)
 # Also exclude stale duplicate files from HAL migration
-K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c $K/drive/uart.c $K/fs/vfs/vfs_wrap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
+K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
 K_ASM_COMMON := $(filter-out $(wildcard $K/*/rv/*.S) $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/rv/*.S) $(wildcard $K/*/*/la/*.S), $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S))
 
-# RISC-V specific sources (exclude stale duplicate files from HAL migration)
-K_SRC_RV := $(filter-out $K/drive/rv/virtio_disk.c $K/drive/rv/plic.c, $(wildcard $K/*/rv/*.c) $(wildcard $K/*/*/rv/*.c))
+# RISC-V specific sources
+K_SRC_RV := $(wildcard $K/*/rv/*.c) $(wildcard $K/*/*/rv/*.c)
 K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 
 # LoongArch specific sources  
