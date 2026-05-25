@@ -194,8 +194,37 @@ void virtio_disk_init() {
 
 // ---- Disk 2 init (copy of disk 1 init, using disk2/gs_virtio_blk_hw2/pci_base2) ----
 
+// pci_device_init for disk2 — same as original but uses disk2.pages
+static void pci_device_init2(uint64 pci_base, unsigned char bus, unsigned char device,
+                             unsigned char function) {
+    pci_map(bus, device, function, disk2.pages);
+    unsigned int val = 0;
+    val = pci_config_read16(pci_base + PCI_STATUS_COMMAND);
+    val |= PCI_COMMAND_MEMORY | PCI_COMMAND_MASTER | PCI_COMMAND_IO;
+    pci_config_write16(pci_base + PCI_STATUS_COMMAND, val);
+    val = pci_config_read16(pci_base + PCI_STATUS_COMMAND);
+    uint64 off = (bus << 16) | (device << 11) | (function << 8);
+    volatile uint32 *base = (volatile uint32 *)(PCIE0_ECAM + (uint64)(off));
+    for (int i = 0; i < 6; i++) {
+        uint32 old = base[4 + i];
+        if (old & 0x1) continue;
+        if (old & 0x4) {
+            base[4 + i] = 0xffffffff;
+            base[4 + i + 1] = 0xffffffff;
+            __sync_synchronize();
+            uint64 sz = ((uint64)base[4 + i + 1] << 32) | base[4 + i];
+            sz = ~(sz & 0xFFFFFFFFFFFFFFF0) + 1;
+            uint64 mem_addr = pci_alloc_mmio(sz);
+            base[4 + i] = (uint32)(mem_addr);
+            base[4 + i + 1] = (uint32)(mem_addr >> 32);
+            __sync_synchronize();
+            i++;
+        }
+    }
+}
+
 static void virtio_disk2_init(void) {
-    pci_device_init(pci_base2, bus2, device2, function2);
+    pci_device_init2(pci_base2, bus2, device2, function2);
     if (pci_base2) {
         virtio_pci_read_caps(&gs_virtio_blk_hw2, pci_base2, 0);
     } else {
