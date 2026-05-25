@@ -707,9 +707,9 @@ QEMUOPTS_SH_RV += -rtc base=utc
 QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -serial stdio -display none -smp 1
 QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
-QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
+QEMUOPTS_SH_LA += -drive file=xv6fs.img,if=none,format=raw,id=x1
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x1
-QEMUOPTS_SH_LA += -drive file=xv6fs.img,if=none,format=raw,id=x2
+QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x2
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x2
 QEMUOPTS_SH_LA += -no-reboot
 QEMUOPTS_SH_LA += -rtc base=utc

@@ -338,14 +338,11 @@ static int xv6fs_mount(struct filesystem *fs, unsigned long rwflag, void *data) 
     if (!md) return -1;
     memset(md, 0, sizeof(*md));
     md->dev = fs->dev;
-    printf("xv6fs: dev=%d\n", md->dev);
 
     if (xv6fs_read_sb(md->dev, &md->sb) < 0) {
-        printf("xv6fs: read_sb failed\n");
         kfree(md);
         return -1;
     }
-    printf("xv6fs: magic=0x%x\n", md->sb.magic);
     if (md->sb.magic != XV6FS_MAGIC) {
         kfree(md);
         return -1;
