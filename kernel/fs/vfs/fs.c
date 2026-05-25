@@ -6,6 +6,7 @@
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
 #include "fs/vfs_fat_ext.h"
+#include "fs/xv6fs.h"
 #include "fs/vfs/ops.h"
 #include "proc/proc.h"
 #include "errno.h"
@@ -20,7 +21,7 @@ filesystem_op_t *fs_ops_table[FS_TYPE_COUNT] = {
     NULL,        /* FS_NONE */
     &fat32_fs_op, /* FAT32 */
     &ext4_fs_op, /* EXT4   */
-    NULL,        /* XV6FS  — not yet */
+    &xv6fs_op,   /* XV6FS */
 };
 
 filesystem_t ext4_fs;
