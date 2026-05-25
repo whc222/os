@@ -170,13 +170,6 @@ uint64 get_clock(void);
 uint64 get_virtio(void);
 uint64 get_uart(void);
 
-// uart.c
-void uartinit(void);
-void uartintr(void);
-void uartputc(int);
-void uartputc_sync(int);
-int uartgetc(void);
-
 // vm.c
 void kvminit(void);
 void kvminithart(void);
