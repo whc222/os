@@ -694,6 +694,8 @@ QEMUOPTS_SH_RV += -drive file=fs-rv-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_SH_RV += -drive file=fat32.img,if=none,format=raw,id=x1
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x1,bus=virtio-mmio-bus.1
+QEMUOPTS_SH_RV += -drive file=xv6fs.img,if=none,format=raw,id=x2
+QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x2,bus=virtio-mmio-bus.2
 QEMUOPTS_SH_RV += -rtc base=utc
 
 # LoongArch QEMU options for sh variant (using fs-la-sh.img)
@@ -712,7 +714,10 @@ qemu-la: kernel-la sdcard-la.img
 	$(QEMU_LA) $(QEMUOPTS_LA)
 
 # New qemu targets for sh variant
-qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img
+xv6fs.img: tools/mkfs_xv6fs.c
+	gcc tools/mkfs_xv6fs.c -o /tmp/mkfs_xv6fs && /tmp/mkfs_xv6fs xv6fs.img 1000
+
+qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
 qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img
