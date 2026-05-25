@@ -519,6 +519,7 @@ static int xv6fs_getdents(struct filesystem *fs, struct file *f,
                           struct linux_dirent64 *dirp, int count) {
     struct xv6fs_inode *ip = f->vnode.data;
     struct xv6fs_mount_data *md = xv6fs_get_md(fs);
+    printf("getdents: size=%d\n", (int)(ip ? ip->dinode.size : -1));
     if (!ip || ip->dinode.type != XV6FS_T_DIR) return -1;
 
     int total = 0;
