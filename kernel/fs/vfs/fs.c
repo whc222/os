@@ -8,6 +8,8 @@
 #include "fs/vfs_fat_ext.h"
 #include "fs/xv6fs.h"
 #include "fs/vfs/ops.h"
+
+extern struct filesystem_op ext2_fs_op;
 #include "proc/proc.h"
 #include "errno.h"
 
@@ -20,8 +22,9 @@ struct mount_entry mount_table[NMOUNT];
 filesystem_op_t *fs_ops_table[FS_TYPE_COUNT] = {
     NULL,        /* FS_NONE */
     &fat32_fs_op, /* FAT32 */
-    &ext4_fs_op, /* EXT4   */
-    &xv6fs_op,   /* XV6FS */
+    &ext4_fs_op,  /* EXT4   */
+    &xv6fs_op,    /* XV6FS  */
+    &ext2_fs_op,  /* EXT2   */
 };
 
 filesystem_t ext4_fs;

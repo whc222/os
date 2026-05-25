@@ -18,9 +18,10 @@ typedef enum {
     FAT32 = 1,
     EXT4 = 2,
     XV6FS = 3,
+    EXT2 = 4,
 } fs_t;
 
-#define FS_TYPE_COUNT 4
+#define FS_TYPE_COUNT 5
 #define NMOUNT 8  // max number of simultaneous mounts
 
 /*
