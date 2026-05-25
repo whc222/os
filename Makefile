@@ -3,7 +3,7 @@ U=user
 
 # Common kernel sources (exclude architecture-specific directories and files with arch-specific versions)
 # Also exclude stale duplicate files from HAL migration
-K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
+K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c $K/fs/vfs/vfs_wrap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
 K_ASM_COMMON := $(filter-out $(wildcard $K/*/rv/*.S) $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/rv/*.S) $(wildcard $K/*/*/la/*.S), $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S))
 
 # RISC-V specific sources
