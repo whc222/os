@@ -244,38 +244,38 @@ static int xv6fs_dirlink(struct xv6fs_inode *dp, const char *name, uint16 inum,
     if (xv6fs_dirlookup_buf(dp, name, dev, sb, &de_cached) == 0)
         return -1;
 
-    // Find an empty dirent
-    for (off = 0; off < dp->dinode.size; off += sizeof(*de)) {
-        uint32 blk = xv6fs_bmap(dev, sb, dp, off / XV6FS_BSIZE, 0);
-        bp = bread(dev, blk);
-        for (int i = 0; i < XV6FS_BSIZE; i += sizeof(*de)) {
-            de = (struct xv6fs_dirent *)(bp->data + i);
-            if (de->inum == 0) {
-                de->inum = inum;
-                strncpy(de->name, name, XV6FS_DIRSIZ);
-                de->name[XV6FS_DIRSIZ - 1] = '\0';
-                bwrite(bp);
-                brelse(bp);
-                xv6fs_write_dinode(dev, sb, dp->inum, &dp->dinode);
-                return 0;
+    // Find an empty dirent — scan all slots in all allocated blocks
+    for (off = 0; off < dp->dinode.size + XV6FS_BSIZE; off += sizeof(*de)) {
+        int bn = off / XV6FS_BSIZE;
+        uint32 blk = xv6fs_bmap(dev, sb, dp, bn, 0);
+        if (blk == 0) {
+            if (off >= dp->dinode.size) {
+                // Need a new block for this slot
+                blk = xv6fs_bmap(dev, sb, dp, bn, 1);
+                if (blk == 0) return -1;
+                bp = bread(dev, blk);
+                memset(bp->data, 0, XV6FS_BSIZE);
+            } else {
+                break;
             }
+        } else {
+            bp = bread(dev, blk);
+        }
+        int i = off % XV6FS_BSIZE;
+        de = (struct xv6fs_dirent *)(bp->data + i);
+        if (de->inum == 0) {
+            de->inum = inum;
+            strncpy(de->name, name, XV6FS_DIRSIZ);
+            de->name[XV6FS_DIRSIZ - 1] = '\0';
+            bwrite(bp);
+            brelse(bp);
+            if (off >= dp->dinode.size) dp->dinode.size = off + sizeof(*de);
+            xv6fs_write_dinode(dev, sb, dp->inum, &dp->dinode);
+            return 0;
         }
         brelse(bp);
     }
-    // Need new block
-    uint32 blk = xv6fs_bmap(dev, sb, dp, off / XV6FS_BSIZE, 1);
-    if (blk == 0) return -1;
-    bp = bread(dev, blk);
-    de = (struct xv6fs_dirent *)bp->data;
-    memset(bp->data, 0, XV6FS_BSIZE);
-    de->inum = inum;
-    strncpy(de->name, name, XV6FS_DIRSIZ);
-    de->name[XV6FS_DIRSIZ - 1] = '\0';
-    bwrite(bp);
-    brelse(bp);
-    dp->dinode.size = off + sizeof(*de);
-    xv6fs_write_dinode(dev, sb, dp->inum, &dp->dinode);
-    return 0;
+    return -1;  // no space
 }
 
 // xv6fs_namei: path → inode number
@@ -519,7 +519,6 @@ static int xv6fs_getdents(struct filesystem *fs, struct file *f,
                           struct linux_dirent64 *dirp, int count) {
     struct xv6fs_inode *ip = f->vnode.data;
     struct xv6fs_mount_data *md = xv6fs_get_md(fs);
-    printf("getdents: size=%d\n", (int)(ip ? ip->dinode.size : -1));
     if (!ip || ip->dinode.type != XV6FS_T_DIR) return -1;
 
     int total = 0;
