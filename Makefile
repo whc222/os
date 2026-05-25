@@ -726,7 +726,7 @@ xv6fs.img: tools/mkfs_xv6fs.c
 
 ext2.img:
 	dd if=/dev/zero of=ext2.img bs=1M count=32 2>/dev/null
-	mkfs.ext4 -F -O ^metadata_csum ext2.img 2>/dev/null
+	mkfs.ext4 -F -b 4096 -O ^metadata_csum ext2.img 2>/dev/null
 
 qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img ext2.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
