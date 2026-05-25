@@ -22,11 +22,8 @@
 
 int vfs_open(const char *path, int flags, int omode, struct file **f) {
     filesystem_t *fs = vfs_lookup_fs(path);
-    printf("vfs_open: path=%s flags=0x%x fs=%p fs_op=%p\n", path, flags, fs, fs ? fs->fs_op : 0);
-    if (!fs || !fs->fs_op || !fs->fs_op->open) {
-        printf("vfs_open: FAIL — no fs/fs_op/open\n");
+    if (!fs || !fs->fs_op || !fs->fs_op->open)
         return -1;
-    }
 
     struct file *file = filealloc();
     if (!file)
