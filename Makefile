@@ -379,6 +379,7 @@ UPROGS_RV=\
 	$U/_pptest-rv\
 	$U/_simple-rv\
 	$U/_futex-rv\
+	$U/_usertests-rv\
 	$U/_ln-rv\
 	$U/_cp-rv\
 	$U/_mv-rv\
@@ -409,6 +410,7 @@ UPROGS_LA=\
 	$U/_pptest-la\
 	$U/_simple-la\
 	$U/_futex-la\
+	$U/_usertests-la\
 	$U/_ln-la\
 	$U/_cp-la\
 	$U/_mv-la\
