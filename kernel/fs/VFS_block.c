@@ -119,6 +119,7 @@ static int blockdev_close(struct ext4_blockdev *bdev) {
 }
 
 static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id, uint32_t blk_cnt) {
+    struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_from_bd(bdev);
     static int debug_reads = 0;
     if (debug_reads < 8) {
         // printf("blockdev_read: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
@@ -135,7 +136,7 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
 #else
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
-        struct buf *b = bread(0, blk_id + i);
+        struct buf *b = bread(vbdev->dev, blk_id + i);
 #ifdef LA2K1000
         // 若目标缓冲不是内核直映地址，走用户拷贝路径
         if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
@@ -166,6 +167,7 @@ static int blockdev_read(struct ext4_blockdev *bdev, void *buf, uint64_t blk_id,
 
 static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t blk_id,
                           uint32_t blk_cnt) {
+    struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_from_bd(bdev);
     static int debug_writes = 0;
     if (debug_writes < 8) {
         // printf("blockdev_write: blk_id=%lu cnt=%u\n", (unsigned long)blk_id, blk_cnt);
@@ -182,7 +184,7 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
 #else
     uint64 buf_ptr = (uint64)buf;
     for (int i = 0; i < blk_cnt; i++) {
-        struct buf *b = bget(0, blk_id + i);
+        struct buf *b = bget(vbdev->dev, blk_id + i);
 #ifdef LA2K1000
         if (((buf_ptr & VIRT_DMWIN_MASK) == 0) && myproc() != 0) {
             char *kpage = kalloc();
