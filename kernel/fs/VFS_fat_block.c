@@ -1,5 +1,4 @@
 #include "types.h"
-#include "platform.h"
 #include "defs.h"
 #include "memlayout.h"
 #include "lock/lock.h"

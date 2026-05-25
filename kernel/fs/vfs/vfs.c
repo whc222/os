@@ -10,7 +10,6 @@
  */
 
 #include "types.h"
-#include "platform.h"
 #include "param.h"
 #include "defs.h"
 #include "lock/lock.h"

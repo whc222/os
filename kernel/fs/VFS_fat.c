@@ -10,7 +10,6 @@
  */
 
 #include "types.h"
-#include "platform.h"
 #include "defs.h"
 #include "time.h"
 #include "fs/fcntl.h"
