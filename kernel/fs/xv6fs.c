@@ -26,6 +26,12 @@ static int xv6fs_read_sb(int dev, struct xv6fs_superblock *sb) {
     if (!bp) return -1;
     memmove(sb, bp->data, sizeof(*sb));
     brelse(bp);
+    // DEBUG: test if disk2 can read sector 0 twice
+    if (dev == 2) {
+        bp = bread(dev, 0);
+        if (bp) { printf("xv6fs: second read ok\n"); brelse(bp); }
+        else printf("xv6fs: second read failed\n");
+    }
     return 0;
 }
 
