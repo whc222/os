@@ -256,6 +256,7 @@ static int xv6fs_dirlink(struct xv6fs_inode *dp, const char *name, uint16 inum,
                 de->name[XV6FS_DIRSIZ - 1] = '\0';
                 bwrite(bp);
                 brelse(bp);
+                xv6fs_write_dinode(dev, sb, dp->inum, &dp->dinode);
                 return 0;
             }
         }
@@ -273,6 +274,7 @@ static int xv6fs_dirlink(struct xv6fs_inode *dp, const char *name, uint16 inum,
     bwrite(bp);
     brelse(bp);
     dp->dinode.size = off + sizeof(*de);
+    xv6fs_write_dinode(dev, sb, dp->inum, &dp->dinode);
     return 0;
 }
 
@@ -517,7 +519,6 @@ static int xv6fs_getdents(struct filesystem *fs, struct file *f,
                           struct linux_dirent64 *dirp, int count) {
     struct xv6fs_inode *ip = f->vnode.data;
     struct xv6fs_mount_data *md = xv6fs_get_md(fs);
-    printf("xv6fs_getdents: size=%d count=%d type=%d\n", (int)(ip?ip->dinode.size:-1), count, (int)(ip?ip->dinode.type:-1));
     if (!ip || ip->dinode.type != XV6FS_T_DIR) return -1;
 
     int total = 0;
