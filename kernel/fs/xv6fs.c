@@ -372,8 +372,10 @@ static int xv6fs_open(struct filesystem *fs, struct file *f) {
     struct xv6fs_inode *ip = kalloc();
     if (!ip) return -1;
     memset(ip, 0, sizeof(*ip));
-    xv6fs_read_inode(ip, fs->dev, &xv6fs_get_md(fs)->sb,
-                     xv6fs_namei(fs->dev, &xv6fs_get_md(fs)->sb, f->vnode.path, 0));
+    uint16 ino = xv6fs_namei(fs->dev, &xv6fs_get_md(fs)->sb, f->vnode.path, 0);
+    printf("xv6fs_open: path=%s ino=%d\n", f->vnode.path, ino);
+    xv6fs_read_inode(ip, fs->dev, &xv6fs_get_md(fs)->sb, ino);
+    printf("xv6fs_open: type=%d\n", ip->dinode.type);
     if (ip->dinode.type == XV6FS_T_FREE) { kfree(ip); return -1; }
     f->vnode.data = ip;
     f->f_type = (ip->dinode.type == XV6FS_T_DIR) ? FD_REG : FD_REG;
