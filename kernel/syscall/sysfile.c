@@ -804,7 +804,10 @@ uint64 sys_mount(void) {
         type = FAT32;
         ops = fs_ops_table[FAT32];
     }
-    /* Future: "xv6fs" → XV6FS */
+    else if (strcmp(fstype, "xv6fs") == 0) {
+        type = XV6FS;
+        ops  = fs_ops_table[XV6FS];
+    }
 
     if (!ops)
         return -ENOTSUP;
