@@ -430,7 +430,12 @@ static int xv6fs_open(struct filesystem *fs, struct file *f) {
 
 static void xv6fs_close(struct filesystem *fs, struct file *f) {
     struct xv6fs_inode *ip = (struct xv6fs_inode *)f->vnode.data;
-    if (ip) { kfree(ip); f->vnode.data = 0; }
+    if (ip) {
+        struct xv6fs_mount_data *md = xv6fs_get_md(fs);
+        xv6fs_write_dinode(md->dev, &md->sb, ip->inum, &ip->dinode);
+        kfree(ip);
+        f->vnode.data = 0;
+    }
 }
 
 static int xv6fs_read(struct filesystem *fs, struct file *f,
@@ -492,6 +497,7 @@ static int xv6fs_write(struct filesystem *fs, struct file *f,
         f->f_pos += chunk;
     }
     if (f->f_pos > ip->dinode.size) ip->dinode.size = f->f_pos;
+    xv6fs_write_dinode(md->dev, &md->sb, ip->inum, &ip->dinode);
     return total;
 }
 
