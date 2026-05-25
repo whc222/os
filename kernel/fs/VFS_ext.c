@@ -203,7 +203,9 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
         goto out;
     }
 
-    r = ext4_mount(DEV_NAME, fs->mount_point, false);
+    char dev_name[32];
+    snprintf(dev_name, sizeof(dev_name), "virtio_disk_%d", fs->dev);
+    r = ext4_mount(dev_name, fs->mount_point, false);
     if (r != EOK) {
         printf("ext4_mount failed: %d\n", r);
         vfs_ext4_blockdev_destroy(vbdev);

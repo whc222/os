@@ -84,12 +84,14 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
         printf("vfs_ext4_blockdev_init failed: %d\n", r);
         return NULL;
     }
-    r = ext4_device_register(&vbdev->bd, DEV_NAME);
+    char dev_name[32];
+    snprintf(dev_name, sizeof(dev_name), "virtio_disk_%d", dev);
+    r = ext4_device_register(&vbdev->bd, dev_name);
     if (r != EOK) {
-        printf("ext4_device_register failed: %d\n", r);
+        printf("ext4_device_register failed: %d (name=%s)\n", r, dev_name);
         return NULL;
     }
-    printf("ext4_device_register ok for '%s'\n", DEV_NAME);
+    printf("ext4_device_register ok for '%s'\n", dev_name);
     return vbdev;
 }
 
