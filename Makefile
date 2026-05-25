@@ -2,17 +2,15 @@ K=kernel
 U=user
 
 # Common kernel sources (exclude architecture-specific directories and files with arch-specific versions)
-K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c $K/fs/vfs/vfs_wrap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
+K_SRC_COMMON := $(filter-out $(wildcard $K/*/rv/*.c) $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/rv/*.c) $(wildcard $K/*/*/la/*.c) $K/trap/trap.c, $(wildcard $K/*/*.c) $(wildcard $K/*/*/*.c) $(wildcard $K/*/*/*/*.c))
 K_ASM_COMMON := $(filter-out $(wildcard $K/*/rv/*.S) $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/rv/*.S) $(wildcard $K/*/*/la/*.S), $(wildcard $K/*/*.S) $(wildcard $K/*/*/*.S) $(wildcard $K/*/*/*/*.S))
 
 # RISC-V specific sources
 K_SRC_RV := $(wildcard $K/*/rv/*.c) $(wildcard $K/*/*/rv/*.c)
 K_ASM_RV := $(wildcard $K/*/rv/*.S) $(wildcard $K/*/*/rv/*.S)
 
-# LoongArch QEMU uses the direct drivers called from boot/main.c. The HAL LA
-# wrappers define the same UART/virtio symbols, so keep them out of this image.
-K_SRC_LA_ALL := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
-K_SRC_LA := $(filter-out $K/hal/la/%.c,$(K_SRC_LA_ALL))
+# LoongArch specific sources  
+K_SRC_LA := $(wildcard $K/*/la/*.c) $(wildcard $K/*/*/la/*.c)
 K_ASM_LA := $(wildcard $K/*/la/*.S) $(wildcard $K/*/*/la/*.S)
 # VF2 specific sources
 K_SRC_VF2 := $(wildcard $K/*/vf2/*.c) $(wildcard $K/*/*/vf2/*.c)
@@ -84,7 +82,7 @@ OBJDUMP_RV = $(TOOLPREFIX_RV)objdump
 
 # LoongArch toolchain
 TOOLPREFIX_LA = loongarch64-linux-gnu-
-QEMU_LA = qemu-system-loongarch64
+QEMU_LA = /mnt/d/code/xiangmu/qemu-10.2.0/qemu-10.2.0/build/qemu-system-loongarch64
 
 CC_LA = $(TOOLPREFIX_LA)gcc
 AS_LA = $(TOOLPREFIX_LA)gas
@@ -381,6 +379,9 @@ UPROGS_RV=\
 	$U/_pptest-rv\
 	$U/_simple-rv\
 	$U/_futex-rv\
+	$U/_vfs_test1-rv\
+	$U/_vfs_test2-rv\
+	$U/_vfs_hello-rv\
 	$U/_ln-rv\
 	$U/_cp-rv\
 	$U/_mv-rv\
@@ -411,6 +412,9 @@ UPROGS_LA=\
 	$U/_pptest-la\
 	$U/_simple-la\
 	$U/_futex-la\
+	$U/_vfs_test1-la\
+	$U/_vfs_test2-la\
+	$U/_vfs_hello-la\
 	$U/_ln-la\
 	$U/_cp-la\
 	$U/_mv-la\
@@ -672,28 +676,30 @@ CPUS := 1
 endif
 
 # RISC-V QEMU options
-QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_RV = -machine virt -bios default -kernel kernel-rv -m 1G -smp $(CPUS) -serial stdio -display none
 QEMUOPTS_RV += -drive file=sdcard-rv.img,if=none,format=raw,id=x0
 QEMUOPTS_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_RV += -rtc base=utc
 
 # LoongArch QEMU options
-QEMUOPTS_LA = -kernel kernel-la -m 1G -nographic -smp 1
+QEMUOPTS_LA = -kernel kernel-la -m 1G -serial stdio -display none -smp 1
 QEMUOPTS_LA += -drive file=sdcard-la.img,if=none,format=raw,id=x0
 QEMUOPTS_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_LA += -no-reboot -device virtio-net-pci,netdev=net0 -netdev user,id=net0
 QEMUOPTS_LA += -rtc base=utc
 
 # RISC-V QEMU options for sh variant (using fs-rv-sh.img)
-QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -nographic
+QEMUOPTS_SH_RV = -machine virt -bios default -kernel kernel-rv-sh -m 1G -smp $(CPUS) -serial stdio -display none
 QEMUOPTS_SH_RV += -drive file=fs-rv-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 QEMUOPTS_SH_RV += -drive file=fat32.img,if=none,format=raw,id=x1
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x1,bus=virtio-mmio-bus.1
+QEMUOPTS_SH_RV += -drive file=xv6fs.img,if=none,format=raw,id=x2
+QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x2,bus=virtio-mmio-bus.2
 QEMUOPTS_SH_RV += -rtc base=utc
 
 # LoongArch QEMU options for sh variant (using fs-la-sh.img)
-QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -nographic -smp 1
+QEMUOPTS_SH_LA = -kernel kernel-la-sh -m 1G -serial stdio -display none -smp 1
 QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
@@ -708,7 +714,10 @@ qemu-la: kernel-la sdcard-la.img
 	$(QEMU_LA) $(QEMUOPTS_LA)
 
 # New qemu targets for sh variant
-qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img
+xv6fs.img: tools/mkfs_xv6fs.c
+	gcc tools/mkfs_xv6fs.c -o /tmp/mkfs_xv6fs && /tmp/mkfs_xv6fs xv6fs.img 1000
+
+qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
 qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img

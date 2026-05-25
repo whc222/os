@@ -1,13 +1,16 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/inode.h"
 #include "fs/vfs_ext4_ext.h"
 #include "lib/sbi.h"
+#include "hal/arch.h"
+#include "hal/uart.h"
+#include "hal/intr.h"
 
 volatile static int started = 0;
 volatile static int boot_hart = -1;  // 用于存储引导核心的HART ID
@@ -52,6 +55,7 @@ void main() {
     if (__sync_bool_compare_and_swap(&boot_hart, -1, hartid)) {
 #ifdef RISCV
         // 这是引导核心
+        hal_arch_init();         // register all platform ops FIRST
         consoleinit();
         printfinit();
         printf("\n");
@@ -64,8 +68,8 @@ void main() {
         futex_init();    // futex synchronization
         trapinit();      // trap vectors
         trapinithart();  // install kernel trap vector
-        plicinit();      // set up interrupt controller
-        plicinithart();  // ask PLIC for device interrupts
+        hal_intr_get()->init();  // init PLIC interrupt controller
+        plicinithart();          // per-hart PLIC setup (still direct call)
 
         init_fs_table();  // fs_table init
         binit();          // buffer cache
@@ -90,6 +94,7 @@ void main() {
         __sync_synchronize();
         started = 1;
 #elif defined(LOONGARCH)
+        hal_arch_init();       // register all platform ops FIRST
         consoleinit();
         printfinit();
         printf("\n");
@@ -98,8 +103,8 @@ void main() {
 
         virtio_probe();
 
-        apic_init();    // set up LS7A1000 interrupt controller
-        extioi_init();  // extended I/O interrupt controller
+        apic_init();           // LS7A1000 interrupt controller (LA-specific)
+        hal_intr_get()->init(); // init ExtIOI interrupt controller
         trapinit();     // trap vectors
 
         kinit();        // physical page allocator

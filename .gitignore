@@ -1,13 +1,75 @@
+# editor / IDE
 *~
-_*
+.idea/
+.vscode/
+
+# object files & dependencies
 *.o
 *.d
+
+# disassembly & symbols (build artifacts)
 *.asm
 *.sym
+
+# disk images
 *.img
+
+# kernel binaries (multi-arch)
+kernel-rv
+kernel-la
+kernel-rv-sh
+kernel-la-sh
+kernel-vf2
+kernel-la2k1000
+kernel-vf2.bin
+kernel-la2k1000.bin
+
+# user program binaries
+user/_*
+
+# initcode binaries
+user/initcode-rv
+user/initcode-la
+user/initcode-rv-sh
+user/initcode-la-sh
+
+# generated syscall stubs
+user/usys-rv.S
+user/usys-la.S
+
+# ramdisk build artifacts
+ramdisk.img
+ramdisk.o
+ramdisk-embed.o
+ramdisk-2k1000.img
+ramdisk-2k1000.o
+ramdisk-embed-2k1000.o
+include/ramdisk_img.h
+
+# GDB config (generated)
 .gdbinit
-.vscode/
-basic/user/build/
+
+# board build dirs
 riscv-vf2/
-.judge_tmp_offline/
 2k1000la/
+
+# external test framework
+basic/user/build/
+.judge_tmp_offline/
+
+# macOS
+.DS_Store
+
+# backup files
+*.bak
+
+# JetBrains IDE
+.clion.source.upload.marker
+.clion.source.upload.marker
+Makefile.bak
+mkfs_xv6fs
+kernel-rv-sh
+kernel-rv.asm.tmp
+user/initcode-rv
+user/initcode-rv-sh
+qemu.log
