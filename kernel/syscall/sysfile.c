@@ -841,7 +841,9 @@ uint64 sys_mount(void) {
     /* parse device number from source: "/dev/vda<N>", "disk<N>", or "<N>" */
     {
         const char *s = source;
-        if (strncmp(s, "/dev/vda", 8) == 0)
+        if (strncmp(s, "/dev/virtio", 11) == 0)
+            s += 11;
+        else if (strncmp(s, "/dev/vda", 8) == 0)
             s += 8;
         else if (strncmp(s, "vda", 3) == 0)
             s += 3;
