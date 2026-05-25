@@ -648,9 +648,27 @@ static int xv6fs_unlink(struct filesystem *fs, const char *path) {
 
     struct xv6fs_dirent de;
     if (xv6fs_dirlookup_buf(&ip, name, md->dev, &md->sb, &de) < 0) return -1;
-    xv6fs_ifree(md->dev, &md->sb, de.inum);
-    // Remove dirent: just mark inum=0
-    return 0;
+
+    // Clear the dirent in the parent directory
+    for (int off = 0; off < ip.dinode.size; off += sizeof(struct xv6fs_dirent)) {
+        uint32 blk = xv6fs_bmap(md->dev, &md->sb, &ip, off / XV6FS_BSIZE, 0);
+        if (blk == 0) break;
+        struct buf *bp = bread(md->dev, blk);
+        struct xv6fs_dirent *entries = (struct xv6fs_dirent *)bp->data;
+        for (int i = 0; i < XV6FS_BSIZE; i += sizeof(struct xv6fs_dirent)) {
+            if (entries[i / sizeof(struct xv6fs_dirent)].inum == de.inum &&
+                strncmp(entries[i / sizeof(struct xv6fs_dirent)].name, name, XV6FS_DIRSIZ) == 0) {
+                entries[i / sizeof(struct xv6fs_dirent)].inum = 0;
+                memset(entries[i / sizeof(struct xv6fs_dirent)].name, 0, XV6FS_DIRSIZ);
+                bwrite(bp);
+                brelse(bp);
+                xv6fs_ifree(md->dev, &md->sb, de.inum);
+                return 0;
+            }
+        }
+        brelse(bp);
+    }
+    return -1;
 }
 
 static int xv6fs_link(struct filesystem *fs, const char *oldpath,
