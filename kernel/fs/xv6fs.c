@@ -29,16 +29,6 @@ static int xv6fs_read_sb(int dev, struct xv6fs_superblock *sb) {
     return 0;
 }
 
-// Write superblock back to device
-static int xv6fs_write_sb(int dev, struct xv6fs_superblock *sb) {
-    struct buf *bp = bread(dev, 0);
-    if (!bp) return -1;
-    memmove(bp->data, sb, sizeof(*sb));
-    bwrite(bp);
-    brelse(bp);
-    return 0;
-}
-
 // Does block b contain inode i?
 static inline int xv6fs_iblock(struct xv6fs_superblock *sb, uint16 inum) {
     return sb->inodestart + (inum - 1) / IPB;
@@ -218,32 +208,6 @@ static void xv6fs_itrunc(int dev, struct xv6fs_superblock *sb,
 //  Directory operations
 // ============================================================
 
-static struct xv6fs_dirent *xv6fs_dirlookup(struct xv6fs_inode *dp,
-    const char *name, int dev, struct xv6fs_superblock *sb, uint16 *poff) {
-    int off;
-    struct buf *bp;
-    struct xv6fs_dirent *de;
-
-    if (dp->dinode.type != XV6FS_T_DIR) return 0;
-
-    for (off = 0; off < dp->dinode.size; off += sizeof(*de)) {
-        uint32 blk = xv6fs_bmap(dev, sb, dp, off / XV6FS_BSIZE, 0);
-        if (blk == 0) break;
-        bp = bread(dev, blk);
-        for (int i = 0; i < XV6FS_BSIZE; i += sizeof(*de)) {
-            de = (struct xv6fs_dirent *)(bp->data + i);
-            if (de->inum != 0 && strncmp(de->name, name, XV6FS_DIRSIZ) == 0) {
-                if (poff) *poff = off + i;
-                brelse(bp);
-                return de;  // caller must copy out if needed
-            }
-        }
-        brelse(bp);
-    }
-    return 0;
-}
-
-// dirlookup_safe: look up and return a copy-safe result
 static int xv6fs_dirlookup_buf(struct xv6fs_inode *dp,
     const char *name, int dev, struct xv6fs_superblock *sb, struct xv6fs_dirent *out) {
     int off;
@@ -539,8 +503,8 @@ static int xv6fs_getdents(struct filesystem *fs, struct file *f,
     return total;
 }
 
-static int xv6fs_lseek(struct filesystem *fs, struct file *f,
-                       int offset, int whence) {
+static int64 xv6fs_lseek(struct filesystem *fs, struct file *f,
+                         int64 offset, int whence) {
     struct xv6fs_inode *ip = f->vnode.data;
     if (!ip) return -1;
     if (whence == 0) f->f_pos = offset;
