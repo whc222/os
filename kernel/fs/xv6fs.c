@@ -393,8 +393,10 @@ static int xv6fs_statfs(struct filesystem *fs, struct statfs *buf) {
 static int xv6fs_open(struct filesystem *fs, struct file *f) {
     struct xv6fs_mount_data *md = xv6fs_get_md(fs);
     struct xv6fs_inode *ip = kalloc();
-    if (!ip) return -1;
+    if (!ip) { printf("xv6fs_open: kalloc failed\n"); return -1; }
     memset(ip, 0, sizeof(*ip));
+
+    printf("xv6fs_open: path=%s flags=0x%x\n", f->vnode.path, f->f_flags);
 
     // Try to look up existing file
     uint16 parent = xv6fs_namei(md->dev, &md->sb, f->vnode.path, 1);
@@ -402,6 +404,7 @@ static int xv6fs_open(struct filesystem *fs, struct file *f) {
     for (const char *s = f->vnode.path; *s; s++)
         if (*s == '/') name = s + 1;
     uint16 ino = xv6fs_namei(md->dev, &md->sb, f->vnode.path, 0);
+    printf("xv6fs_open: parent=%d name=%s ino=%d\n", parent, name, ino);
 
     if (ino == 0 && (f->f_flags & O_CREAT)) {
         // Create new file
@@ -414,12 +417,14 @@ static int xv6fs_open(struct filesystem *fs, struct file *f) {
             xv6fs_dirlink(&pip, name, ino, md->dev, &md->sb);
         }
     }
-    if (ino == 0) { kfree(ip); return -1; }
+    if (ino == 0) { printf("xv6fs_open: ino=0, FAIL\n"); kfree(ip); return -1; }
 
     xv6fs_read_inode(ip, md->dev, &md->sb, ino);
-    if (ip->dinode.type == XV6FS_T_FREE) { kfree(ip); return -1; }
+    printf("xv6fs_open: inode type=%d\n", ip->dinode.type);
+    if (ip->dinode.type == XV6FS_T_FREE) { printf("xv6fs_open: FREE inode, FAIL\n"); kfree(ip); return -1; }
     f->vnode.data = ip;
     f->vnode.type = (ip->dinode.type == XV6FS_T_DIR) ? 4 : 8;
+    printf("xv6fs_open: OK\n");
     return 0;
 }
 
