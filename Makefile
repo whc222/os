@@ -706,6 +706,8 @@ QEMUOPTS_SH_LA += -drive file=fs-la-sh.img,if=none,format=raw,id=x0
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x0
 QEMUOPTS_SH_LA += -drive file=fat32.img,if=none,format=raw,id=x1
 QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x1
+QEMUOPTS_SH_LA += -drive file=xv6fs.img,if=none,format=raw,id=x2
+QEMUOPTS_SH_LA += -device virtio-blk-pci,drive=x2
 QEMUOPTS_SH_LA += -no-reboot
 QEMUOPTS_SH_LA += -rtc base=utc
 
@@ -722,7 +724,7 @@ xv6fs.img: tools/mkfs_xv6fs.c
 qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
-qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img
+qemu-la-sh: kernel-la-sh fs-la-sh.img fat32.img xv6fs.img
 	$(QEMU_LA) $(QEMUOPTS_SH_LA)
 
 .gdbinit: .gdbinit.tmpl-riscv
