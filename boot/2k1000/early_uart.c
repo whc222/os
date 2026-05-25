@@ -1,7 +1,6 @@
 #include "types.h"
 #include "memlayout.h"
 
-//
 // 极早期 UART 轮询输出，不依赖控制台/中断/锁
 // 16550 寄存器布局（2K1000 APB: 多为 4 字节步长。若将来发现为 1 字节，可再切回）
 #define THR 0  // transmit holding register
