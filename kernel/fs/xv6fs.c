@@ -26,11 +26,6 @@ static int xv6fs_read_sb(int dev, struct xv6fs_superblock *sb) {
     if (!bp) return -1;
     memmove(sb, bp->data, sizeof(*sb));
     brelse(bp);
-    // DEBUG: test different sectors on disk2
-    if (dev == 2) {
-        bp = bread(dev, 0);  printf("xv6fs: bread(0)=%p\n", bp); if(bp)brelse(bp);
-        bp = bread(dev, 1);  printf("xv6fs: bread(1)=%p\n", bp); if(bp)brelse(bp);
-    }
     return 0;
 }
 
