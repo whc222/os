@@ -173,7 +173,7 @@ struct inode *vfs_namei(const char *path) {
  *  obtained from f->vnode.fs and dispatch goes through the filesystem_op table.
  * ============================================================================ */
 
-int vfs_fd_lseek(struct file *f, int offset, int whence) {
+int64 vfs_fd_lseek(struct file *f, int64 offset, int whence) {
     filesystem_t *fs = f->vnode.fs;
     if (!fs || !fs->fs_op || !fs->fs_op->lseek)
         return -1;
