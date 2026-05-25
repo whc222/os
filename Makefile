@@ -380,6 +380,9 @@ UPROGS_RV=\
 	$U/_simple-rv\
 	$U/_futex-rv\
 	$U/_usertests-rv\
+	$U/_vfs_test1-rv\
+	$U/_vfs_test2-rv\
+	$U/_vfs_hello-rv\
 	$U/_ln-rv\
 	$U/_cp-rv\
 	$U/_mv-rv\
@@ -411,6 +414,9 @@ UPROGS_LA=\
 	$U/_simple-la\
 	$U/_futex-la\
 	$U/_usertests-la\
+	$U/_vfs_test1-la\
+	$U/_vfs_test2-la\
+	$U/_vfs_hello-la\
 	$U/_ln-la\
 	$U/_cp-la\
 	$U/_mv-la\
