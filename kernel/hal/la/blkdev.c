@@ -42,7 +42,7 @@ static struct disk {
 
     struct spinlock vdisk_lock;
 
-} __attribute__((aligned(PGSIZE))) disk;
+} __attribute__((aligned(PGSIZE))) disk, disk2;
 
 void virtio_probe() {
     pci_base1 = pci_device_probe(0x1af4, 0x1001);
@@ -183,7 +183,55 @@ void virtio_disk_init() {
 
     status |= VIRTIO_STAT_DRIVER_OK;
     virtio_pci_set_status(&gs_virtio_blk_hw, status);
+    virtio_disk2_init();  // init second disk
     return;
+}
+
+// ---- Disk 2 init (copy of disk 1 init, using disk2/gs_virtio_blk_hw2/pci_base2) ----
+
+static void virtio_disk2_init(void) {
+    pci_device_init(pci_base2, bus2, device2, function2);
+    if (pci_base2) {
+        virtio_pci_read_caps(&gs_virtio_blk_hw2, pci_base2, 0);
+    } else {
+        printf("virtio-blk-pci: disk 2 not found\n");
+        return;
+    }
+
+    virtio_pci_set_status(&gs_virtio_blk_hw2, 0);
+    uint8 status = VIRTIO_STAT_ACKNOWLEDGE;
+    virtio_pci_set_status(&gs_virtio_blk_hw2, status);
+    status |= VIRTIO_STAT_DRIVER;
+    virtio_pci_set_status(&gs_virtio_blk_hw2, status);
+
+    uint64 features = virtio_pci_get_device_features(&gs_virtio_blk_hw2);
+    features &= ~(1 << VIRTIO_BLK_F_RO | VIRTIO_BLK_F_SCSI | VIRTIO_BLK_F_CONFIG_WCE |
+                  VIRTIO_BLK_F_MQ | VIRTIO_F_ANY_LAYOUT | VIRTIO_F_EVENT_IDX |
+                  VIRTIO_F_INDIRECT_DESC);
+    virtio_pci_set_driver_features(&gs_virtio_blk_hw2, features);
+
+    status |= VIRTIO_STAT_FEATURES_OK;
+    virtio_pci_set_status(&gs_virtio_blk_hw2, status);
+    if (!(virtio_pci_get_status(&gs_virtio_blk_hw2) & VIRTIO_STAT_FEATURES_OK)) {
+        printf("virtio disk2 FEATURES_OK unset"); return;
+    }
+    if (virtio_pci_get_queue_enable(&gs_virtio_blk_hw2, 0)) {
+        printf("virtio disk2 should not be ready"); return;
+    }
+    uint32 max = virtio_pci_get_queue_size(&gs_virtio_blk_hw2, 0);
+    if (max == 0 || max < NUM) { printf("virtio disk2 queue too short"); return; }
+
+    initlock(&disk2.vdisk_lock, "virtio_disk2");
+    virtio_pci_set_queue_size(&gs_virtio_blk_hw2, 0, NUM);
+    memset(disk2.pages, 0, sizeof(disk2.pages));
+    disk2.desc = (struct VRingDesc *)disk2.pages;
+    disk2.avail = (uint16 *)(((char *)disk2.desc) + NUM * sizeof(struct VRingDesc));
+    disk2.used = (struct UsedArea *)(disk2.pages + PGSIZE);
+    for (int i = 0; i < NUM; i++) disk2.free[i] = 1;
+    virtio_pci_set_queue_addr2(&gs_virtio_blk_hw2, 0, disk2.desc, disk2.avail, disk2.used);
+    virtio_pci_set_queue_enable(&gs_virtio_blk_hw2, 0);
+    virtio_pci_set_status(&gs_virtio_blk_hw2, status | VIRTIO_STAT_DRIVER_OK);
+    printf("virtio-blk-pci: disk 2 ready\n");
 }
 
 static int alloc_desc() {
@@ -234,24 +282,17 @@ static int alloc3_desc(int *idx) {
 
 void virtio_disk_rw(struct buf *b, int write) {
     uint64 sector = b->blockno;
+    int use_disk2 = (b->dev == 2);
+    struct disk *dk = use_disk2 ? &disk2 : &disk;
+    virtio_pci_hw_t *hw = use_disk2 ? &gs_virtio_blk_hw2 : &gs_virtio_blk_hw;
 
-    acquire(&disk.vdisk_lock);
+    acquire(&dk->vdisk_lock);
 
-    // the spec says that legacy block operations use three
-    // descriptors: one for type/reserved/sector, one for
-    // the data, one for a 1-byte status result.
-
-    // allocate the three descriptors.
     int idx[3];
     while (1) {
-        if (alloc3_desc(idx) == 0) {
-            break;
-        }
-        sleep(&disk.free[0], &disk.vdisk_lock);
+        if (use_disk2 ? (alloc3_desc_d2(idx) == 0) : (alloc3_desc(idx) == 0)) break;
+        sleep(&dk->free[0], &dk->vdisk_lock);
     }
-
-    // format the three descriptors.
-    // qemu's virtio-blk.c reads them.
 
     struct virtio_blk_outhdr {
         uint32 type;
@@ -260,85 +301,98 @@ void virtio_disk_rw(struct buf *b, int write) {
     } buf0;
 
     if (write)
-        buf0.type = VIRTIO_BLK_T_OUT;  // write the disk
+        buf0.type = VIRTIO_BLK_T_OUT;
     else
-        buf0.type = VIRTIO_BLK_T_IN;  // read the disk
+        buf0.type = VIRTIO_BLK_T_IN;
     buf0.reserved = 0;
     buf0.sector = sector;
 
-    // buf0 is on a kernel stack, which is not direct mapped,
-    // thus the call to kvmpa().
-    disk.desc[idx[0]].addr = PA2VA((uint64)kwalkaddr((uint64)&buf0));
+    dk->desc[idx[0]].addr = PA2VA((uint64)kwalkaddr((uint64)&buf0));
+    dk->desc[idx[0]].len = sizeof(buf0);
+    dk->desc[idx[0]].flags = VRING_DESC_F_NEXT;
+    dk->desc[idx[0]].next = idx[1];
 
-    // disk.desc[idx[0]].addr = (uint64) &buf0;
-    disk.desc[idx[0]].len = sizeof(buf0);
-    disk.desc[idx[0]].flags = VRING_DESC_F_NEXT;
-    disk.desc[idx[0]].next = idx[1];
-
-    disk.desc[idx[1]].addr = VIRT2PHY((uint64)b->data);
-
-    disk.desc[idx[1]].len = BSIZE;
+    dk->desc[idx[1]].addr = VIRT2PHY((uint64)b->data);
+    dk->desc[idx[1]].len = BSIZE;
     if (write)
-        disk.desc[idx[1]].flags = 0;  // device reads b->data
+        dk->desc[idx[1]].flags = 0;
     else
-        disk.desc[idx[1]].flags = VRING_DESC_F_WRITE;  // device writes b->data
-    disk.desc[idx[1]].flags |= VRING_DESC_F_NEXT;
-    disk.desc[idx[1]].next = idx[2];
+        dk->desc[idx[1]].flags = VRING_DESC_F_WRITE;
+    dk->desc[idx[1]].flags |= VRING_DESC_F_NEXT;
+    dk->desc[idx[1]].next = idx[2];
 
-    disk.info[idx[0]].status = 0;
-    disk.desc[idx[2]].addr = VIRT2PHY((uint64)&disk.info[idx[0]].status);
-    disk.desc[idx[2]].len = 1;
-    disk.desc[idx[2]].flags = VRING_DESC_F_WRITE;  // device writes the status
-    disk.desc[idx[2]].next = 0;
+    dk->info[idx[0]].status = 0;
+    dk->desc[idx[2]].addr = VIRT2PHY((uint64)&dk->info[idx[0]].status);
+    dk->desc[idx[2]].len = 1;
+    dk->desc[idx[2]].flags = VRING_DESC_F_WRITE;
+    dk->desc[idx[2]].next = 0;
 
-    // record struct buf for virtio_disk_intr().
     b->disk = 1;
-    disk.info[idx[0]].b = b;
+    dk->info[idx[0]].b = b;
 
-    // avail[0] is flags
-    // avail[1] tells the device how far to look in avail[2...].
-    // avail[2...] are desc[] indices the device should process.
-    // we only tell device the first index in our chain of descriptors.
-    disk.avail[2 + (disk.avail[1] % NUM)] = idx[0];
+    dk->avail[2 + (dk->avail[1] % NUM)] = idx[0];
     __sync_synchronize();
-    disk.avail[1]++;
+    dk->avail[1]++;
 
-    virtio_pci_set_queue_notify(&gs_virtio_blk_hw, 0);
+    virtio_pci_set_queue_notify(hw, 0);
+    while (!virtio_pci_clear_isr(hw));
 
-    while (!virtio_pci_clear_isr(&gs_virtio_blk_hw));
-
-    int id = disk.used->elems[disk.used_idx].id;
-
-    if (disk.info[id].status != 0) panic("virtio_disk_intr status");
-
-    wakeup(disk.info[id].b);
-
-    disk.used_idx = (disk.used_idx + 1) % NUM;
-
+    int id = dk->used->elems[dk->used_idx].id;
+    if (dk->info[id].status != 0) panic("virtio_disk_intr status");
+    wakeup(dk->info[id].b);
+    dk->used_idx = (dk->used_idx + 1) % NUM;
     b->disk = 0;
-
-    disk.info[idx[0]].b = 0;
-    free_chain(idx[0]);
-
-    release(&disk.vdisk_lock);
+    dk->info[idx[0]].b = 0;
+    if (use_disk2) free_chain_d2(idx[0]); else free_chain(idx[0]);
+    release(&dk->vdisk_lock);
 }
 
 void virtio_disk_intr(void) {
-    virtio_pci_clear_isr(&gs_virtio_blk_hw);
-
     dsb();
-
+    virtio_pci_clear_isr(&gs_virtio_blk_hw);
     while ((disk.used_idx % NUM) != (disk.used->id % NUM)) {
         int id = disk.used->elems[disk.used_idx].id;
-
         if (disk.info[id].status != 0) panic("virtio_disk_intr status");
-
-        disk.info[id].b->disk = 0;  // disk is done with buf
+        disk.info[id].b->disk = 0;
         wakeup(disk.info[id].b);
-
         disk.used_idx = (disk.used_idx + 1) % NUM;
     }
+    virtio_pci_clear_isr(&gs_virtio_blk_hw2);
+    while ((disk2.used_idx % NUM) != (disk2.used->id % NUM)) {
+        int id = disk2.used->elems[disk2.used_idx].id;
+        if (disk2.info[id].status != 0) panic("virtio_disk_intr status");
+        disk2.info[id].b->disk = 0;
+        wakeup(disk2.info[id].b);
+        disk2.used_idx = (disk2.used_idx + 1) % NUM;
+    }
     return;
+}
+
+// Disk2 descriptor helpers (copies with disk→disk2)
+static int alloc_desc_d2(void) {
+    for (int i = 0; i < NUM; i++) { if (disk2.free[i]) { disk2.free[i] = 0; return i; } }
+    return -1;
+}
+static void free_desc_d2(int i) {
+    if (i >= NUM) panic("free_desc_d2");
+    if (disk2.free[i]) panic("free_desc_d2: double free");
+    disk2.desc[i].addr = 0; disk2.desc[i].len = 0;
+    disk2.desc[i].flags = 0; disk2.desc[i].next = 0;
+    disk2.free[i] = 1; wakeup(&disk2.free[0]);
+}
+static void free_chain_d2(int i) {
+    while (1) {
+        int flag = disk2.desc[i].flags, nxt = disk2.desc[i].next;
+        free_desc_d2(i);
+        if (flag & VRING_DESC_F_NEXT) i = nxt; else break;
+    }
+}
+static int alloc3_desc_d2(int *idx) {
+    for (int i = 0; i < 3; i++) {
+        idx[i] = alloc_desc_d2();
+        if (idx[i] < 0) { for (int j = 0; j < i; j++) free_desc_d2(idx[j]); return -1; }
+    }
+    return 0;
 }
 
 #include "hal/blkdev.h"
