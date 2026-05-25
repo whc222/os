@@ -76,7 +76,7 @@ struct inode *vfs_namei(const char *path);
  */
 
 /** Reposition read/write file offset (lseek). */
-int vfs_fd_lseek(struct file *f, int offset, int whence);
+int64 vfs_fd_lseek(struct file *f, int64 offset, int whence);
 
 /** Get directory entries (getdents64). */
 int vfs_fd_getdents(struct file *f, struct linux_dirent64 *dirp, int count);
