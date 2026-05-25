@@ -44,6 +44,11 @@ static struct disk {
 
 } __attribute__((aligned(PGSIZE))) disk, disk2;
 
+// Forward declarations
+static void virtio_disk2_init(void);
+static int alloc3_desc_d2(int *);
+static void free_chain_d2(int);
+
 void virtio_probe() {
     pci_base1 = pci_device_probe(0x1af4, 0x1001);
     pci_base2 = pci_device_probe(0x1af4, 0x1001);
