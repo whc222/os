@@ -1,13 +1,16 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "fs/vfs/file.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/inode.h"
 #include "fs/vfs_ext4_ext.h"
 #include "lib/sbi.h"
+#include "hal/arch.h"
+#include "hal/uart.h"
+#include "hal/intr.h"
 
 volatile static int started = 0;
 volatile static int boothartid = -1;
@@ -106,7 +109,8 @@ void main(unsigned long hartid, unsigned long dtb_pa) {
         trapinithart();
         printf("hartid %ld after trapinithart...\n", hartid);
 
-        plicinit();
+        hal_arch_init();
+        hal_intr_get()->init();
         printf("hartid %ld after plicinit...\n", hartid);
 
         plicinithart();

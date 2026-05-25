@@ -3,8 +3,7 @@
 
 #define KSTACK_PAGES 4
 #define KSTACK_GUARD_PAGES 1
-#define KSTACK_SIZE (KSTACK_PAGES * PGSIZE)
-#define KSTACK_STRIDE ((KSTACK_PAGES + KSTACK_GUARD_PAGES) * PGSIZE)
+#define KSTACK_STRIDE_PAGES (KSTACK_PAGES + KSTACK_GUARD_PAGES)
 
 // qemu -machine virt is set up like this,
 // based on qemu's hw/riscv/virt.c:
@@ -64,7 +63,7 @@
 #define USTACK (MAXVA - 512 * 10 * PGSIZE - USTACK_PAGE * PGSIZE)
 #define USTACK_GURAD_PAGE (USTACK - PGSIZE)
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
-#define KSTACK(p) (TRAMPOLINE - ((p) + 1) * KSTACK_STRIDE)
+#define KSTACK(p) (TRAMPOLINE - ((p) + 1) * KSTACK_STRIDE_PAGES * PGSIZE)
 #define SIG_TRAMPOLINE (TRAMPOLINE - PGSIZE)
 #define TRAPFRAME (SIG_TRAMPOLINE - PGSIZE)
 #define MMAPEND TRAPFRAME
@@ -79,6 +78,8 @@
 #define VIRTIO0_IRQ 1
 #define VIRTIO1 0x10002000
 #define VIRTIO1_IRQ 2
+#define VIRTIO2 0x10003000
+#define VIRTIO2_IRQ 3
 
 #define CLOCK_IRQ 5
 
@@ -114,7 +115,7 @@
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 // map kernel stacks beneath the trampoline,
 // each surrounded by invalid guard pages.
-#define KSTACK(p) (TRAMPOLINE - ((p) + 1) * KSTACK_STRIDE)
+#define KSTACK(p) (TRAMPOLINE - ((p) + 1) * KSTACK_STRIDE_PAGES * PGSIZE)
 
 #define SIG_TRAMPOLINE (TRAMPOLINE - PGSIZE)
 
@@ -170,7 +171,7 @@
 #define MMAPEND (USTACK)  // mmap 空间位于栈之下
 
 // 每进程内核栈（使用高位地址空间）
-#define KSTACK(p) (TRAPFRAME - ((p) + 1) * KSTACK_STRIDE)
+#define KSTACK(p) (TRAPFRAME - ((p) + 1) * KSTACK_STRIDE_PAGES * PGSIZE)
 
 // 便捷宏
 #define PA2VA(pa) ((pa) & (~(DMWIN_MASK)))
@@ -205,7 +206,7 @@
 #define USTACK_TOP (USTACK + USTACK_PAGE * PGSIZE)
 
 // map kernel stacks beneath the trampframe, each surrounded by invalid guard pages.
-#define KSTACK(p) (TRAPFRAME - ((p) + 1) * KSTACK_STRIDE)
+#define KSTACK(p) (TRAPFRAME - ((p) + 1) * KSTACK_STRIDE_PAGES * PGSIZE)
 
 // User memory layout（见注释）
 #define TRAPFRAME (MAXVA - PGSIZE)

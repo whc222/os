@@ -6,7 +6,7 @@
 //
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "param.h"
 #include "memlayout.h"

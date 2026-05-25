@@ -16,14 +16,11 @@
 #include "types.h"
 #include "param.h"
 #include <lock/lock.h>
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
 #include <fs/buf.h>
-
-#if defined(VF2) || defined(LA2K1000)
-void ramdisk_rw(struct buf *b, int write);
-#endif
+#include "hal/blkdev.h"
 
 struct {
     struct spinlock lock;
@@ -92,11 +89,7 @@ struct buf *bread(uint dev, uint blockno) {
 
     b = bget(dev, blockno);
     if (!b->valid) {
-#if defined(VF2) || defined(LA2K1000)
-        ramdisk_rw(b, 0);  // 0 = read
-#else
-        virtio_disk_rw(b, 0);
-#endif
+        hal_blkdev_get()->rw(b, 0);
         b->valid = 1;
     }
     return b;
@@ -105,11 +98,7 @@ struct buf *bread(uint dev, uint blockno) {
 // Write b's contents to disk.  Must be locked.
 void bwrite(struct buf *b) {
     if (!holdingsleep(&b->lock)) panic("bwrite");
-#if defined(VF2) || defined(LA2K1000)
-    ramdisk_rw(b, 1);  // 1 = write
-#else
-    virtio_disk_rw(b, 1);
-#endif
+    hal_blkdev_get()->rw(b, 1);
 }
 
 // Release a locked buffer.

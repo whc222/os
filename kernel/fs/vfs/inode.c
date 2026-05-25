@@ -1,6 +1,6 @@
 #include "types.h"
 #include "param.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "lock/lock.h"
 #include "fs/vfs/fs.h"

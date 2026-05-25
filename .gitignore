@@ -65,11 +65,3 @@ basic/user/build/
 
 # JetBrains IDE
 .clion.source.upload.marker
-.clion.source.upload.marker
-Makefile.bak
-mkfs_xv6fs
-kernel-rv-sh
-kernel-rv.asm.tmp
-user/initcode-rv
-user/initcode-rv-sh
-qemu.log

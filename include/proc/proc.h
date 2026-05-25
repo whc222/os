@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hal/arch.h"
 #include "fs/vfs/file.h"
 #include "time.h"
 

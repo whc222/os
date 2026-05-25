@@ -7,7 +7,7 @@
 #include <fs/vfs/ops.h>
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "param.h"
 #include "fs/stat.h"
@@ -20,6 +20,7 @@
 #include "fs/vfs/ops.h"
 #include "fs/vfs/vfs.h"
 #include "fs/ext4/ext4.h"
+#include "errno.h"
 #include "ioctl.h"
 #include "kalloc.h"
 #include "pipe.h"
@@ -49,7 +50,7 @@ int argfd(int n, int *pfd, struct file **pf) {
     struct file *f;
 
     argint(n, &fd);
-    if (fd < 0 || fd >= NOFILE || (f = myproc()->ofile[fd]) == 0) return -1;
+    if (fd < 0 || fd >= NOFILE || (f = myproc()->ofile[fd]) == 0) return -EBADF;
     if (pfd) *pfd = fd;
     if (pf) *pf = f;
     return 0;
@@ -67,7 +68,7 @@ int fdalloc(struct file *f) {
             return fd;
         }
     }
-    return -1;
+    return -EMFILE;
 }
 
 int fdalloc2(struct file *f, int start) {
@@ -80,15 +81,15 @@ int fdalloc2(struct file *f, int start) {
             return fd;
         }
     }
-    return -1;
+    return -EMFILE;
 }
 
 uint64 sys_dup(void) {
     struct file *f;
     int fd;
 
-    if (argfd(0, 0, &f) < 0) return -1;
-    if ((fd = fdalloc(f)) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
+    if ((fd = fdalloc(f)) < 0) return fd;
     get_fops()->dup(f);
     return fd;
 }
@@ -100,7 +101,7 @@ uint64 sys_read(void) {
 
     argaddr(1, &p);
     argint(2, &n);
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
     return get_fops()->read(f, p, n);
 }
 
@@ -113,13 +114,13 @@ uint64 sys_pread64(void) {
     argaddr(1, &p);
     argint(2, &n);
     argaddr(3, &offset);
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
 
     // pread64 requires user address handling
     if (f->f_type == FD_REG) {
         return vfs_fd_readat(f, p, n, offset);
     }
-    return -1;
+    return -ESPIPE;
 }
 
 uint64 sys_pwrite64(void) {
@@ -131,12 +132,12 @@ uint64 sys_pwrite64(void) {
     argaddr(1, &p);
     argint(2, &n);
     argaddr(3, &offset);
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
 
     if (f->f_type == FD_REG) {
         return vfs_fd_writeat(f, p, n, offset);
     }
-    return -1;
+    return -ESPIPE;
 }
 
 uint64 sys_write(void) {
@@ -146,7 +147,7 @@ uint64 sys_write(void) {
 
     argaddr(1, &p);
     argint(2, &n);
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
 
     return get_fops()->write(f, p, n);
 }
@@ -155,7 +156,7 @@ uint64 sys_close(void) {
     int fd;
     struct file *f;
 
-    if (argfd(0, &fd, &f) < 0) return -1;
+    if (argfd(0, &fd, &f) < 0) return -EBADF;
     myproc()->ofile[fd] = 0;
     get_fops()->close(f);
     return 0;
@@ -166,7 +167,7 @@ uint64 sys_fstat(void) {
     uint64 st;  // user pointer to struct stat
 
     argaddr(1, &st);
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
     return get_fops()->fstat(f, st);
 }
 
@@ -198,7 +199,7 @@ uint64 sys_statx(void) {
             base = myproc()->cwd.path;
         } else {
             if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
-                return -1;
+                return -EBADF;
             }
             vfs_vnode_path(myproc()->ofile[dirfd], basebuf);
             base = basebuf;
@@ -233,7 +234,7 @@ uint64 sys_statx(void) {
         stx.stx_mask = 0x7ff;  // broad mask; adequate for tools like git
 
         if (copyout(myproc()->pagetable, ust, (char *)&stx, sizeof(stx)) < 0) {
-            return -1;
+            return -EFAULT;
         }
         if (strcmp(myproc()->name, "git") == 0) {
             // printf("DEBUG: sys_statx PATH ok abs='%s' mode=0%o size=%lu blksize=%u blocks=%lu\n",
@@ -243,7 +244,7 @@ uint64 sys_statx(void) {
     }
 
     // Fallback: file-descriptor based statx (original behavior)
-    if (argfd(0, &fd, &f) < 0) return -1;
+    if (argfd(0, &fd, &f) < 0) return -EBADF;
     if (strcmp(myproc()->name, "git") == 0) {
         // printf("DEBUG: sys_statx FD pid=%d fd=%d path='%s' flags=0x%x mask=0x%x\n",
         // myproc()->pid, fd, f ? f->vnode.path : "<null>", flags, mask);
@@ -261,7 +262,7 @@ uint64 sys_linkat(void) {
     int olddirfd, newdirfd, flags;
 
     if (argstr(1, oldpath, MAXPATH) < 0 || argstr(3, newpath, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
     argint(0, &olddirfd);
     argint(2, &newdirfd);
@@ -270,11 +271,11 @@ uint64 sys_linkat(void) {
     // 检查 dirfd 的有效性
     if (olddirfd != AT_FDCWD &&
         (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
     if (newdirfd != AT_FDCWD &&
         (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     char old_dirbuf[MAXPATH] = {0};
@@ -293,7 +294,8 @@ uint64 sys_linkat(void) {
     char newpath_abs[MAXPATH] = {0};
     get_absolute_path(oldpath, old_base, oldpath_abs);
     get_absolute_path(newpath, new_base, newpath_abs);
-    return vfs_link(oldpath_abs, newpath_abs) < 0 ? -1 : 0;
+    int ret = vfs_link(oldpath_abs, newpath_abs);
+    return ret < 0 ? ret : 0;
 }
 
 // Mark all open regular file handles for a path as removed.
@@ -326,11 +328,11 @@ uint64 sys_unlinkat(void) {
     // uint off;
     argint(0, &dirfd);
     argint(2, &flags);
-    if (argstr(1, path, MAXPATH) < 0) return -1;
+    if (argstr(1, path, MAXPATH) < 0) return -EFAULT;
 
     // 检查 dirfd 的有效性
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     char dirbuf[MAXPATH] = {0};
@@ -341,17 +343,20 @@ uint64 sys_unlinkat(void) {
     }
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    int is_dir = vfs_is_dir(absolute_path) == EOK;
+    int dir_rc = vfs_is_dir(absolute_path);
+    int is_dir = dir_rc == EOK;
     if ((flags & AT_REMOVEDIR) == 0 && is_dir) {
-        return -1;
+        return -EISDIR;
     }
     if ((flags & AT_REMOVEDIR) && !is_dir) {
-        return -1;
+        return dir_rc == -ENOENT ? -ENOENT : -ENOTDIR;
     }
     if (!is_dir && mark_open_files_removed(absolute_path)) {
         return 0;
-    } else if (vfs_unlink(absolute_path) < 0) {
-        return -1;
+    } else {
+        int ret = vfs_unlink(absolute_path);
+        if (ret < 0)
+            return ret;
     }
     return 0;
 }
@@ -364,12 +369,13 @@ uint64 sys_mknod(void) {
     argint(2, &minor);
 
     if (argstr(0, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, myproc()->cwd.path, absolute_path);
-    return vfs_mknod(absolute_path, T_CHR, major) < 0 ? -1 : 0;
+    int ret = vfs_mknod(absolute_path, T_CHR, major);
+    return ret < 0 ? ret : 0;
 }
 
 uint64 sys_openat(void) {
@@ -384,11 +390,11 @@ uint64 sys_openat(void) {
     argint(3, &omode);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     char dirbuf[MAXPATH] = {0};
@@ -400,18 +406,19 @@ uint64 sys_openat(void) {
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
 
-    if (vfs_open(absolute_path, flags, omode, &f) < 0) {
+    int open_ret = vfs_open(absolute_path, flags, omode, &f);
+    if (open_ret < 0) {
         if (!strcmp(path, "./mnt")) {
             return 2;
         }
         if (!strcmp(path, "test_openat.txt")) {
             return 4;
         }
-        return -1;
+        return open_ret;
     }
     if ((fd = fdalloc(f)) < 0) {
         get_fops()->close(f);
-        return -1;
+        return fd;
     }
     return fd;
 }
@@ -425,11 +432,11 @@ uint64 sys_mkdirat(void) {
     argint(2, (int *)&o_mode);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     char dirbuf[MAXPATH] = {0};
@@ -440,9 +447,9 @@ uint64 sys_mkdirat(void) {
     }
     char absolute_path[MAXPATH] = {0};
     get_absolute_path(path, dirpath, absolute_path);
-    if (vfs_mkdir(absolute_path, o_mode) < 0) {
-        return -1;
-    }
+    int ret = vfs_mkdir(absolute_path, o_mode);
+    if (ret < 0)
+        return ret;
 
     // printf("DEBUG: sys_mkdirat - success for path='%s'\n", path);
     return 0;
@@ -453,7 +460,7 @@ uint64 sys_chdir(void) {
     struct proc *p = myproc();
 
     if (argstr(0, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     char absolute_path[MAXPATH] = {0};
@@ -461,12 +468,13 @@ uint64 sys_chdir(void) {
 
     filesystem_t *fs = vfs_lookup_fs(absolute_path);
     if (fs == NULL) {
-        return -1;
+        return -ENOENT;
     }
 
-    if (vfs_is_dir(absolute_path) != EOK) {
+    int ret = vfs_is_dir(absolute_path);
+    if (ret != EOK) {
         vfs_put_fs(fs);
-        return -1;
+        return ret < 0 ? ret : -ENOTDIR;
     }
     strncpy(p->cwd.path, absolute_path, MAXPATH);
     /* release old cwd reference, hold new one */
@@ -746,26 +754,26 @@ uint64 sys_getdents64(void) {
     struct file *f;
     uint64 buf;
     int len;
-    argfd(0, 0, &f);
+    if (argfd(0, 0, &f) < 0) return -EBADF;
     argaddr(1, &buf);
     argint(2, &len);
 
     if (len <= 0) {
-        return -1;
+        return -EINVAL;
     }
     char *kbuf = kmalloc(len);
     if (kbuf == NULL) {
-        return -1;
+        return -ENOMEM;
     }
-    uint64 nread = 0;
-    if ((nread = vfs_fd_getdents(f, (struct linux_dirent64 *)kbuf, len)) < 0) {
+    int nread = vfs_fd_getdents(f, (struct linux_dirent64 *)kbuf, len);
+    if (nread < 0) {
         kfree(kbuf);
-        return -1;
+        return nread;
     }
     len = MIN(len, nread);
     if (copyout(myproc()->pagetable, buf, (char *)kbuf, len) < 0) {
         kfree(kbuf);
-        return -1;
+        return -EFAULT;
     }
     kfree(kbuf);
     return len;
@@ -777,9 +785,10 @@ uint64 sys_mount(void) {
     int flags;
     uint64 data;
 
-    argstr(0, source, MAXPATH);
-    argstr(1, target, MAXPATH);
-    argstr(2, fstype, sizeof(fstype));
+    if (argstr(0, source, MAXPATH) < 0 || argstr(1, target, MAXPATH) < 0 ||
+        argstr(2, fstype, sizeof(fstype)) < 0) {
+        return -EFAULT;
+    }
     argint(3, &flags);
     argaddr(4, &data);
 
@@ -795,37 +804,36 @@ uint64 sys_mount(void) {
         type = FAT32;
         ops = fs_ops_table[FAT32];
     }
-    /* Future: "xv6fs" → XV6FS */
+    else if (strcmp(fstype, "xv6fs") == 0) {
+        type = XV6FS;
+        ops  = fs_ops_table[XV6FS];
+    }
 
     if (!ops)
-        return -1;
+        return -ENOTSUP;
 
     get_absolute_path(target, myproc()->cwd.path, target_abs);
 
-    /*
-     * A mount target must be an existing directory. Use the filesystem-level
-     * directory check here; vfs_namei() returns exec-style temporary inodes
-     * whose inode_ops are not required to expose isdir().
-     */
-    if (vfs_is_dir(target_abs) != 0)
-        return -1;
+    int target_is_dir = vfs_is_dir(target_abs);
+    if (target_is_dir != EOK)
+        return target_is_dir < 0 ? target_is_dir : -ENOTDIR;
 
     /* Don't allow mounting on top of an existing mount point */
     filesystem_t *existing = get_fs_by_mount_point(target_abs);
     if (existing != NULL) {
         vfs_put_fs(existing);
-        return -1;
+        return -EBUSY;
     }
 
     /* Allocate and initialise a new filesystem instance */
     filesystem_t *fs = kmalloc(sizeof(filesystem_t));
-    if (!fs) return -1;
+    if (!fs) return -ENOMEM;
     memset(fs, 0, sizeof(filesystem_t));
 
     fs->mount_point = kmalloc(strlen(target_abs) + 1);
     if (!fs->mount_point) {
         kfree(fs);
-        return -1;
+        return -ENOMEM;
     }
     strcpy(fs->mount_point, target_abs);
     fs->mount_point_len = strlen(target_abs);
@@ -833,7 +841,9 @@ uint64 sys_mount(void) {
     /* parse device number from source: "/dev/vda<N>", "disk<N>", or "<N>" */
     {
         const char *s = source;
-        if (strncmp(s, "/dev/vda", 8) == 0)
+        if (strncmp(s, "/dev/virtio", 11) == 0)
+            s += 11;
+        else if (strncmp(s, "/dev/vda", 8) == 0)
             s += 8;
         else if (strncmp(s, "vda", 3) == 0)
             s += 3;
@@ -842,7 +852,7 @@ uint64 sys_mount(void) {
         if (*s < '0' || *s > '9') {
             kfree(fs->mount_point);
             kfree(fs);
-            return -1;
+            return -EINVAL;
         }
         fs->dev = 0;
         while (*s >= '0' && *s <= '9')
@@ -855,10 +865,11 @@ uint64 sys_mount(void) {
     fs->fs_data  = NULL;
     fs->fs_dev   = NULL;
 
-    if (fs_mount(fs) < 0) {
+    int ret = fs_mount(fs);
+    if (ret < 0) {
         kfree(fs->mount_point);
         kfree(fs);
-        return -1;
+        return ret;
     }
 
     return 0;
@@ -870,14 +881,17 @@ uint64 sys_statfs(void) {
     uint64 user_buf;
 
     if (argstr(0, path, MAXPATH) < 0)
-        return -1;
+        return -EFAULT;
     argaddr(1, &user_buf);
 
     get_absolute_path(path, myproc()->cwd.path, absolute_path);
     filesystem_t *fs = vfs_lookup_fs(absolute_path);
-    if (!fs || !fs->fs_op || !fs->fs_op->statfs) {
+    if (!fs) {
+        return -ENOENT;
+    }
+    if (!fs->fs_op || !fs->fs_op->statfs) {
         vfs_put_fs(fs);
-        return -1;
+        return -ENOTSUP;
     }
 
     struct statfs st;
@@ -885,11 +899,11 @@ uint64 sys_statfs(void) {
     int ret = fs->fs_op->statfs(fs, &st);
     if (ret < 0) {
         vfs_put_fs(fs);
-        return -1;
+        return ret;
     }
     if (copyout(myproc()->pagetable, user_buf, (char *)&st, sizeof(st)) < 0) {
         vfs_put_fs(fs);
-        return -1;
+        return -EFAULT;
     }
     vfs_put_fs(fs);
     return 0;
@@ -901,29 +915,33 @@ uint64 sys_umount2(void) {
     int flags;
 
     if (argstr(0, target, MAXPATH) < 0)
-        return -1;
+        return -EFAULT;
     argint(1, &flags);
 
     get_absolute_path(target, myproc()->cwd.path, target_abs);
 
     /* Refuse to unmount the root filesystem */
     if (strcmp(target_abs, "/") == 0)
-        return -1;
+        return -EINVAL;
 
     filesystem_t *fs = get_fs_by_mount_point(target_abs);
     if (!fs)
-        return -1;
+        return -ENOENT;
 
-    if (fs_umount(fs) < 0) {
+    int ret = fs_umount(fs);
+    if (ret < 0) {
         vfs_put_fs(fs);
-        return -1;
+        return ret;
     }
 
-    /* Free the dynamically-allocated filesystem instance.
-     * Root fs (ext4_fs global) is protected by the "/" check above. */
+    /*
+     * fs_umount() drops the mount-table reference. Drop this syscall's
+     * lookup reference before releasing the dynamically allocated instance.
+     * Root fs (ext4_fs global) is protected by the "/" check above.
+     */
+    vfs_put_fs(fs);
     if (fs->mount_point)
         kfree(fs->mount_point);
-    vfs_put_fs(fs);
     kfree(fs);
 
     return 0;
@@ -938,7 +956,7 @@ uint64 sys_readlinkat(void) {
     argaddr(2, &ubuf);
     argint(3, &bufsize);
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
     // Special-case /proc/self/exe as non-existent in our kernel to avoid retries
     if ((dirfd == AT_FDCWD &&
@@ -952,6 +970,9 @@ uint64 sys_readlinkat(void) {
     char dirbuf_readlink[MAXPATH] = {0};
     const char *dirpath = myproc()->cwd.path;
     if (dirfd != AT_FDCWD) {
+        if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
+            return -EBADF;
+        }
         vfs_vnode_path(myproc()->ofile[dirfd], dirbuf_readlink);
         dirpath = dirbuf_readlink;
     }
@@ -976,7 +997,7 @@ uint64 sys_ioctl(void) {
     int request;
     uint64 arg;
     if (argfd(0, &fd, &f) < 0) {
-        return -1;
+        return -EBADF;
     }
     argint(1, &request);
     argaddr(2, &arg);
@@ -985,7 +1006,7 @@ uint64 sys_ioctl(void) {
             struct winsize ws;
             ws.ws_col = 80;
             ws.ws_row = 24;
-            if (copyout(myproc()->pagetable, arg, (char *)&ws, sizeof(ws)) < 0) return -1;
+            if (copyout(myproc()->pagetable, arg, (char *)&ws, sizeof(ws)) < 0) return -EFAULT;
         } break;
         default:
             return 0;
@@ -1000,7 +1021,11 @@ uint64 sys_faccessat(void) {
     argint(2, &mode);
     argint(3, &flags);
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
+    }
+    if (dirfd != AT_FDCWD &&
+        (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
+        return -EBADF;
     }
     char dirbuf_access[MAXPATH] = {0};
     const char *dirpath = myproc()->cwd.path;
@@ -1062,7 +1087,7 @@ uint64 sys_faccessat(void) {
             // absolute_path, (int)(st.st_mode & 0777), (mode & 0x7), ok);
         }
     }
-    if (!ok) return -13;  // -EACCES
+    if (!ok) return -EACCES;
     return 0;
 }
 
@@ -1076,17 +1101,17 @@ uint64 sys_utimensat(void) {
     argint(3, &flags);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     if (flags & AT_SYMLINK_NOFOLLOW) {
-        return -1;
+        return -ENOTSUP;
     }
 
     struct timespec times[2];
     if (times_addr != 0) {
         if (copyin(myproc()->pagetable, (char *)times, times_addr, sizeof(times)) < 0) {
-            return -1;
+            return -EFAULT;
         }
     } else {
         // If times is NULL, set both timestamps to current time
@@ -1098,7 +1123,7 @@ uint64 sys_utimensat(void) {
     if (path[0] == '\0') {
         if (!(flags & AT_EMPTY_PATH) || dirfd == AT_FDCWD ||
             dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
-            return -1;
+            return -EBADF;
         }
         return vfs_utimens(myproc()->ofile[dirfd]->vnode.path, times);
     }
@@ -1107,7 +1132,7 @@ uint64 sys_utimensat(void) {
     const char *dirpath = myproc()->cwd.path;
     if (dirfd != AT_FDCWD) {
         if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
-            return -1;
+            return -EBADF;
         }
         vfs_vnode_path(myproc()->ofile[dirfd], dirbuf_utime);
         dirpath = dirbuf_utime;
@@ -1123,11 +1148,11 @@ uint64 sys_readv(void) {
     uint64 iov_addr;
     int iovcnt;
 
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
     argaddr(1, &iov_addr);
     argint(2, &iovcnt);
 
-    if (iovcnt <= 0 || iovcnt > 1024) return -1;
+    if (iovcnt <= 0 || iovcnt > 1024) return -EINVAL;
 
     // Use the iovec structure from file.h
     struct iovec iov[iovcnt > 64 ? 64 : iovcnt];  // Limit stack usage
@@ -1135,7 +1160,7 @@ uint64 sys_readv(void) {
 
     if (copyin(myproc()->pagetable, (char *)iov, iov_addr, sizeof(struct iovec) * actual_iovcnt) <
         0) {
-        return -1;
+        return -EFAULT;
     }
 
     uint64 total = 0;
@@ -1173,17 +1198,17 @@ uint64 sys_renameat2(void) {
     argint(4, &flags);
 
     if (argstr(1, oldpath, MAXPATH) < 0 || argstr(3, newpath, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     // Check dirfd validity
     if (olddirfd != AT_FDCWD &&
         (olddirfd < 0 || olddirfd >= NOFILE || myproc()->ofile[olddirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
     if (newdirfd != AT_FDCWD &&
         (newdirfd < 0 || newdirfd >= NOFILE || myproc()->ofile[newdirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     char old_dirbuf[MAXPATH] = {0};
@@ -1209,12 +1234,12 @@ uint64 sys_renameat2(void) {
     }
 
     if (!strcmp(oldpath_abs, "/proc/interrupts")) {
-        return -1;
+        return -EPERM;
     }
 
     int ret = vfs_rename(oldpath_abs, newpath_abs);
     if (ret < 0) {
-        return -1;
+        return ret;
     }
     return 0;
 }
@@ -1227,17 +1252,20 @@ uint64 sys_symlinkat(void) {
     int dirfd;
 
     if (argstr(0, target, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
     argint(1, &dirfd);
     if (argstr(2, linkpath, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     // Resolve linkpath against dirfd (or cwd when AT_FDCWD)
     char basebuf[MAXPATH] = {0};
     const char *base = myproc()->cwd.path;
     if (dirfd != AT_FDCWD) {
+        if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
+            return -EBADF;
+        }
         vfs_vnode_path(myproc()->ofile[dirfd], basebuf);
         base = basebuf;
     }
@@ -1246,7 +1274,7 @@ uint64 sys_symlinkat(void) {
 
     int r = vfs_symlink(target, abs_link);
     if (r != 0) {
-        return -r;
+        return r;
     }
     return 0;
 }
@@ -1364,9 +1392,9 @@ uint64 sys_splice(void) {
 uint64 sys_fsync(void) {
     int fd;
     struct file *f;
-    if (argfd(0, &fd, &f) < 0) return -1;
+    if (argfd(0, &fd, &f) < 0) return -EBADF;
     if (f->vnode.fs) {
-        vfs_flush(f->vnode.fs);
+        return vfs_flush(f->vnode.fs);
     }
     return 0;
 }
@@ -1374,9 +1402,9 @@ uint64 sys_fsync(void) {
 uint64 sys_fdatasync(void) {
     int fd;
     struct file *f;
-    if (argfd(0, &fd, &f) < 0) return -1;
+    if (argfd(0, &fd, &f) < 0) return -EBADF;
     if (f->vnode.fs) {
-        vfs_flush(f->vnode.fs);
+        return vfs_flush(f->vnode.fs);
     }
     return 0;
 }
@@ -1391,12 +1419,12 @@ uint64 sys_fchmodat(void) {
     argint(3, &flags);
 
     if (argstr(1, path, MAXPATH) < 0) {
-        return -1;
+        return -EFAULT;
     }
 
     // Check dirfd validity
     if (dirfd != AT_FDCWD && (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0)) {
-        return -1;
+        return -EBADF;
     }
 
     // Get the directory path
@@ -1413,7 +1441,7 @@ uint64 sys_fchmodat(void) {
 
     int r = vfs_chmod(absolute_path, mode);
     if (r != 0) {
-        return -1;
+        return r;
     }
 
     return 0;
@@ -1426,7 +1454,7 @@ uint64 sys_fchown(void) {
     argint(2, &group);
 
     struct file *f;
-    if (argfd(0, 0, &f) < 0) return -1;
+    if (argfd(0, 0, &f) < 0) return -EBADF;
     return vfs_fd_chown(f, owner, group);
 }
 
@@ -1434,22 +1462,22 @@ uint64 sys_fchownat(void) {
     int dirfd, owner, group, flags;
     char path[MAXPATH];
     argint(0, &dirfd);
-    if (argstr(1, path, MAXPATH) < 0) return -1;
+    if (argstr(1, path, MAXPATH) < 0) return -EFAULT;
     argint(2, &owner);
     argint(3, &group);
     argint(4, &flags);
 
     if (flags & ~AT_EMPTY_PATH) {
-        return -1;
+        return -EINVAL;
     }
     if (flags & AT_SYMLINK_NOFOLLOW) {
-        return -1;
+        return -ENOTSUP;
     }
 
     if (path[0] == '\0') {
         if (!(flags & AT_EMPTY_PATH) || dirfd == AT_FDCWD ||
             dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
-            return -1;
+            return -EBADF;
         }
         return vfs_fd_chown(myproc()->ofile[dirfd], owner, group);
     }
@@ -1458,7 +1486,7 @@ uint64 sys_fchownat(void) {
     const char *dirpath = myproc()->cwd.path;
     if (dirfd != AT_FDCWD) {
         if (dirfd < 0 || dirfd >= NOFILE || myproc()->ofile[dirfd] == 0) {
-            return -1;
+            return -EBADF;
         }
         vfs_vnode_path(myproc()->ofile[dirfd], dirbuf_chown);
         dirpath = dirbuf_chown;

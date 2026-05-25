@@ -1,14 +1,15 @@
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "param.h"
 #include "defs.h"
 #include "lock/lock.h"
-#include "fs/stat.h"
 #include "fs/fcntl.h"
+#include "fs/stat.h"
 #include "fs/vfs/fs.h"
 #include "fs/vfs/file.h"
 #include "fs/vfs/vfs.h"
 #include "memlayout.h"
+#include "pipe.h"
 
 #include "proc/proc.h"
 
@@ -66,7 +67,11 @@ void fileclose(struct file *f) {
     f->f_type = FD_NONE;
     release(&ftable.lock);
 
-    vfs_fd_close(&ff);
+    if (ff.f_type == FD_PIPE) {
+        pipeclose(ff.f_pipe, file_writable(&ff));
+    } else if (ff.f_type == FD_REG || ff.f_type == FD_DEVICE) {
+        vfs_fd_close(&ff);
+    }
 }
 
 /* Get metadata about file f.  Delegates to VFS layer. */
@@ -125,11 +130,39 @@ int read_interrupt(struct file *f, uint64 addr, int n) {
 }
 
 int fileread(struct file *f, uint64 addr, int n) {
-    return vfs_fd_read(f, addr, n);
+    int r = 0;
+    if (!file_readable(f)) return -1;
+    if (f->f_type == FD_INTERRUPT)
+        return read_interrupt(f, addr, n);
+    if (f->f_type == FD_PIPE) {
+        r = piperead(f->f_pipe, addr, n);
+    } else if (f->f_type == FD_DEVICE) {
+        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].read)
+            return -1;
+        r = devsw[f->f_major].read(1, addr, n);
+    } else if (f->f_type == FD_REG) {
+        r = vfs_fd_read(f, addr, n);
+    } else {
+        r = -1;
+    }
+    return r;
 }
 
 int filewrite(struct file *f, uint64 addr, int n) {
-    return vfs_fd_write(f, addr, n);
+    int r = 0;
+    if (!file_writable(f)) return -1;
+    if (f->f_type == FD_PIPE) {
+        r = pipewrite(f->f_pipe, addr, n);
+    } else if (f->f_type == FD_DEVICE) {
+        if (f->f_major < 0 || f->f_major >= NDEV || !devsw[f->f_major].write)
+            return -1;
+        r = devsw[f->f_major].write(1, addr, n);
+    } else if (f->f_type == FD_REG) {
+        r = vfs_fd_write(f, addr, n);
+    } else {
+        r = -1;
+    }
+    return r;
 }
 
 int filewriteat(struct file *f, uint64 addr, int n, uint64 offset) {

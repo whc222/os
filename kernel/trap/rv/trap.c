@@ -1,12 +1,14 @@
 #include "types.h"
 #include "param.h"
 #include "memlayout.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include <lock/lock.h>
 #include <proc/proc.h>
 #include "defs.h"
 #include <lib/sbi.h>
 #include <mem.h>
+#include "hal/intr.h"
+#include "hal/uart.h"
 
 struct spinlock interrupt;
 struct spinlock tickslock;
@@ -173,7 +175,7 @@ void usertrapret(void) {
     // set up trapframe values that uservec will need when
     // the process next traps into the kernel.
     p->trapframe->kernel_satp = r_satp();          // kernel page table
-    p->trapframe->kernel_sp = p->kstack + KSTACK_SIZE;  // process's kernel stack
+    p->trapframe->kernel_sp = p->kstack + KSTACK_PAGES * PGSIZE;  // process's kernel stack
     p->trapframe->kernel_trap = (uint64)usertrap;
     p->trapframe->kernel_hartid = r_tp();  // hartid for cpuid()
 
@@ -264,6 +266,7 @@ void counter(int irq) {
             break;
         case VIRTIO0_IRQ:  // 1
         case VIRTIO1_IRQ:  // 2
+        case VIRTIO2_IRQ:  // 3
             virtio_counter++;
             break;
         case UART0_IRQ:  // 10
@@ -281,7 +284,7 @@ int devintr() {
         // this is a supervisor external interrupt, via PLIC.
 
         // irq indicates which device interrupted.
-        int irq = plic_claim();
+        int irq = hal_intr_get()->claim();
 
         if (irq == UART0_IRQ) {
             counter(irq);
@@ -291,8 +294,8 @@ int devintr() {
                 printf("[IRQ] UART0_IRQ received\n");
                 dbg_uart_irq_once = 1;
             }
-            uartintr();
-        } else if (irq == VIRTIO0_IRQ || irq == VIRTIO1_IRQ) {
+            hal_uart_get()->intr_handler();
+        } else if (irq == VIRTIO0_IRQ || irq == VIRTIO1_IRQ || irq == VIRTIO2_IRQ) {
             counter(irq);
             virtio_disk_intr();
         } else if (irq) {
@@ -302,7 +305,7 @@ int devintr() {
         // the PLIC allows each device to raise at most one
         // interrupt at a time; tell the PLIC the device is
         // now allowed to interrupt again.
-        if (irq) plic_complete(irq);
+        if (irq) hal_intr_get()->complete(irq);
 
 #ifdef VF2
         // Extra debug: on no-irq case, peek pending bits to help locate source

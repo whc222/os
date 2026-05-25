@@ -1,5 +1,5 @@
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include "time.h"
 #include "fs/fcntl.h"
@@ -21,6 +21,10 @@
 #include "fs/ioctl.h"
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
+
+// forward declarations
+int vfs_ext_utimens(const char *path, const struct timespec *ts);
+int vfs_ext_mknod(const char *path, uint32 mode, uint32 dev);
 
 // 内核环境不可用标准库，提供一个最小的子串匹配工具
 static inline int k_str_contains(const char *s, const char *pat) {
@@ -886,10 +890,9 @@ int vfs_ext_openat(struct file *f) {
             f->f_type = FD_REG;
         }
     }
-    // Debug: when opening console, print type/major to verify device path
-    if (strcmp(f->vnode.path, "/console") == 0 || strcmp(f->vnode.path, "console") == 0) {
-        printf("[open] %s type=%d major=%d\n", f->vnode.path, f->f_type, f->f_major);
-    }
+    // if (strcmp(f->vnode.path, "/console") == 0 || strcmp(f->vnode.path, "console") == 0) {
+    //     printf("[open] %s type=%d major=%d\n", f->vnode.path, f->f_type, f->f_major);
+    // }
 #ifdef LOONGARCH
     pop_off();
 #endif

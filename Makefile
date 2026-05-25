@@ -82,7 +82,9 @@ OBJDUMP_RV = $(TOOLPREFIX_RV)objdump
 
 # LoongArch toolchain
 TOOLPREFIX_LA = loongarch64-linux-gnu-
-QEMU_LA = /mnt/d/code/xiangmu/qemu-10.2.0/qemu-10.2.0/build/qemu-system-loongarch64
+# LA 内核需要 QEMU 10.2.0+（8.x 不支持 LoongArch 内核启动方式）
+# 如果系统默认版本低于 10.2.0，请设置环境变量：export QEMU_LA=/path/to/qemu-system-loongarch64
+QEMU_LA ?= qemu-system-loongarch64
 
 CC_LA = $(TOOLPREFIX_LA)gcc
 AS_LA = $(TOOLPREFIX_LA)gas

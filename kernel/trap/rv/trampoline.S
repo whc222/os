@@ -10,7 +10,7 @@
         # a page boundary.
         #
 
-#include <platform.h>
+#include "hal/arch.h"
 #include "memlayout.h"
 
 .section trampsec

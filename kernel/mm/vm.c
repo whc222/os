@@ -2,7 +2,7 @@
 #include "types.h"
 #include "memlayout.h"
 #include "elf.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 #include <fs/vfs/fs.h>
 #include <mem.h>
@@ -43,6 +43,7 @@ pagetable_t kvmmake(void) {
     // virtio mmio disk interface
     kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
     kvmmap(kpgtbl, VIRTIO1, VIRTIO1, PGSIZE, PTE_R | PTE_W);
+    kvmmap(kpgtbl, VIRTIO2, VIRTIO2, PGSIZE, PTE_R | PTE_W);
 #endif
 
     kvmmap(kpgtbl, CLINT, CLINT, 0x10000, PTE_R | PTE_W);

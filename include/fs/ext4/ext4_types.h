@@ -54,7 +54,7 @@ extern "C" {
 #include <stdint.h>
 
 #include <types.h>
-#include <platform.h>
+#include "hal/arch.h"
 #include <defs.h>
 
 /*

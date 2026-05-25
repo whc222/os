@@ -1,6 +1,8 @@
 #ifndef _DEFS_H
 #define _DEFS_H
 
+#include "hal/arch.h"
+
 struct buf;
 struct context;
 struct file;
@@ -144,9 +146,9 @@ char *safestrcpy(char *dest, const char *src, int n);
 int snprintf(char *str, size_t size, const char *fmt, ...);
 
 // syscall.c
-void argint(int, int *);
+int argint(int, int *);
 int argstr(int, char *, int);
-void argaddr(int, uint64 *);
+int argaddr(int, uint64 *);
 int fetchstr(uint64, char *, int);
 int fetchaddr(uint64, uint64 *);
 void syscall();
@@ -167,13 +169,6 @@ void usertrapret(void);
 uint64 get_clock(void);
 uint64 get_virtio(void);
 uint64 get_uart(void);
-
-// uart.c
-void uartinit(void);
-void uartintr(void);
-void uartputc(int);
-void uartputc_sync(int);
-int uartgetc(void);
 
 // vm.c
 void kvminit(void);

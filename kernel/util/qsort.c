@@ -1,5 +1,5 @@
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "defs.h"
 
 // 交换两个元素

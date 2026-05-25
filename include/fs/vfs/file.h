@@ -1,7 +1,7 @@
 #pragma once
 
 #include "types.h"
-#include "platform.h"
+#include "hal/arch.h"
 #include "param.h"
 #include "lock/lock.h"
 
@@ -70,17 +70,17 @@ void           fileclose(struct file *f);
 int  file_readable(struct file *f);
 int  file_writable(struct file *f);
 
+// file operations (defined in kernel/fs/vfs/file.c)
 struct file_operations {
     struct file *(*dup)(struct file *self);
+    void (*close)(struct file *self);
     int (*read)(struct file *self, uint64 addr, int n);
     int (*readat)(struct file *self, uint64 addr, int n, uint64 offset);
     int (*write)(struct file *self, uint64 addr, int n);
     int (*writeat)(struct file *self, uint64 addr, int n, uint64 offset);
-    void (*close)(struct file *self);
     int (*writable)(struct file *self);
     int (*readable)(struct file *self);
     int (*fstat)(struct file *self, uint64 addr);
     int (*statx)(struct file *self, uint64 addr);
 };
-
 struct file_operations *get_fops(void);
