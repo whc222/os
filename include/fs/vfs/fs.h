@@ -118,7 +118,16 @@ struct filesystem {
     unsigned long mount_flags;
     void *fs_data;
     void *fs_dev;   // backend-private device handle (blockdev etc.)
-    int ref;        // mount reference count for safe lookup
+    /*
+     * Reference count for mount lifetime:
+     *   - mount table holds one reference while the filesystem is mounted;
+     *   - vfs_lookup_fs()/get_fs_by_*() return one temporary reference;
+     *   - cwd, open files, and inodes hold long-lived references.
+     *
+     * Callers that receive a filesystem_t * from lookup must call
+     * vfs_put_fs(). umount succeeds only when no long-lived references exist.
+     */
+    int ref;
 };
 
 typedef struct filesystem filesystem_t;
