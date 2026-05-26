@@ -30,8 +30,35 @@ static int blockdev_write(struct ext4_blockdev *bdev, const void *buf, uint64_t 
                           uint32_t blk_cnt);
 static int blockdev_close(struct ext4_blockdev *bdev);
 
-struct ext4_blockdev_iface biface;
-struct vfs_ext4_blockdev bvbdev;
+// Pool of block devices for ext4/ext2 — each mount needs its own
+#define NBDEV 6
+
+static struct vfs_ext4_blockdev bdev_pool[NBDEV];
+static struct spinlock bdev_lock;
+
+static struct vfs_ext4_blockdev *bdev_alloc(void) {
+    acquire(&bdev_lock);
+    for (int i = 0; i < NBDEV; i++) {
+        if (!bdev_pool[i].valid) {
+            bdev_pool[i].valid = 1;
+            release(&bdev_lock);
+            return &bdev_pool[i];
+        }
+    }
+    release(&bdev_lock);
+    return NULL;
+}
+
+static void bdev_free(struct vfs_ext4_blockdev *vbdev) {
+    acquire(&bdev_lock);
+    for (int i = 0; i < NBDEV; i++) {
+        if (&bdev_pool[i] == vbdev) {
+            bdev_pool[i].valid = 0;
+            break;
+        }
+    }
+    release(&bdev_lock);
+}
 
 struct vfs_ext4_blockdev *vfs_ext4_blockdev_from_bd(struct ext4_blockdev *bdev) {
     if (bdev == NULL) {
@@ -43,7 +70,7 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_from_bd(struct ext4_blockdev *bdev) 
 static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
     uint8_t *ph_bbuf = NULL;
     struct ext4_blockdev *bd = NULL;
-    struct ext4_blockdev_iface *iface = &biface;
+    struct ext4_blockdev_iface *iface = &vbdev->iface;
 
     if (vbdev) {
         vbdev->dev = dev;
@@ -75,13 +102,20 @@ static int vfs_ext4_blockdev_init(struct vfs_ext4_blockdev *vbdev, int dev) {
 }
 
 struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
-    struct vfs_ext4_blockdev *vbdev = &bvbdev;
+    static int pool_inited = 0;
+    if (!pool_inited) {
+        initlock(&bdev_lock, "bdev_lock");
+        pool_inited = 1;
+    }
+    struct vfs_ext4_blockdev *vbdev = bdev_alloc();
     if (vbdev == NULL) {
+        printf("vfs_ext4_blockdev_create: no free slots\n");
         return NULL;
     }
     int r = vfs_ext4_blockdev_init(vbdev, dev);
     if (r != EOK) {
         printf("vfs_ext4_blockdev_init failed: %d\n", r);
+        bdev_free(vbdev);
         return NULL;
     }
     char dev_name[32];
@@ -89,6 +123,7 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
     r = ext4_device_register(&vbdev->bd, dev_name);
     if (r != EOK) {
         printf("ext4_device_register failed: %d (name=%s)\n", r, dev_name);
+        bdev_free(vbdev);
         return NULL;
     }
     printf("ext4_device_register ok for '%s'\n", dev_name);
@@ -97,6 +132,7 @@ struct vfs_ext4_blockdev *vfs_ext4_blockdev_create(int dev) {
 
 int vfs_ext4_blockdev_destroy(struct vfs_ext4_blockdev *vbdev) {
     if (vbdev == NULL) return -EINVAL;
+    bdev_free(vbdev);
     return EOK;
 }
 

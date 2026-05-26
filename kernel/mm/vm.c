@@ -44,6 +44,7 @@ pagetable_t kvmmake(void) {
     kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
     kvmmap(kpgtbl, VIRTIO1, VIRTIO1, PGSIZE, PTE_R | PTE_W);
     kvmmap(kpgtbl, VIRTIO2, VIRTIO2, PGSIZE, PTE_R | PTE_W);
+    kvmmap(kpgtbl, VIRTIO3, VIRTIO3, PGSIZE, PTE_R | PTE_W);
 #endif
 
     kvmmap(kpgtbl, CLINT, CLINT, 0x10000, PTE_R | PTE_W);

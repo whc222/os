@@ -267,6 +267,7 @@ void counter(int irq) {
         case VIRTIO0_IRQ:  // 1
         case VIRTIO1_IRQ:  // 2
         case VIRTIO2_IRQ:  // 3
+        case VIRTIO3_IRQ:  // 4
             virtio_counter++;
             break;
         case UART0_IRQ:  // 10
@@ -295,7 +296,7 @@ int devintr() {
                 dbg_uart_irq_once = 1;
             }
             hal_uart_get()->intr_handler();
-        } else if (irq == VIRTIO0_IRQ || irq == VIRTIO1_IRQ || irq == VIRTIO2_IRQ) {
+        } else if (irq == VIRTIO0_IRQ || irq == VIRTIO1_IRQ || irq == VIRTIO2_IRQ || irq == VIRTIO3_IRQ) {
             counter(irq);
             virtio_disk_intr();
         } else if (irq) {

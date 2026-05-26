@@ -11,6 +11,7 @@ static void hal_intr_init(void) {
     *(uint32*)(PLIC + VIRTIO0_IRQ * 4) = 1;
     *(uint32*)(PLIC + VIRTIO1_IRQ * 4) = 1;
     *(uint32*)(PLIC + VIRTIO2_IRQ * 4) = 1;
+    *(uint32*)(PLIC + VIRTIO3_IRQ * 4) = 1;
 }
 
 static void hal_intr_enable(uint32 irq) {
@@ -39,7 +40,7 @@ void plicinithart(void) {
     *(uint32*)PLIC_SENABLE(hart) = 0u;
     *(uint32*)(PLIC_SENABLE(hart) + 4) = 0u;
 #else
-    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ) | (1u << VIRTIO1_IRQ) | (1u << VIRTIO2_IRQ);
+    *(uint32*)PLIC_SENABLE(hart) = (1u << UART0_IRQ) | (1u << VIRTIO0_IRQ) | (1u << VIRTIO1_IRQ) | (1u << VIRTIO2_IRQ) | (1u << VIRTIO3_IRQ);
 #endif
     *(uint32*)PLIC_SPRIORITY(hart) = 0;
 }
