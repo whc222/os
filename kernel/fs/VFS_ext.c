@@ -194,6 +194,17 @@ int vfs_ext4_init(void) {
     return 0;
 }
 
+// Ensure mount point ends with '/' for lwext4
+static void fix_mp_slash(const char *mp, char *out, int outsz) {
+    strncpy(out, mp, outsz - 2);
+    out[outsz - 2] = '\0';
+    int len = strlen(out);
+    if (out[len - 1] != '/') {
+        out[len] = '/';
+        out[len + 1] = '\0';
+    }
+}
+
 int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
     int r = 0;
     struct vfs_ext4_blockdev *vbdev = vfs_ext4_blockdev_create(fs->dev);
@@ -203,14 +214,19 @@ int vfs_ext_mount(struct filesystem *fs, uint64_t rwflag, void *data) {
         goto out;
     }
 
-    r = ext4_mount(DEV_NAME, fs->mount_point, false);
+    char dev_name[32];
+    snprintf(dev_name, sizeof(dev_name), "virtio_disk_%d", fs->dev);
+
+    char mp_buf[MAXPATH];
+    fix_mp_slash(fs->mount_point, mp_buf, sizeof(mp_buf));
+    r = ext4_mount(dev_name, mp_buf, false);
     if (r != EOK) {
         printf("ext4_mount failed: %d\n", r);
         vfs_ext4_blockdev_destroy(vbdev);
         goto out;
     } else {
         fs->fs_dev = vbdev;  // save blockdev for umount
-        ext4_get_sblock(fs->mount_point, (struct ext4_sblock **)(&(fs->fs_data)));
+        ext4_get_sblock(mp_buf, (struct ext4_sblock **)(&(fs->fs_data)));
     }
 out:
     return r;
@@ -220,7 +236,9 @@ int vfs_ext_statfs(struct filesystem *fs, struct statfs *buf) {
     struct ext4_sblock *sb = NULL;
     int err = EOK;
 
-    err = ext4_get_sblock(fs->mount_point, &sb);
+    char mp_buf2[MAXPATH];
+    fix_mp_slash(fs->mount_point, mp_buf2, sizeof(mp_buf2));
+    err = ext4_get_sblock(mp_buf2, &sb);
     if (err != EOK) {
         return err;
     }
@@ -401,7 +419,9 @@ struct filesystem_op ext4_fs_op = {
 };
 
 int vfs_ext_umount(struct filesystem *fs) {
-    int r = ext4_umount(fs->mount_point);
+    char mp_buf[MAXPATH];
+    fix_mp_slash(fs->mount_point, mp_buf, sizeof(mp_buf));
+    int r = ext4_umount(mp_buf);
     if (r != EOK) {
         return -r;
     }
@@ -742,7 +762,9 @@ int vfs_ext_writeat(struct file *f, int user_addr, const uint64 addr, int n, int
 }
 
 int vfs_ext_flush(struct filesystem *fs) {
-    int err = ext4_cache_flush(fs->mount_point);
+    char mp_buf3[MAXPATH];
+    fix_mp_slash(fs->mount_point, mp_buf3, sizeof(mp_buf3));
+    int err = ext4_cache_flush(mp_buf3);
     if (err != EOK) {
         return -err;
     }

@@ -808,6 +808,10 @@ uint64 sys_mount(void) {
         type = XV6FS;
         ops  = fs_ops_table[XV6FS];
     }
+    else if (strcmp(fstype, "ext2") == 0) {
+        type = EXT2;
+        ops  = fs_ops_table[EXT2];
+    }
 
     if (!ops)
         return -ENOTSUP;

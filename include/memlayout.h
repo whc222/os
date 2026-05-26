@@ -80,6 +80,8 @@
 #define VIRTIO1_IRQ 2
 #define VIRTIO2 0x10003000
 #define VIRTIO2_IRQ 3
+#define VIRTIO3 0x10004000
+#define VIRTIO3_IRQ 4
 
 #define CLOCK_IRQ 5
 

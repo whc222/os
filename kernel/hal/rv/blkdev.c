@@ -21,9 +21,9 @@
 
 #define R(r, base) ((volatile uint32 *)((base) + (r)))
 
-#define NDISK 3
+#define NDISK 4
 
-static uint64 virtio_base[NDISK] = { VIRTIO0, VIRTIO1, VIRTIO2 };
+static uint64 virtio_base[NDISK] = { VIRTIO0, VIRTIO1, VIRTIO2, VIRTIO3 };
 static int virtio_present[NDISK];
 
 static struct disk {
