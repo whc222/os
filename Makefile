@@ -515,9 +515,14 @@ fs-la-sh.img: FORCE $(UPROGS_LA) README
 	done
 	@echo "--- Filesystem image created successfully ---"
 
-fs-la-sh-combined.img: fs-la-sh.img fat32.img xv6fs.img tools/mkpart.sh
+ext2.img: FORCE
+	@echo "--- Creating EXT2 test image (ext2.img) ---"
+	@dd if=/dev/zero of=ext2.img bs=1M count=64
+	@mkfs.ext2 -F -b 4096 ext2.img
+
+fs-la-sh-combined.img: fs-la-sh.img fat32.img xv6fs.img ext2.img tools/mkpart.sh
 	@echo "--- Creating combined MBR-partitioned image for LA ---"
-	tools/mkpart.sh $@ fs-la-sh.img 0x83 524288 fat32.img 0x0C 65536 xv6fs.img 0x83 4096
+	tools/mkpart.sh $@ fs-la-sh.img 0x83 524288 fat32.img 0x0C 65536 xv6fs.img 0x83 4096 ext2.img 0x83 131072
 	@echo "--- Combined image created successfully ---"
 
 
@@ -662,7 +667,7 @@ clean:
 	kernel-rv-sh kernel-la-sh kernel-rv-sh.asm kernel-la-sh.asm \
 	kernel-rv-sh.sym kernel-la-sh.sym \
 	 kernel-vf2.bin kernel-la2k1000.bin \
-		 fs-rv-sh.img fs-la-sh.img fs-la-sh-combined.img fat32.img xv6fs.img mkfs/mkfs .gdbinit \
+		 fs-rv-sh.img fs-la-sh.img fs-la-sh-combined.img fat32.img xv6fs.img ext2.img mkfs/mkfs .gdbinit \
         $U/usys-rv.S $U/usys-la.S \
 	 include/ramdisk_img.h \
 	 ramdisk.img ramdisk.o ramdisk-embed.o \
@@ -704,6 +709,8 @@ QEMUOPTS_SH_RV += -drive file=fat32.img,if=none,format=raw,id=x1
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x1,bus=virtio-mmio-bus.1
 QEMUOPTS_SH_RV += -drive file=xv6fs.img,if=none,format=raw,id=x2
 QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x2,bus=virtio-mmio-bus.2
+QEMUOPTS_SH_RV += -drive file=ext2.img,if=none,format=raw,id=x3
+QEMUOPTS_SH_RV += -device virtio-blk-device,drive=x3,bus=virtio-mmio-bus.3
 QEMUOPTS_SH_RV += -rtc base=utc
 
 # LoongArch QEMU options for sh variant (using fs-la-sh-combined.img with MBR)
@@ -721,9 +728,9 @@ qemu-la: kernel-la sdcard-la.img
 
 # New qemu targets for sh variant
 xv6fs.img: tools/mkfs_xv6fs.c
-	gcc tools/mkfs_xv6fs.c -o /tmp/mkfs_xv6fs && /tmp/mkfs_xv6fs xv6fs.img 1000
+	gcc tools/mkfs_xv6fs.c -o mkfs_xv6fs && ./mkfs_xv6fs xv6fs.img 1000 && rm -f mkfs_xv6fs
 
-qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img
+qemu-sh: kernel-rv-sh fs-rv-sh.img fat32.img xv6fs.img ext2.img
 	$(QEMU_RV) $(QEMUOPTS_SH_RV)
 
 qemu-la-sh: kernel-la-sh fs-la-sh-combined.img

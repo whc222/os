@@ -5,6 +5,7 @@
 #include "param.h"
 #include "defs.h"
 #include "fs/vfs_ext4_ext.h"
+#include "fs/vfs_ext2_ext.h"
 #include "fs/vfs_fat_ext.h"
 #include "fs/xv6fs.h"
 #include "fs/vfs/ops.h"
@@ -22,10 +23,11 @@ filesystem_op_t *fs_ops_table[FS_TYPE_COUNT] = {
     &fat32_fs_op, /* FAT32 */
     &ext4_fs_op,  /* EXT4   */
     &xv6fs_op,    /* XV6FS  */
-    &ext4_fs_op,  /* EXT2 — reuses ext4 */
+    &ext2_fs_op,  /* EXT2 */
 };
 
 filesystem_t ext4_fs;
+filesystem_t ext2_fs;
 struct spinlock mount_table_lock;
 
 #define FS_MOUNT_TABLE_REF 1
@@ -82,6 +84,20 @@ void filesystem_init(void)
     int rc = fs_mount(&ext4_fs);
     if (rc != 0)
         panic("filesystem_init: mount root failed");
+
+    /* mount EXT2 at /mnt/ext2/ */
+    ext2_fs.dev           = 4;
+    ext2_fs.type          = EXT2;
+    ext2_fs.mount_point   = "/mnt/ext2/";
+    ext2_fs.mount_point_len = 10;
+    ext2_fs.fs_op         = fs_ops_table[EXT2];
+    ext2_fs.mount_flags   = 0;
+    ext2_fs.fs_data       = NULL;
+    ext2_fs.fs_dev        = NULL;
+
+    rc = fs_mount(&ext2_fs);
+    if (rc != 0)
+        printf("filesystem_init: mount /mnt/ext2 failed: %d\n", rc);
 
     /* set current-working-directory of the first process */
     struct proc *p = myproc();
@@ -239,14 +255,19 @@ int vfs_path_has_prefix(const char *path, const char *prefix)
     if (strcmp(prefix, "/") == 0)
         return path[0] == '/';
 
-    while (*prefix) {
-        if (*path != *prefix)
+    /* strip trailing slashes — mount points often end with '/' */
+    const char *end = prefix + strlen(prefix);
+    while (end > prefix && *(end - 1) == '/')
+        end--;
+    size_t plen = (size_t)(end - prefix);
+
+    for (size_t i = 0; i < plen; i++) {
+        if (path[i] != prefix[i])
             return 0;
-        path++;
-        prefix++;
     }
-    /* prefix exhausted — path must be at end or at a '/' */
-    return (*path == '\0' || *path == '/');
+
+    /* component-boundary: path must be at end or at a '/' after prefix */
+    return (path[plen] == '\0' || path[plen] == '/');
 }
 
 /*
@@ -315,8 +336,16 @@ const char *vfs_path_to_fs(filesystem_t *fs, const char *path, char *buf)
     }
 
     int len = fs->mount_point_len;
+    int path_len = strlen(path);
     if (!vfs_path_has_prefix(path, fs->mount_point)) {
         strncpy(buf, path, MAXPATH - 1);
+        buf[MAXPATH - 1] = '\0';
+        return buf;
+    }
+
+    /* mount point trailing slash case: e.g. "/mnt/ext2/" matches "/mnt/ext2" */
+    if (len > path_len) {
+        strncpy(buf, "/", MAXPATH - 1);
         buf[MAXPATH - 1] = '\0';
         return buf;
     }

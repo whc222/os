@@ -7,6 +7,7 @@
 #include "fs/vfs/fs.h"
 #include "fs/vfs/inode.h"
 #include "fs/vfs_ext4_ext.h"
+#include "fs/vfs_ext2_ext.h"
 #include "lib/sbi.h"
 #include "hal/arch.h"
 #include "hal/uart.h"
@@ -77,7 +78,8 @@ void main() {
         inodeinit();      // inode table
 
         vfs_ext4_init();     // 初始化lwext4
-        
+        vfs_ext2_init();     // 初始化EXT2
+
         virtio_disk_init();  // emulated hard disk
 
         userinit();  // first user process
@@ -119,6 +121,7 @@ void main() {
         inodeinit();      // inode table
 
         vfs_ext4_init();     // 初始化lwext4
+        vfs_ext2_init();     // 初始化EXT2
         virtio_disk_init();  // emulated hard disk
 
         userinit();  // first user process

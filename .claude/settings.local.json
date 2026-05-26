@@ -14,7 +14,12 @@
       "Bash(loongarch64-linux-gnu-readelf -l /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
       "Bash(/usr/bin/loongarch64-linux-gnu-objdump -d /d/code/xiangmu/Spring/os-xv6-file/kernel-la-sh)",
       "Bash(cd *)",
-      "Bash(timeout 12 qemu-system-riscv64 -machine virt -bios default -kernel kernel-rv -m 1G -smp 1 -nographic -drive file=/tmp/fs-rv-test.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -rtc base=utc)"
+      "Bash(timeout 12 qemu-system-riscv64 -machine virt -bios default -kernel kernel-rv -m 1G -smp 1 -nographic -drive file=/tmp/fs-rv-test.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -rtc base=utc)",
+      "Bash(make kernel-la-sh *)",
+      "Bash(scp *)",
+      "Read(//usr/**)",
+      "Read(//mingw64/**)",
+      "Read(//c/msys64/usr/**)"
     ]
   }
 }

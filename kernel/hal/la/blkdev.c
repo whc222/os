@@ -322,7 +322,7 @@ void virtio_disk_rw(struct buf *b, int write) {
         panic("virtio_disk_rw: partition bounds");
     }
     uint64 sector = b->blockno + part_lba_offset(b->dev);
-    int use_disk2 = (b->dev == 2);
+    int use_disk2 = (b->dev == 2) && (pci_base2 != 0);
     struct disk *dk = use_disk2 ? &disk2 : &disk;
     virtio_pci_hw_t *hw = use_disk2 ? &gs_virtio_blk_hw2 : &gs_virtio_blk_hw;
 

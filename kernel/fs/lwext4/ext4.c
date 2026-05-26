@@ -440,16 +440,31 @@ Finish:
 }
 
 static struct ext4_mountpoint *ext4_get_mount(const char *path) {
-    for (size_t i = 0; i < CONFIG_EXT4_MOUNTPOINTS_COUNT; ++i) {
+    struct ext4_mountpoint *best = NULL;
+    size_t best_len = 0;
 
+    for (size_t i = 0; i < CONFIG_EXT4_MOUNTPOINTS_COUNT; ++i) {
         if (!s_mp[i].mounted)
             continue;
 
-        if (!strncmp(s_mp[i].name, path, strlen(s_mp[i].name)))
-            return &s_mp[i];
+        size_t len = strlen(s_mp[i].name);
+        if (len <= best_len)
+            continue;
+
+        if (!strncmp(s_mp[i].name, path, len)) {
+            /* component-boundary check */
+            if (len == 1 && s_mp[i].name[0] == '/') {
+                /* root mount matches any absolute path */
+                best = &s_mp[i];
+                best_len = len;
+            } else if (path[len] == '\0' || path[len] == '/') {
+                best = &s_mp[i];
+                best_len = len;
+            }
+        }
     }
 
-    return NULL;
+    return best;
 }
 
 __unused static int __ext4_journal_start(const char *mount_point) {

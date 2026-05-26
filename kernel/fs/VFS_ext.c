@@ -855,7 +855,7 @@ int vfs_ext_openat(struct file *f) {
         return -ENOMEM;
     }
     int r = ext4_dir_open(dir, open_path);
-    // printf("DEBUG: vfs_ext_openat - ext4_dir_open returned %d for %s\n", r, f->vnode.path);
+    // printf("DEBUG: vfs_ext_openat - ext4_dir_open('%s') returned %d\n", open_path, r);
     if (r == EOK) {
         // printf("DEBUG: vfs_ext_openat - opened as directory: %s\n", f->vnode.path);
         f->vnode.data = dir;

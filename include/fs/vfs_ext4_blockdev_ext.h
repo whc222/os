@@ -3,6 +3,8 @@
 #include "types.h"
 #include "fs/ext4/ext4_blockdev.h"
 
+#define DEV_NAME "virtio_disk_1"
+
 struct vfs_ext4_blockdev {
     int dev;
     struct ext4_blockdev bd;
